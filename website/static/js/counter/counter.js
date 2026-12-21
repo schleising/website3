@@ -52,12 +52,45 @@
             }
         }
 
+        function spawnPlusOne() {
+            var valueWrap = document.getElementById("counter-value-wrap");
+            if (!(valueWrap instanceof HTMLElement)) {
+                return;
+            }
+
+            var plusOne = document.createElement("span");
+            plusOne.className = "counter-plus-one";
+            plusOne.textContent = "+1";
+            plusOne.setAttribute("aria-hidden", "true");
+            valueWrap.appendChild(plusOne);
+
+            var removed = false;
+            function removePlusOne() {
+                if (!removed) {
+                    removed = true;
+                    plusOne.remove();
+                }
+            }
+            plusOne.addEventListener("animationend", removePlusOne, { once: true });
+            // Fallback for reduced-motion / no-animationend environments.
+            setTimeout(removePlusOne, 800);
+        }
+
+        function animateIncrement() {
+            valueElement.classList.remove("counter-value--bump");
+            // Force a reflow so rapid clicks restart the animation.
+            void valueElement.offsetWidth;
+            valueElement.classList.add("counter-value--bump");
+            spawnPlusOne();
+        }
+
         renderValue();
 
         incrementButton.addEventListener("click", function () {
             currentValue += 1;
             writeStoredValue(currentValue);
             renderValue("Count is now " + currentValue + ".");
+            animateIncrement();
         });
 
         resetButton.addEventListener("click", function () {
