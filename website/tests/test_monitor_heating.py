@@ -1,9 +1,9 @@
 """Heating changes on the Monitor timeseries payload.
 
 Loads monitor models directly so the package init does not open Mongo.
-The loaded module is typed as Any because it is imported by path.
+The module is imported by path at runtime and described by _MonitorModels
+for type checking; the real classes are only imported under TYPE_CHECKING.
 """
-# pyright: reportAny=false, reportExplicitAny=false, reportUnusedCallResult=false
 
 from __future__ import annotations
 
@@ -11,17 +11,44 @@ import importlib.util
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Protocol, cast
+
+if TYPE_CHECKING:
+    from website.tools.monitor.models import (
+        HeatingChange,
+        HeatingSeries,
+        TimeseriesDataResponse,
+    )
 
 
-def _load_models() -> Any:
+class _MonitorModels(Protocol):
+    """The surface of tools/monitor/models.py used by these tests."""
+
+    HeatingChange: type[HeatingChange]
+    TimeseriesDataResponse: type[TimeseriesDataResponse]
+
+    def build_heating_series(
+        self, changes: list[HeatingChange]
+    ) -> HeatingSeries | None: ...
+
+    def select_heating_changes(
+        self,
+        window: list[HeatingChange],
+        prior: HeatingChange | None = ...,
+        *,
+        steady_newest: HeatingChange | None = ...,
+        steady_has_other_device: bool = ...,
+    ) -> list[HeatingChange] | None: ...
+
+
+def _load_models() -> _MonitorModels:
     path = Path(__file__).resolve().parents[1] / "tools" / "monitor" / "models.py"
     spec = importlib.util.spec_from_file_location("monitor_heating_models", path)
     if spec is None or spec.loader is None:
         raise RuntimeError(f"Could not load {path}")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return module
+    return cast(_MonitorModels, module)
 
 
 MODELS = _load_models()
@@ -34,7 +61,7 @@ def _change(
     mode: str | None = None,
     heat_celsius: float | None = None,
     cool_celsius: float | None = None,
-) -> Any:
+) -> HeatingChange:
     return MODELS.HeatingChange(
         device_name=device_name,
         timestamp=datetime.fromisoformat(timestamp),
