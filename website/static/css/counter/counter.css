@@ -22,6 +22,29 @@
     display: inline-block;
 }
 
+.counter-animation-picker {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0 0 1.25rem;
+}
+
+.counter-animation-label {
+    color: var(--brand-strong);
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.counter-animation-picker .site-select-menu {
+    width: min(16rem, 100%);
+}
+
+.counter-animation-picker .site-select-trigger {
+    min-height: 2.1rem;
+    font-weight: 600;
+}
+
 .counter-value {
     display: inline-block;
     margin: 0 0 1.5rem;
@@ -35,6 +58,16 @@
 
 .counter-value--bump {
     animation: counter-bump 560ms cubic-bezier(0.22, 1.45, 0.36, 1);
+    will-change: transform, text-shadow;
+}
+
+.counter-value--pulse {
+    animation: counter-pulse 560ms cubic-bezier(0.22, 1.35, 0.36, 1);
+    will-change: transform, text-shadow;
+}
+
+.counter-value--confetti {
+    animation: counter-confetti-value 620ms cubic-bezier(0.22, 1.4, 0.36, 1);
     will-change: transform, text-shadow;
 }
 
@@ -65,6 +98,57 @@
 
     100% {
         transform: scale(1) rotate(0deg) translateY(0);
+        text-shadow: none;
+    }
+}
+
+@keyframes counter-pulse {
+    0% {
+        transform: scale(1) translateY(0);
+        text-shadow: none;
+    }
+
+    30% {
+        transform: scale(1.18) translateY(-0.04em);
+        color: var(--brand);
+        text-shadow: 0 0 1rem rgba(77, 123, 177, 0.45);
+    }
+
+    60% {
+        transform: scale(0.96) translateY(0.01em);
+        text-shadow: 0 0 0.3rem rgba(77, 123, 177, 0.2);
+    }
+
+    100% {
+        transform: scale(1) translateY(0);
+        text-shadow: none;
+    }
+}
+
+@keyframes counter-confetti-value {
+    0% {
+        transform: scale(1) translateY(0);
+        text-shadow: none;
+    }
+
+    30% {
+        transform: scale(1.15) translateY(-0.12em);
+        color: var(--brand);
+        text-shadow: 0 0 1.1rem rgba(77, 123, 177, 0.5);
+    }
+
+    55% {
+        transform: scale(0.92) translateY(0.03em);
+        text-shadow: 0 0 0.35rem rgba(77, 123, 177, 0.25);
+    }
+
+    78% {
+        transform: scale(1.04) translateY(-0.02em);
+        text-shadow: 0 0 0.6rem rgba(77, 123, 177, 0.3);
+    }
+
+    100% {
+        transform: scale(1) translateY(0);
         text-shadow: none;
     }
 }
@@ -100,13 +184,94 @@
     }
 }
 
+.counter-plus-one--rise {
+    animation-name: counter-plus-one-rise;
+}
+
+@keyframes counter-plus-one-rise {
+    0% {
+        opacity: 0;
+        transform: translate(-50%, 0.25em) scale(0.6);
+    }
+
+    18% {
+        opacity: 1;
+        transform: translate(-50%, -0.15em) scale(1.1);
+    }
+
+    100% {
+        opacity: 0;
+        transform: translate(-50%, -1.6em) scale(0.9);
+    }
+}
+
+.counter-ring {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    z-index: 0;
+    width: 5rem;
+    height: 5rem;
+    border: 0.18rem solid var(--brand-soft);
+    border-radius: 50%;
+    pointer-events: none;
+    opacity: 0.8;
+    transform: translate(-50%, -50%) scale(0.35);
+    animation: counter-ring 720ms ease-out forwards;
+}
+
+.counter-ring--delay {
+    animation-delay: 130ms;
+}
+
+@keyframes counter-ring {
+    to {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(1.6);
+    }
+}
+
+.counter-confetti {
+    position: absolute;
+    top: 45%;
+    left: 50%;
+    z-index: 1;
+    pointer-events: none;
+    animation: counter-confetti-piece 900ms cubic-bezier(0.22, 0.9, 0.36, 1) forwards;
+}
+
+@keyframes counter-confetti-piece {
+    0% {
+        opacity: 1;
+        transform: translate(-50%, -50%) rotate(0deg) scale(0.6);
+    }
+
+    70% {
+        opacity: 1;
+    }
+
+    100% {
+        opacity: 0;
+        transform:
+            translate(calc(-50% + var(--burst-x, 0rem)), calc(-50% + var(--burst-y, 0rem)))
+            rotate(var(--burst-rotation, 0deg))
+            scale(0.8);
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .counter-value--bump,
-    .counter-plus-one {
+    .counter-value--pulse,
+    .counter-value--confetti,
+    .counter-plus-one,
+    .counter-ring,
+    .counter-confetti {
         animation: none;
     }
 
-    .counter-plus-one {
+    .counter-plus-one,
+    .counter-ring,
+    .counter-confetti {
         display: none;
     }
 }

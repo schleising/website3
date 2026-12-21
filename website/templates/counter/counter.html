@@ -9,12 +9,12 @@
 {% block canonical %}https://www.schleising.net/counter/{% endblock %}
 
 {% block scripts %}
-<script defer src="/js/counter/counter.js?v1.1.0"></script>
+<script defer src="/js/counter/counter.js?v1.2.0"></script>
 {% endblock %}
 
 {% block head %}
 <link rel="stylesheet" href="/css/right-nav.css?v1.1.0">
-<link rel="stylesheet" href="/css/counter/counter.css?v1.1.0">
+<link rel="stylesheet" href="/css/counter/counter.css?v1.3.0">
 {% endblock %}
 
 {% block header %}
@@ -30,8 +30,17 @@
     <p id="counter-value" class="counter-value">0</p>
   </div>
 
+  <div class="counter-animation-picker">
+    <label for="counter-animation" class="counter-animation-label">Animation</label>
+    <select id="counter-animation" class="site-select" name="counter-animation">
+      <option value="pop" selected>Pop</option>
+      <option value="pulse">Pulse rings</option>
+      <option value="confetti">Confetti burst</option>
+    </select>
+  </div>
+
   <div class="counter-actions">
-    <button type="button" class="btn btn-primary" id="counter-increment">Count it up</button>
+    <button type="button" class="btn btn-primary" id="counter-increment">Add one</button>
     <button type="button" class="btn btn-outline-secondary" id="counter-reset">Reset</button>
   </div>
 

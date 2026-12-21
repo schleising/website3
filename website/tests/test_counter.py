@@ -38,11 +38,15 @@ class CounterPageTests(unittest.TestCase):
         body = response.text
         self.assertRegex(body, r'id="counter-value"[^>]*>\s*0\s*<')
         self.assertIn('id="counter-increment"', body)
+        self.assertIn('id="counter-increment">Add one<', body)
         self.assertIn('id="counter-reset"', body)
         self.assertIn('id="counter-status"', body)
         self.assertIn('aria-live="polite"', body)
-        self.assertIn("/js/counter/counter.js?v1.1.0", body)
-        self.assertIn("/css/counter/counter.css?v1.1.0", body)
+        self.assertIn("/js/counter/counter.js?v1.2.0", body)
+        self.assertIn("/css/counter/counter.css?v1.3.0", body)
+        self.assertIn('id="counter-animation" class="site-select"', body)
+        for animation in ("pop", "pulse", "confetti"):
+            self.assertIn(f'<option value="{animation}"', body)
         self.assertIn("<title>Counter · Steve's Website</title>", body)
         self.assertIn("https://www.schleising.net/counter/", body)
 
