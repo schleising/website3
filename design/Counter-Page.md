@@ -1,6 +1,6 @@
 # Design: Counter Page
 
-**Status:** Proposed (not implemented)
+**Status:** Implemented 2026-12-21 (§11 items 6–7 manual/production checks outstanding)
 **Date:** 2026-12-21
 **Scope:** A single public page at `/counter/` on the main site (`www.schleising.net`), extending `base.html`. One integer **per browser**, stored only in that browser's `localStorage`, with a button that increments it by one. There is no server-side storage and no shared global value: different browsers, devices, and private windows each have their own independent count.
 
@@ -196,11 +196,11 @@ There are no server errors to handle for the count itself, because nothing about
 
 ## 11. Implementation checklist
 
-1. [ ] `website/counter/router.py` with the two public `GET` routes (§5).
-2. [ ] Register the router in `website/index.py`.
-3. [ ] `templates/counter/counter.html`, `static/css/counter/counter.css`, `static/js/counter/counter.js` (§3–§4).
-4. [ ] `base.html` nav link + meta-description branch (§4).
-5. [ ] `website/tests/test_counter.py` (§12).
+1. [x] `website/counter/router.py` with the two public `GET` routes (§5).
+2. [x] Register the router in `website/index.py`.
+3. [x] `templates/counter/counter.html`, `static/css/counter/counter.css`, `static/js/counter/counter.js` (§3–§4).
+4. [x] `base.html` nav link + meta-description branch (§4).
+5. [x] `website/tests/test_counter.py` (§12).
 6. [ ] Manual check: anonymous visit shows `0`; clicking increments; refresh keeps the value in the same browser; a second browser or private window shows `0`; clearing site storage resets to `0`; two clicks add two; Reset returns the count to `0` and it stays `0` after a refresh; with JavaScript disabled the page shows `0`.
 7. [ ] Confirm production nginx has no auth gate on `/counter/` and serves `counter.css`/`counter.js` from the static directory (§7–§8).
 

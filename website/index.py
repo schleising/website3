@@ -39,6 +39,7 @@ from .media.router import media_router
 from .tools.router import tools_router
 from .units.router import units_router
 from .cryptics.router import cryptics_router
+from .counter.router import counter_router
 from .toaster.router import toaster_router
 from .utils.nginx_errors import nginx_5xx_page_context
 
@@ -362,6 +363,9 @@ app.include_router(units_router)
 
 # Include the cryptics router (public)
 app.include_router(cryptics_router)
+
+# Include the counter router (public)
+app.include_router(counter_router)
 
 # Unlisted standalone example; not linked from site navigation.
 app.include_router(toaster_router)

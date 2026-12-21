@@ -29,6 +29,8 @@
   <meta name="description" content="Browse the collection of public, authenticated, and tools-only web apps linked from Steve's Website.">
   {% elif request.url.path.startswith('/tools') %}
   <meta name="description" content="Open the collection of utility tools available through Steve's Website.">
+  {% elif request.url.path.startswith('/counter') %}
+  <meta name="description" content="A browser-local counter demo. Open the page and add one — stored only in your browser.">
   {% else %}
   <meta name="description" content="Steve's Website brings together football, feeds, blog posts, aircraft data, markdown, and private tools in one place.">
   {% endif %}
@@ -91,6 +93,7 @@
             <a class="sub-level-nav{% if current_section == 'blog' %} is-current{% endif %}" href="/blog/"{% if current_section == 'blog' %} aria-current="page"{% endif %}>Blog</a>
             <a class="sub-level-nav{% if current_section == 'units' %} is-current{% endif %}" href="/units/"{% if current_section == 'units' %} aria-current="page"{% endif %}>Units</a>
             <a class="sub-level-nav{% if current_section == 'cryptics' %} is-current{% endif %}" href="/cryptics/"{% if current_section == 'cryptics' %} aria-current="page"{% endif %}>Cryptics</a>
+            <a class="sub-level-nav{% if current_section == 'counter' %} is-current{% endif %}" href="/counter/"{% if current_section == 'counter' %} aria-current="page"{% endif %}>Counter</a>
             {% if request.state.user != None %}
             <a class="sub-level-nav{% if current_section == 'markdown' %} is-current{% endif %}" href="/markdown/"{% if current_section == 'markdown' %} aria-current="page"{% endif %}>Markdown Editor</a>
             {% if request.state.user.can_use_tools %}

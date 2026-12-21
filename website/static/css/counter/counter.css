@@ -1,0 +1,46 @@
+.counter-page {
+    max-width: 36rem;
+    margin: 0 auto;
+    text-align: center;
+}
+
+.counter-title {
+    margin: 0 0 0.85rem;
+    color: var(--brand-strong);
+}
+
+.counter-explainer,
+.counter-note {
+    margin: 0 0 1.5rem;
+    color: var(--text-soft);
+    font-size: 0.95rem;
+    line-height: 1.45;
+}
+
+.counter-value {
+    margin: 0 0 1.5rem;
+    color: var(--brand-strong);
+    font-size: 4rem;
+    font-weight: 700;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+
+.counter-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    justify-content: center;
+}
+
+.counter-status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}

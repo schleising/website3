@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% block title %}<title>Counter · Steve's Website</title>{% endblock %}
+
+{% block meta_description %}
+<meta name="description" content="A browser-local counter demo. Open the page and add one — stored only in your browser.">
+{% endblock %}
+
+{% block canonical %}https://www.schleising.net/counter/{% endblock %}
+
+{% block scripts %}
+<script defer src="/js/counter/counter.js?v1.0.0"></script>
+{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="/css/right-nav.css?v1.1.0">
+<link rel="stylesheet" href="/css/counter/counter.css?v1.0.0">
+{% endblock %}
+
+{% block header %}
+<h3 class="header-text">Counter</h3>
+{% endblock %}
+
+{% block content %}
+<section class="counter-page" aria-label="Browser-local counter">
+  <h3 class="counter-title">Counter</h3>
+  <p class="counter-explainer">This count is stored only in this browser. Each browser and device starts at 0.</p>
+
+  <p id="counter-value" class="counter-value">0</p>
+
+  <div class="counter-actions">
+    <button type="button" class="btn btn-primary" id="counter-increment">Count it up</button>
+    <button type="button" class="btn btn-outline-secondary" id="counter-reset">Reset</button>
+  </div>
+
+  <p id="counter-status" class="counter-status" aria-live="polite"></p>
+
+  <noscript>
+    <p class="counter-note">Counting needs JavaScript. Enable JavaScript to use the counter.</p>
+  </noscript>
+</section>
+{% endblock %}
+
+{% block footer %}
+Counter
+{% endblock %}
