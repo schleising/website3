@@ -15,6 +15,9 @@
   const MOUSE_DRAG_PX = 4;
   const TOUCH_SCROLL_PX = 10;
   const LONG_PRESS_MS = 400;
+  // Extra clearance above a touch-dragged tile, beyond its own height, so
+  // the fingertip does not cover it.
+  const TOUCH_DRAG_LIFT_GAP_PX = 12;
 
   function copyTile(tile) {
     return {
@@ -505,9 +508,10 @@
     }
 
     function clearTarget() {
-      board.querySelectorAll(".cryptics-slot.is-target").forEach(function (slot) {
-        slot.classList.remove("is-target");
-      });
+      board.querySelectorAll(".cryptics-slot.is-target, .cryptics-slot.is-drop-ready")
+        .forEach(function (slot) {
+          slot.classList.remove("is-target", "is-drop-ready");
+        });
     }
 
     function markTarget(slotIndex) {
@@ -521,15 +525,69 @@
       }
     }
 
+    // Drag-only marking: the slot under either the fingertip or the lifted
+    // tile gets the stronger "ready to drop" indication.
+    function markDropTarget(slotIndex) {
+      clearTarget();
+      if (slotIndex == null || Number.isNaN(slotIndex)) {
+        return;
+      }
+      const slot = board.querySelector('.cryptics-slot[data-slot="' + slotIndex + '"]');
+      if (slot) {
+        slot.classList.add("is-target", "is-drop-ready");
+      }
+    }
+
     function slotAtPoint(x, y) {
+      const candidate = slotCandidate(x, y);
+      return candidate ? candidate.slot : null;
+    }
+
+    // Slot containing (x, y), scored by how close the point is to the
+    // slot's centre (0 = dead centre, 1 = on the nearer edge). Lets the
+    // finger and the lifted tile compete fairly when both are over slots.
+    function slotCandidate(x, y) {
       const slots = board.querySelectorAll(".cryptics-slot");
       for (const slot of slots) {
         const rect = slot.getBoundingClientRect();
         if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) {
-          return Number(slot.dataset.slot);
+          const centreX = rect.left + rect.width / 2;
+          const centreY = rect.top + rect.height / 2;
+          const half = Math.min(rect.width, rect.height) / 2 || 1;
+          return {
+            slot: Number(slot.dataset.slot),
+            score: Math.hypot(x - centreX, y - centreY) / half,
+          };
         }
       }
       return null;
+    }
+
+    // Centre of the dragged tile as rendered (including the touch lift).
+    // Scaling is about the tile's centre, so the centre is unaffected by
+    // the scale factor.
+    function tileCentreFor(event, activeGesture) {
+      return {
+        x: event.clientX - activeGesture.offsetX + activeGesture.dragWidth / 2,
+        y: event.clientY - activeGesture.offsetY + activeGesture.liftY
+          + activeGesture.dragHeight / 2,
+      };
+    }
+
+    // A drop is valid when the fingertip OR the lifted tile is over a slot.
+    // When both are (they sit a tile-height apart), the point more centred
+    // in its slot wins; ties go to the tile, which is what the user sees.
+    function dropTargetFor(event, activeGesture) {
+      const centre = tileCentreFor(event, activeGesture);
+      const finger = slotCandidate(event.clientX, event.clientY);
+      const tile = slotCandidate(centre.x, centre.y);
+      if (!tile) {
+        return finger ? finger.slot : null;
+      }
+      if (!finger || finger.slot === tile.slot || tile.score <= finger.score) {
+        return tile.slot;
+      }
+      return finger.slot;
     }
 
     function layoutGroups() {
@@ -795,12 +853,63 @@
       }
     }
 
+    // Measure the in-flow tile and record the grab offset, size and lift.
+    // Must be called before the tile is taken out of flow (fixed), while
+    // its rect still reflects its board position.
+    function captureDragGeometry(tile, pointerX, pointerY) {
+      const rect = tile.getBoundingClientRect();
+      gesture.offsetX = pointerX - rect.left;
+      gesture.offsetY = pointerY - rect.top;
+      gesture.dragWidth = rect.width;
+      gesture.dragHeight = rect.height;
+      // On touch, lift the tile one tile-height above the fingertip so it
+      // stays visible; mouse/pen drags keep the grab point under the cursor.
+      gesture.liftY = gesture.pointerType === "touch"
+        ? -(rect.height + TOUCH_DRAG_LIFT_GAP_PX)
+        : 0;
+    }
+
+    function dragTransform(pointerX, pointerY) {
+      const x = pointerX - gesture.offsetX;
+      const y = pointerY - gesture.offsetY + gesture.liftY;
+      const scale = gesture.liftY !== 0 ? 1.08 : 1.06;
+      return "translate(" + x + "px, " + y + "px) scale(" + scale + ")";
+    }
+
+    // Take the tile out of flow at the lifted position. Called at the
+    // moment a drag initiates (long-press arm on touch, first movement
+    // otherwise) so the tile pops up immediately, not on the next move.
+    function floatTile(tile, pointerX, pointerY) {
+      gesture.lifted = true;
+      tile.classList.remove("is-armed");
+      tile.classList.add("is-dragging");
+      tile.style.position = "fixed";
+      tile.style.left = "0px";
+      tile.style.top = "0px";
+      tile.style.zIndex = "40";
+      tile.style.pointerEvents = "none";
+      tile.style.transition = "none";
+      tile.style.transform = dragTransform(pointerX, pointerY);
+      const slot = tile.closest(".cryptics-slot");
+      if (slot) {
+        slot.classList.add("is-origin");
+      }
+    }
+
     function armTouch(tile) {
       if (!gesture || gesture.phase !== "pending") {
         return;
       }
+      const element = tileElement(gesture.tileId) || tile;
+      if (!(element instanceof HTMLElement)) {
+        return;
+      }
+      // Drop the armed scale before measuring, so the geometry (and the
+      // lift) is based on the tile's unscaled board rect.
+      element.classList.remove("is-armed");
+      captureDragGeometry(element, gesture.startX, gesture.startY);
       gesture.phase = "held";
-      tile.classList.add("is-armed");
+      floatTile(element, gesture.startX, gesture.startY);
       try {
         if (typeof navigator.vibrate === "function") {
           navigator.vibrate(12);
@@ -809,7 +918,7 @@
         // Vibration is optional.
       }
       try {
-        tile.setPointerCapture(gesture.pointerId);
+        element.setPointerCapture(gesture.pointerId);
       } catch (error) {
         // The pointer may already have ended.
       }
@@ -826,29 +935,22 @@
         return;
       }
       window.clearTimeout(gesture.timer);
-      const rect = tile.getBoundingClientRect();
-      gesture.offsetX = gesture.startX - rect.left;
-      gesture.offsetY = gesture.startY - rect.top;
-      gesture.phase = "dragging";
-      tile.classList.remove("is-armed");
-      tile.classList.add("is-dragging");
-      tile.style.position = "fixed";
-      tile.style.left = "0px";
-      tile.style.top = "0px";
-      tile.style.zIndex = "40";
-      tile.style.pointerEvents = "none";
-      tile.style.transition = "none";
-      const slot = tile.closest(".cryptics-slot");
-      if (slot) {
-        slot.classList.add("is-origin");
-      }
-      if (gesture.pointerType !== "touch") {
-        try {
-          tile.setPointerCapture(gesture.pointerId);
-        } catch (error) {
-          // Capture can fail if the pointer is already gone.
+      if (!gesture.lifted) {
+        // Not yet floated (mouse/pen, or a touch drag started by movement
+        // before the long-press fired): capture geometry and pop the tile
+        // up now. If already floated by armTouch, keep the geometry it
+        // captured — re-measuring a fixed, scaled tile would corrupt it.
+        captureDragGeometry(tile, gesture.startX, gesture.startY);
+        floatTile(tile, event.clientX, event.clientY);
+        if (gesture.pointerType !== "touch") {
+          try {
+            tile.setPointerCapture(gesture.pointerId);
+          } catch (error) {
+            // Capture can fail if the pointer is already gone.
+          }
         }
       }
+      gesture.phase = "dragging";
       moveDrag(event);
     }
 
@@ -860,10 +962,8 @@
       if (!(tile instanceof HTMLElement)) {
         return;
       }
-      const x = event.clientX - gesture.offsetX;
-      const y = event.clientY - gesture.offsetY;
-      tile.style.transform = "translate(" + x + "px, " + y + "px) scale(1.06)";
-      markTarget(slotAtPoint(event.clientX, event.clientY));
+      tile.style.transform = dragTransform(event.clientX, event.clientY);
+      markDropTarget(dropTargetFor(event, gesture));
     }
 
     function onPointerMove(event) {
@@ -897,7 +997,9 @@
       const current = gesture;
       const tile = tileById(current.tileId);
       if (current.phase === "dragging") {
-        const target = slotAtPoint(event.clientX, event.clientY);
+        // Droppable when either the fingertip or the lifted tile is over
+        // a slot (see dropTargetFor).
+        const target = dropTargetFor(event, current);
         finishGesture();
         if (target == null) {
           render({ focusId: current.tileId });
@@ -959,6 +1061,10 @@
         timer: 0,
         offsetX: 0,
         offsetY: 0,
+        liftY: 0,
+        dragWidth: 0,
+        dragHeight: 0,
+        lifted: false,
       };
       doc.addEventListener("pointermove", onPointerMove, true);
       doc.addEventListener("pointerup", onPointerUp, true);
