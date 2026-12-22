@@ -153,3 +153,6 @@ website/secrets/
 
 # Go workspace file
 go.work
+
+# Screenshots
+Screenshots/
