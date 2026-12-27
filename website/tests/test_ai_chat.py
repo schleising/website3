@@ -1,0 +1,269 @@
+from __future__ import annotations
+
+import asyncio
+import copy
+import sys
+import types
+import unittest
+from datetime import UTC, datetime
+from pathlib import Path
+
+from fastapi import Depends, FastAPI, Request
+from fastapi.templating import Jinja2Templates
+from starlette.testclient import TestClient
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+
+def _install_database_stub() -> None:
+    """Allow importing website.account locally without /app/database/db_server.txt."""
+    if "website.database.database" in sys.modules:
+        return
+    module = types.ModuleType("website.database.database")
+
+    class _DummyDatabase:
+        def set_database(self, _name):
+            return {}
+
+        def get_database(self, _name):
+            return {}
+
+        def get_collection(self, _name, **_kwargs):
+            return None
+
+    module.Database = _DummyDatabase  # type: ignore[attr-defined]
+    sys.modules["website.database.database"] = module
+
+
+_install_database_stub()
+
+from website.account.user_model import User  # noqa: E402
+from website.account.nginx_auth import user_can_use_ai  # noqa: E402
+import website.ai.client as ai_client  # noqa: E402
+import website.ai.context as ai_context  # noqa: E402
+import website.ai.models as ai_models  # noqa: E402
+import website.ai.router as ai_router_module  # noqa: E402
+import website.ai.service as ai_service  # noqa: E402
+import website.ai.store as ai_store  # noqa: E402
+
+
+def _make_user(ai_available: bool) -> User:
+    return User(username="alice", first_name="Alice", last_name="Test", disabled=False, ai_available=ai_available)
+
+
+def _build_client(user: User | None) -> TestClient:
+    ai_router_module.TEMPLATES = Jinja2Templates(str(Path(__file__).resolve().parents[1] / "templates"))
+
+    def _set_user(request: Request) -> None:
+        request.state.user = user
+
+    app = FastAPI(dependencies=[Depends(_set_user)])
+    app.include_router(ai_router_module.ai_router)
+    return TestClient(app, base_url="https://chat.schleising.net")
+
+
+async def _noop_validate_csrf(request: Request) -> None:
+    return None
+
+
+class _FakeStore:
+    def __init__(self) -> None:
+        now = datetime.now(tz=UTC)
+        self.chat = ai_models.ChatDocument(
+            chat_id="chat-1", owner="alice", title="New chat", messages=[], created_at=now, updated_at=now
+        )
+        self.profiles: dict[str, ai_models.UserProfile] = {}
+
+    async def list_chats_for_user(self, owner: str):
+        return [self.chat] if owner == "alice" else []
+
+    async def get_owned_chat(self, chat_id: str, owner: str):
+        return copy.deepcopy(self.chat) if (chat_id == "chat-1" and owner == "alice") else None
+
+    async def create_chat(self, owner: str):
+        return copy.deepcopy(self.chat)
+
+    async def append_message(self, chat_id: str, owner: str, message):
+        if chat_id == "chat-1" and owner == "alice":
+            self.chat.messages.append(message)
+            return True
+        return False
+
+    async def update_chat(self, chat_id: str, owner: str, fields: dict):
+        if chat_id == "chat-1" and owner == "alice":
+            for key, value in fields.items():
+                setattr(self.chat, key, value)
+            return True
+        return False
+
+    async def delete_chat(self, chat_id: str, owner: str):
+        return chat_id == "chat-1" and owner == "alice"
+
+    async def get_profile(self, owner: str):
+        return self.profiles.get(owner)
+
+    async def upsert_profile(self, owner: str, *, profile_text: str, message_count_seen: int):
+        self.profiles[owner] = ai_models.UserProfile(
+            username=owner, profile_text=profile_text, message_count_seen=message_count_seen
+        )
+        return True
+
+
+class AiAccessTests(unittest.TestCase):
+    def test_user_can_use_ai_defaults_and_missing_attr(self) -> None:
+        self.assertFalse(user_can_use_ai(None))
+        self.assertFalse(user_can_use_ai(types.SimpleNamespace()))
+        self.assertFalse(user_can_use_ai(_make_user(False)))
+        self.assertTrue(user_can_use_ai(_make_user(True)))
+        self.assertFalse(_make_user(False).ai_available)
+
+    def test_wrong_host_get_redirects_and_post_404(self) -> None:
+        client = TestClient(_build_client(_make_user(True)).app, base_url="https://www.schleising.net")
+        response = client.get("/ai/", follow_redirects=False)
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("https://chat.schleising.net/ai/", response.headers["location"])
+        self.assertEqual(client.post("/ai/chats").status_code, 404)
+
+    def test_denied_user_redirects_to_login(self) -> None:
+        response = _build_client(_make_user(False)).get("/ai/", follow_redirects=False)
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/account/login/", response.headers["location"])
+
+
+class AiContextTests(unittest.TestCase):
+    def test_estimator_and_budget_trimming(self) -> None:
+        self.assertEqual(ai_context.estimate_tokens("abc"), 1)
+        messages, used = ai_context.build_context(
+            [{"role": "user", "content": "x" * 300}, {"role": "assistant", "content": "y" * 300}],
+            budget_tokens=110,
+        )
+        self.assertEqual(used, 104)
+        self.assertEqual(len(messages), 1)
+        self.assertEqual(messages[0]["content"], "y" * 300)
+        self.assertEqual(ai_context.MAX_CONTEXT_TOKENS, 48_000)
+
+
+_STORE_METHODS = (
+    "list_chats_for_user", "get_owned_chat", "create_chat", "append_message",
+    "update_chat", "delete_chat", "get_profile", "upsert_profile",
+)
+
+
+def _stub_store(fake: _FakeStore) -> dict:
+    originals = {name: getattr(ai_store, name) for name in _STORE_METHODS}
+    for name in _STORE_METHODS:
+        setattr(ai_store, name, getattr(fake, name))
+    return originals
+
+
+def _restore_store(originals: dict) -> None:
+    for name, value in originals.items():
+        setattr(ai_store, name, value)
+
+
+class AiServiceTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self) -> None:
+        ai_service.reset_service_state()
+        self.fake = _FakeStore()
+        self._originals = _stub_store(self.fake)
+        self.seen: list[dict] = {}
+
+        async def fake_complete(messages, *, max_tokens, temperature=0.7):
+            self.assertTrue(max_tokens > 0)
+            self.seen["max_tokens"] = max_tokens
+            return "**hello** world"
+
+        async def fake_resolve_model(*_args, **_kwargs):
+            return "test-model"
+
+        self._client_originals = (ai_client.complete_chat_completion, ai_client.resolve_model)
+        ai_client.complete_chat_completion = fake_complete  # type: ignore[assignment]
+        ai_client.resolve_model = fake_resolve_model  # type: ignore[assignment]
+
+    async def asyncTearDown(self) -> None:
+        _restore_store(self._originals)
+        ai_client.complete_chat_completion, ai_client.resolve_model = self._client_originals
+        ai_service.reset_service_state()
+
+    async def test_send_message_round_trip(self) -> None:
+        chat = await ai_service.send_message("alice", "chat-1", "Hi there")
+        self.assertEqual([m.role for m in chat.messages], ["user", "assistant"])
+        self.assertEqual(chat.messages[1].content, "**hello** world")
+        self.assertEqual(chat.messages[1].model, "test-model")
+        self.assertEqual(self.seen["max_tokens"], ai_context.RESERVE_TOKENS)
+        await ai_service.await_ai_background_tasks()
+
+    async def test_send_message_ownership_miss_is_not_found(self) -> None:
+        with self.assertRaises(ai_service.ChatNotFoundError):
+            await ai_service.send_message("bob", "chat-1", "hello")
+
+    async def test_send_message_empty_rejected(self) -> None:
+        with self.assertRaises(ai_service.ChatServiceError):
+            await ai_service.send_message("alice", "chat-1", "   ")
+
+
+
+class AiRouterTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.fake = _FakeStore()
+        self._originals = _stub_store(self.fake)
+        self._csrf = ai_router_module.validate_csrf
+        ai_router_module.validate_csrf = _noop_validate_csrf
+        ai_service.reset_service_state()
+
+        async def fake_complete(messages, *, max_tokens, temperature=0.7):
+            return "stubbed reply"
+
+        async def fake_resolve_model(*_args, **_kwargs):
+            return "test-model"
+
+        self._client_originals = (ai_client.complete_chat_completion, ai_client.resolve_model)
+        ai_client.complete_chat_completion = fake_complete  # type: ignore[assignment]
+        ai_client.resolve_model = fake_resolve_model  # type: ignore[assignment]
+        self.client = _build_client(_make_user(True))
+
+    def tearDown(self) -> None:
+        _restore_store(self._originals)
+        ai_router_module.validate_csrf = self._csrf
+        ai_client.complete_chat_completion, ai_client.resolve_model = self._client_originals
+        ai_service.reset_service_state()
+
+    def test_chat_list_and_chat_page(self) -> None:
+        self.assertEqual(self.client.get("/ai/").status_code, 200)
+        response = self.client.get("/ai/chat/chat-1/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('action="/ai/chat/chat-1/send"', response.text)
+
+    def test_foreign_chat_is_404(self) -> None:
+        self.assertEqual(self.client.get("/ai/chat/nope/").status_code, 404)
+
+    def test_send_redirects_and_renders(self) -> None:
+        response = self.client.post("/ai/chat/chat-1/send", data={"content": "Hi"}, follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+        self.assertEqual(self.client.get("/ai/chat/chat-1/").status_code, 200)
+
+    def test_send_missing_content_bounces_with_error_not_422(self) -> None:
+        for kwargs in ({}, {"data": {"other": "x"}}, {"data": {"content": "   "}}):
+            response = self.client.post("/ai/chat/chat-1/send", follow_redirects=False, **kwargs)
+            self.assertEqual(response.status_code, 303, kwargs)
+            self.assertIn("?error=", response.headers["location"])
+        self.assertEqual(self.fake.chat.messages, [])
+
+    def test_profile_page_and_clear(self) -> None:
+        self.assertEqual(self.client.get("/ai/profile/").status_code, 200)
+        self.assertEqual(self.client.post("/ai/profile/clear", follow_redirects=False).status_code, 303)
+
+    def test_manifest_and_service_worker(self) -> None:
+        manifest = self.client.get("/ai/manifest.webmanifest")
+        self.assertEqual(manifest.status_code, 200)
+        self.assertIn("ai-icon-192.png", manifest.text)
+        sw = self.client.get("/ai/sw.js")
+        self.assertEqual(sw.status_code, 200)
+        self.assertIn("ai-shell-v2", sw.text)
+
+
+if __name__ == "__main__":
+    unittest.main()
+

@@ -40,6 +40,10 @@
       <strong class="user-summary-value">{{ summary.overseerr_users }}</strong>
     </article>
     <article class="site-card user-summary-card">
+      <span class="user-summary-label">AI Chat Enabled</span>
+      <strong class="user-summary-value">{{ summary.ai_users }}</strong>
+    </article>
+    <article class="site-card user-summary-card">
       <span class="user-summary-label">Disabled</span>
       <strong class="user-summary-value">{{ summary.disabled_users }}</strong>
     </article>
@@ -72,6 +76,9 @@
           </span>
           {% if user.can_use_overseerr %}
           <span class="user-badge is-overseerr">Overseerr</span>
+          {% endif %}
+          {% if user.ai_available %}
+          <span class="user-badge is-ai">AI Chat</span>
           {% endif %}
           {% if user.is_current_user %}
           <span class="user-badge is-current-user">You</span>
@@ -137,6 +144,11 @@
               <label class="user-checkbox-field" for="can-use-overseerr-{{ loop.index }}">
                 <input id="can-use-overseerr-{{ loop.index }}" name="can_use_overseerr" type="checkbox" {% if user.can_use_overseerr %}checked{% endif %}>
                 <span>Allow access to Overseerr</span>
+              </label>
+
+              <label class="user-checkbox-field" for="ai-available-{{ loop.index }}">
+                <input id="ai-available-{{ loop.index }}" name="ai_available" type="checkbox" {% if user.ai_available %}checked{% endif %}>
+                <span>Allow access to AI Chat</span>
               </label>
 
               <label class="user-checkbox-field" for="disabled-{{ loop.index }}">

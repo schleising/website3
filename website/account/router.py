@@ -43,6 +43,7 @@ from .user_model import PasskeyCredential, User, UserInDB
 from .nginx_auth import (
     NGINX_AUTH_REQUIRE_VALUES,
     nginx_auth_requirement_allowed,
+    user_can_use_ai,
     user_can_use_overseerr,
     user_can_use_tools,
 )
@@ -295,6 +296,7 @@ def _build_user_management_row(
         "disabled": user.disabled,
         "can_use_tools": user.can_use_tools,
         "can_use_overseerr": user_can_use_overseerr(user),
+        "ai_available": user_can_use_ai(user),
         "token_expiry_label": _format_user_management_token_expiry(user.token_expiry),
         "auth_mode_label": _build_user_management_auth_label(user),
         "passkey_count": len(active_passkeys),
@@ -310,6 +312,7 @@ def _build_user_management_summary(users: list[UserInDB]) -> dict[str, int]:
         "total_users": len(users),
         "tools_users": len([user for user in users if user_can_use_tools(user)]),
         "overseerr_users": len([user for user in users if user_can_use_overseerr(user)]),
+        "ai_users": len([user for user in users if user_can_use_ai(user)]),
         "disabled_users": len([user for user in users if user.disabled]),
         "legacy_password_users": len(
             [user for user in users if _user_has_legacy_password(user)]
@@ -332,6 +335,7 @@ def _is_web_app_login_target(next_target: str | None) -> bool:
         "football.schleising.net",
         "units.schleising.net",
         "cryptics.schleising.net",
+        "chat.schleising.net",
     }:
         return True
 
@@ -1853,6 +1857,7 @@ async def update_managed_user(
     last_name: str = Form(...),
     can_use_tools: str | None = Form(default=None),
     can_use_overseerr: str | None = Form(default=None),
+    ai_available: str | None = Form(default=None),
     disabled: str | None = Form(default=None),
     _: None = Depends(validate_csrf),
 ):
@@ -1888,6 +1893,7 @@ async def update_managed_user(
                 "last_name": last_name_value,
                 "can_use_tools": can_use_tools is not None,
                 "can_use_overseerr": can_use_overseerr is not None,
+                "ai_available": ai_available is not None,
                 "disabled": disabled is not None,
             }
         },

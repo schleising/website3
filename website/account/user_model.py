@@ -26,6 +26,7 @@ class User(BaseModel):
     disabled: bool
     can_use_tools: bool = False
     can_use_overseerr: bool = False
+    ai_available: bool = False
     token_expiry: Optional[int] = 60 * 60 * 24 * 3
     user_handle_b64url: Optional[str] = None
     passkey_credentials: list[PasskeyCredential] = Field(default_factory=list)

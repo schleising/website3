@@ -41,6 +41,9 @@ from .units.router import units_router
 from .cryptics.router import cryptics_router
 from .counter.router import counter_router
 from .toaster.router import toaster_router
+from .ai.router import ai_router
+from .ai import service as ai_service
+from .ai.store import ensure_ai_indexes, init_ai_collections
 from .utils.nginx_errors import nginx_5xx_page_context
 
 WEBSITE_ROOT = Path(__file__).resolve().parents[1]
@@ -146,6 +149,10 @@ WEBAPPS_AUTHENTICATED: list[dict[str, str]] = [
     _webapp("Feeds", "https://feeds.schleising.net", _webapp_image("feeds.svg")),
 ]
 
+WEBAPPS_AI: list[dict[str, str]] = [
+    _webapp("AI Chat", "https://chat.schleising.net/ai/", _webapp_image("ai.svg")),
+]
+
 WEBAPPS_OVERSEERR: list[dict[str, str]] = [
     _webapp("Overseerr", "https://overseerr.schleising.net", _webapp_image("overseerr.svg")),
 ]
@@ -183,7 +190,10 @@ async def lifespan(app: FastAPI):
     await initialise_teams_cache()
     await ensure_push_subscription_indexes()
     await ensure_system_push_subscription_indexes()
+    init_ai_collections()
+    await ensure_ai_indexes()
     yield
+    await ai_service.await_ai_background_tasks()
     logging.debug("Closing DB Connection")
     MONGODB.client.close()
     logging.info("Closed DB Connection")
@@ -288,6 +298,23 @@ async def feeds_dynamic_cache_control_middleware(request: Request, call_next):
 
 
 @app.middleware("http")
+async def ai_dynamic_cache_control_middleware(request: Request, call_next):
+    response = await call_next(request)
+
+    path = request.url.path
+    # Exact-segment match only: /ai, /ai/... but not /aircraft etc.
+    if not (path == "/ai" or path.startswith("/ai/")):
+        return response
+    if path in {"/ai/sw.js", "/ai/manifest.webmanifest"}:
+        return response
+    if "text/html" not in response.headers.get("content-type", ""):
+        return response
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+    return response
+
+
+@app.middleware("http")
 async def passkey_migration_middleware(request: Request, call_next):
     path = request.url.path
     if _is_passkey_migration_exempt_path(path):
@@ -370,6 +397,9 @@ app.include_router(counter_router)
 # Unlisted standalone example; not linked from site navigation.
 app.include_router(toaster_router)
 
+# AI Chat (chat.schleising.net subdomain only; guarded inside the router)
+app.include_router(ai_router)
+
 
 @app.get("/sw.js", response_class=FileResponse, response_model=None)
 @app.get("/sw.js/", response_class=FileResponse, response_model=None)
@@ -445,6 +475,7 @@ async def webapps_page(request: Request):
     is_logged_in = user is not None
     can_use_tools = bool(getattr(user, "can_use_tools", False))
     can_use_overseerr = bool(getattr(user, "can_use_overseerr", False))
+    can_use_ai = bool(getattr(user, "ai_available", False))
 
     return TEMPLATES.TemplateResponse(
         request,
@@ -455,9 +486,11 @@ async def webapps_page(request: Request):
             "authenticated_webapps": WEBAPPS_AUTHENTICATED,
             "overseerr_webapps": WEBAPPS_OVERSEERR,
             "tools_only_webapps": WEBAPPS_TOOLS_ONLY,
+            "ai_webapps": WEBAPPS_AI,
             "is_logged_in": is_logged_in,
             "can_use_tools": can_use_tools,
             "can_use_overseerr": can_use_overseerr,
+            "can_use_ai": can_use_ai,
         },
     )
 

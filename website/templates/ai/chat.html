@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}<title>{{ chat.title }} · AI Chat</title>{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/css/ai/ai.css?v{{ ai_css_version }}">
+<link rel="manifest" href="/ai/manifest.webmanifest">
+<meta name="theme-color" content="#2a5b90">
+{% endblock %}
+{% block scripts %}
+<script defer src="/js/ai/pwa.js?v{{ ai_js_version }}"></script>
+<script defer src="/js/ai/chat.js?v{{ ai_js_version }}"></script>
+{% endblock %}
+{% block header %}<h3 class="header-text">AI Chat</h3>{% endblock %}
+{% block content %}
+<section class="ai-page ai-chat-page" aria-label="Chat">
+  <nav class="ai-breadcrumb"><a href="/ai/">Chats</a> · <a href="/ai/profile/">Profile</a></nav>
+  {% if error %}<p class="ai-error" role="alert">{{ error }}</p>{% endif %}
+  <div class="ai-messages" id="ai-messages">
+    {% for message in messages %}
+    <article class="ai-message ai-message-{{ message.role }}">
+      <p class="ai-message-role">{{ "You" if message.role == "user" else "Assistant" }}{% if message.model %} <span class="ai-model">{{ message.model }}</span>{% endif %}</p>
+      {% if message.role == "assistant" %}
+      <div class="ai-message-body ai-markdown">{{ message.content|safe }}</div>
+      {% else %}
+      <p class="ai-message-body">{{ message.content|safe }}</p>
+      {% endif %}
+    </article>
+    {% endfor %}
+  </div>
+  <form class="ai-send-form" method="post" action="/ai/chat/{{ chat.chat_id }}/send">
+    <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token|default('') }}">
+    <label class="sr-only" for="ai-content">Message</label>
+    <textarea id="ai-content" name="content" rows="3" maxlength="4000" required placeholder="Ask something…"></textarea>
+    <button class="btn btn-primary" type="submit">Send</button>
+  </form>
+  <details class="ai-rename">
+    <summary>Rename chat</summary>
+    <form method="post" action="/ai/chat/{{ chat.chat_id }}/rename">
+      <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token|default('') }}">
+      <input type="text" name="title" value="{{ chat.title }}" maxlength="80" required>
+      <button class="btn btn-outline-secondary" type="submit">Save title</button>
+    </form>
+  </details>
+  <form method="post" action="/ai/chat/{{ chat.chat_id }}/delete" class="ai-delete-form">
+    <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token|default('') }}">
+    <button class="btn btn-outline-danger" type="submit">Delete chat</button>
+  </form>
+</section>
+{% endblock %}
+{% block footer %}AI Chat{% endblock %}

@@ -56,6 +56,14 @@
   ) }}
   {% endif %}
 
+  {% if can_use_ai %}
+  {{ render_webapp_group(
+    "Available With AI Access",
+    "Requires an account explicitly granted AI Chat access.",
+    ai_webapps
+  ) }}
+  {% endif %}
+
   {% if can_use_tools %}
   {{ render_webapp_group(
     "Available If can_use_tools = True",

@@ -1,0 +1,24 @@
+.ai-page { max-width: 56rem; margin: 0 auto; padding: 1rem; }
+.ai-actions { display: flex; gap: 0.75rem; align-items: center; margin-bottom: 1rem; }
+.ai-chat-list { list-style: none; padding: 0; }
+.ai-chat-list li { padding: 0.75rem 0; border-bottom: 1px solid rgba(128,128,128,0.35); }
+.ai-chat-link { font-size: 1.1rem; font-weight: 600; }
+.ai-chat-meta { margin-left: 0.75rem; opacity: 0.75; }
+.ai-empty { opacity: 0.85; }
+.ai-breadcrumb { margin-bottom: 1rem; }
+.ai-error { background: #5b1f1f; color: #fff; padding: 0.75rem 1rem; border-radius: 0.5rem; }
+.ai-messages { display: grid; gap: 1rem; margin-bottom: 1rem; }
+.ai-message { padding: 0.9rem 1rem; border-radius: 0.75rem; background: rgba(128,128,128,0.12); }
+.ai-message-user { margin-left: auto; max-width: 85%; }
+.ai-message-role { font-weight: 700; margin-bottom: 0.35rem; }
+.ai-model { font-weight: 400; opacity: 0.7; font-size: 0.85em; }
+.ai-message-body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ai-markdown p, .ai-markdown ul, .ai-markdown ol, .ai-markdown pre { margin-bottom: 0.75rem; }
+.ai-markdown pre { overflow-x: auto; padding: 0.75rem; }
+.ai-markdown code { overflow-wrap: anywhere; }
+.ai-send-form { display: flex; gap: 0.75rem; align-items: stretch; }
+.ai-send-form textarea { flex: 1; resize: vertical; }
+.ai-rename, .ai-delete-form { margin-top: 1rem; }
+.ai-delete-form .btn { margin-top: 0.5rem; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+@media (max-width: 640px) { .ai-message-user { max-width: 100%; } }

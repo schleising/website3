@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}<title>AI Chat · Steve's Website</title>{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/css/ai/ai.css?v{{ ai_css_version }}">
+<link rel="manifest" href="/ai/manifest.webmanifest">
+<meta name="theme-color" content="#2a5b90">
+{% endblock %}
+{% block scripts %}
+<script defer src="/js/ai/pwa.js?v{{ ai_js_version }}"></script>
+{% endblock %}
+{% block header %}<h3 class="header-text">AI Chat</h3>{% endblock %}
+{% block content %}
+<section class="ai-page" aria-label="AI chats">
+  <div class="ai-actions">
+    <form method="post" action="/ai/chats">
+      <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token|default('') }}">
+      <button class="btn btn-primary" type="submit">New chat</button>
+    </form>
+    <a class="btn btn-outline-secondary" href="/ai/profile/">Profile</a>
+  </div>
+  {% if chats %}
+  <ul class="ai-chat-list">
+    {% for chat in chats %}
+    <li>
+      <a class="ai-chat-link" href="/ai/chat/{{ chat.chat_id }}/">{{ chat.title }}</a>
+      {% if chat.messages %}<span class="ai-chat-meta">{{ chat.messages|length }} messages</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="ai-empty">No chats yet. Start a new chat to ask the local model a question.</p>
+  {% endif %}
+</section>
+{% endblock %}
+{% block footer %}AI Chat{% endblock %}
