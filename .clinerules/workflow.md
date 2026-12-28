@@ -1,5 +1,8 @@
 # Project Context: www.schleising.net
 
+## Git: No Committing or Pushing Without Approval
+- **Never run `git commit` or `git push` (or any other history-changing git operation) without Steve's explicit approval for that specific change.** Making the edits and running tests is fine; staging/committing/pushing must wait until Steve says so. Present a summary of what changed and ask before committing.
+
 ## Hosting & Deployment (Syncthing)
 - **Live Site URL:** `https://www.schleising.net`
 - **No local web server required:** The site is hosted on a separate remote machine (not this Mac).
