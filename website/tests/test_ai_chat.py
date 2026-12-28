@@ -119,19 +119,26 @@ class AiAccessTests(unittest.TestCase):
         self.assertTrue(user_can_use_ai(_make_user(True)))
         self.assertFalse(_make_user(False).ai_available)
 
-    def test_wrong_host_get_redirects_and_post_404(self) -> None:
-        client = TestClient(_build_client(_make_user(True)).app, base_url="https://www.schleising.net")
-        response = client.get("/ai/", follow_redirects=False)
-        self.assertEqual(response.status_code, 302)
-        # Web-app root is /, not /ai/ (football pattern).
-        self.assertEqual(response.headers["location"], "https://chat.schleising.net/")
-        deep = client.get("/ai/chat/chat-1/?error=boom", follow_redirects=False)
-        self.assertEqual(deep.status_code, 302)
-        self.assertEqual(deep.headers["location"], "https://chat.schleising.net/chat/chat-1/?error=boom")
-        self.assertEqual(client.post("/ai/chats").status_code, 404)
-        # PWA endpoints are web-app only.
-        self.assertEqual(client.get("/ai/manifest.webmanifest").status_code, 404)
-        self.assertEqual(client.get("/ai/sw.js").status_code, 404)
+    def test_served_on_www_without_redirect(self) -> None:
+        # Football pattern: pages render on www under /ai/ (no host bounce);
+        # only the PWA endpoints are web-app only.
+        originals = _stub_store(_FakeStore())
+        csrf = ai_router_module.validate_csrf
+        ai_router_module.validate_csrf = _noop_validate_csrf
+        try:
+            client = TestClient(_build_client(_make_user(True)).app, base_url="https://www.schleising.net")
+            self.assertEqual(client.get("/ai/", follow_redirects=False).status_code, 200)
+            chat = client.get("/ai/chat/chat-1/?error=boom", follow_redirects=False)
+            self.assertEqual(chat.status_code, 200)
+            self.assertIn('action="/ai/chat/chat-1/send"', chat.text)
+            created = client.post("/ai/chats", follow_redirects=False)
+            self.assertEqual(created.status_code, 303)
+            self.assertEqual(created.headers["location"], "/ai/chat/chat-1/")
+            self.assertEqual(client.get("/ai/manifest.webmanifest").status_code, 404)
+            self.assertEqual(client.get("/ai/sw.js").status_code, 404)
+        finally:
+            _restore_store(originals)
+            ai_router_module.validate_csrf = csrf
 
     def test_denied_user_redirects_to_login(self) -> None:
         response = _build_client(_make_user(False)).get("/ai/", follow_redirects=False)
@@ -139,6 +146,13 @@ class AiAccessTests(unittest.TestCase):
         self.assertIn("/account/login/", response.headers["location"])
         # Return path is the absolute public web-app URL, prefix stripped.
         self.assertIn("next=https://chat.schleising.net/", response.headers["location"])
+
+    def test_denied_user_on_www_keeps_ai_prefix_in_next(self) -> None:
+        client = TestClient(_build_client(_make_user(False)).app, base_url="https://www.schleising.net")
+        response = client.get("/ai/chat/chat-1/", follow_redirects=False)
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/account/login/", response.headers["location"])
+        self.assertIn("next=/ai/chat/chat-1/", response.headers["location"])
 
 
 class AiContextTests(unittest.TestCase):

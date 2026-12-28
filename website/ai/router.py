@@ -5,7 +5,7 @@ import logging
 from pathlib import Path
 from urllib.parse import quote
 
-from fastapi import APIRouter, Request, status
+from fastapi import APIRouter, HTTPException, Request, status
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from starlette.responses import PlainTextResponse
@@ -22,15 +22,9 @@ logger = logging.getLogger(__name__)
 TEMPLATES = Jinja2Templates("/app/templates")
 ai_router = APIRouter(prefix="/ai")
 AI_BASE_PATH = "/ai"
-CHAT_ORIGIN = "https://chat.schleising.net"
 CHAT_WEB_APP_HOST = "chat.schleising.net"
 AI_CSS_VERSION = "v1.0.0"
 AI_JS_VERSION = "v1.0.1"
-
-# PWA endpoints are only served on the chat subdomain (football pattern):
-# 404 everywhere else, including the embedded /ai/ paths on www.
-_PWA_ONLY_PATHS = {"/ai/manifest.webmanifest", "/ai/sw.js"}
-
 
 def _request_host(request: Request) -> str:
     """Extract lowercase request host without port (forwarded host wins)."""
@@ -64,8 +58,12 @@ def _to_public_ai_path(path: str) -> str:
 
 
 def _public_path_with_query(request: Request) -> str:
-    """Public (prefix-stripped) path plus query string, for web-app URLs."""
-    path = _to_public_ai_path(request.url.path)
+    """Public path plus query string: prefix-stripped on the web app, as-is elsewhere.
+
+    Mirrors football's _request_public_path_with_query: on www the internal
+    /ai prefix is the real public path, so login `next` must keep it.
+    """
+    path = _to_public_ai_path(request.url.path) if _is_web_app_request(request) else request.url.path
     query = request.url.query
     return f"{path}?{query}" if query else path
 
@@ -83,21 +81,6 @@ def _ai_mode_context(request: Request) -> dict[str, str | bool]:
         "ai_base_path": "" if is_web_app else AI_BASE_PATH,
         "ai_root_path": "/" if is_web_app else f"{AI_BASE_PATH}/",
     }
-
-
-def require_web_app(request: Request) -> Response | None:
-    """Bounce non-web-app requests to the chat subdomain (GET) or 404.
-
-    The redirect drops the internal /ai prefix, mirroring football:
-    www /ai/chat/<id>/ -> https://chat.schleising.net/chat/<id>/.
-    """
-    if _is_web_app_request(request):
-        return None
-    if request.url.path in _PWA_ONLY_PATHS:
-        return PlainTextResponse("Not found", status_code=status.HTTP_404_NOT_FOUND)
-    if request.method.upper() in {"GET", "HEAD"}:
-        return RedirectResponse(f"{CHAT_ORIGIN}{_public_path_with_query(request)}", status_code=status.HTTP_302_FOUND)
-    return PlainTextResponse("Not found", status_code=status.HTTP_404_NOT_FOUND)
 
 
 def require_ai_user(request: Request) -> Response | None:
@@ -160,8 +143,6 @@ def _chat_context(chat: ChatDocument, *, error: str | None = None) -> dict:
 @ai_router.get("/")
 @ai_router.get("")
 async def ai_home(request: Request):
-    if guard := require_web_app(request):
-        return guard
     if guard := require_ai_user(request):
         return guard
     chats = await store.list_chats_for_user(_current_user(request).username)
@@ -170,8 +151,6 @@ async def ai_home(request: Request):
 
 @ai_router.post("/chats")
 async def create_chat_route(request: Request):
-    if guard := require_web_app(request):
-        return guard
     if guard := require_ai_user(request):
         return guard
     await validate_csrf(request)
@@ -181,8 +160,6 @@ async def create_chat_route(request: Request):
 
 @ai_router.get("/chat/{chat_id}/")
 async def view_chat(request: Request, chat_id: str):
-    if guard := require_web_app(request):
-        return guard
     if guard := require_ai_user(request):
         return guard
     chat = await store.get_owned_chat(chat_id, _current_user(request).username)
@@ -194,8 +171,6 @@ async def view_chat(request: Request, chat_id: str):
 
 @ai_router.post("/chat/{chat_id}/send")
 async def send_message_route(request: Request, chat_id: str):
-    if guard := require_web_app(request):
-        return guard
     if guard := require_ai_user(request):
         return guard
     await validate_csrf(request)
@@ -222,8 +197,6 @@ async def send_message_route(request: Request, chat_id: str):
 
 @ai_router.post("/chat/{chat_id}/rename")
 async def rename_chat_route(request: Request, chat_id: str):
-    if guard := require_web_app(request):
-        return guard
     if guard := require_ai_user(request):
         return guard
     await validate_csrf(request)
@@ -239,8 +212,6 @@ async def rename_chat_route(request: Request, chat_id: str):
 
 @ai_router.post("/chat/{chat_id}/delete")
 async def delete_chat_route(request: Request, chat_id: str):
-    if guard := require_web_app(request):
-        return guard
     if guard := require_ai_user(request):
         return guard
     await validate_csrf(request)
@@ -250,8 +221,6 @@ async def delete_chat_route(request: Request, chat_id: str):
 
 @ai_router.get("/profile/")
 async def view_profile(request: Request):
-    if guard := require_web_app(request):
-        return guard
     if guard := require_ai_user(request):
         return guard
     profile = await store.get_profile(_current_user(request).username)
@@ -260,8 +229,6 @@ async def view_profile(request: Request):
 
 @ai_router.post("/profile/clear")
 async def clear_profile_route(request: Request):
-    if guard := require_web_app(request):
-        return guard
     if guard := require_ai_user(request):
         return guard
     await validate_csrf(request)
@@ -271,16 +238,18 @@ async def clear_profile_route(request: Request):
 
 @ai_router.get("/manifest.webmanifest")
 async def ai_manifest(request: Request):
-    if guard := require_web_app(request):
-        return guard
+    # PWA endpoints are web-app only (football pattern): 404 off-host.
+    if not _is_web_app_request(request):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     path = Path(__file__).resolve().parents[1] / "static" / "manifests" / "ai" / "ai.webmanifest"
     return FileResponse(path, media_type="application/manifest+json", headers={"Cache-Control": "public, max-age=86400"})
 
 
 @ai_router.get("/sw.js")
 async def ai_service_worker(request: Request):
-    if guard := require_web_app(request):
-        return guard
+    # PWA endpoints are web-app only (football pattern): 404 off-host.
+    if not _is_web_app_request(request):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     path = Path(__file__).resolve().parents[1] / "static" / "ai" / "sw.js"
     return FileResponse(path, media_type="application/javascript", headers={"Cache-Control": "no-cache"})
 
