@@ -3,7 +3,7 @@
 {% block title %}<title>Playwright Access Tokens</title>{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="/css/account/user-management.css?v1.0.6">
+<link rel="stylesheet" href="/css/account/user-management.css?v1.0.7">
 {% endblock %}
 
 {% set render_right_sidebar = false %}
@@ -30,7 +30,7 @@
       <div class="user-field-grid">
         <label class="user-field" for="token-username">
           <span>Acts as</span>
-          <select id="token-username" name="username" required>
+          <select id="token-username" name="username" class="site-select" required>
             {% for user in users %}
             <option value="{{ user.username }}" {% if user.username == current_username %}selected{% endif %}>{{ user.username }} — {{ user.full_name }}</option>
             {% endfor %}
@@ -51,7 +51,7 @@
       </div>
       <label class="user-field user-field--narrow" for="token-duration">
         <span>Duration</span>
-        <select id="token-duration" name="duration">
+        <select id="token-duration" name="duration" class="site-select">
           {% for duration in durations %}
           <option value="{{ duration.value }}" {% if duration.value == default_duration %}selected{% endif %}>{{ duration.label }}</option>
           {% endfor %}
@@ -116,6 +116,13 @@
           <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token|default('') }}">
           <div class="user-card-actions">
             <button class="btn btn-outline-danger" type="submit">Revoke</button>
+          </div>
+        </form>
+        {% elif token.status == 'Revoked' %}
+        <form method="post" action="/account/tokens/{{ token.token_id }}/delete/">
+          <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token|default('') }}">
+          <div class="user-card-actions">
+            <button class="btn btn-outline-danger" type="submit">Delete</button>
           </div>
         </form>
         {% endif %}

@@ -19,6 +19,7 @@ from website.account.access_tokens import (
     AccessToken,
     check_scopes_against_user,
     clear_exchange_failures,
+    delete_access_token,
     effective_session_scopes,
     exchange_failures_by_ip,
     generate_access_token,
@@ -148,6 +149,17 @@ class _FakeCollection:
                 continue
             count += 1
         return count
+
+    async def delete_one(self, query):
+        doc = self.documents.get(query.get("token_id"))
+        if doc is None:
+            return SimpleNamespace(deleted_count=0)
+        revoked_filter = query.get("revoked_at")
+        if isinstance(revoked_filter, dict) and "$ne" in revoked_filter:
+            if doc.get("revoked_at") == revoked_filter["$ne"]:
+                return SimpleNamespace(deleted_count=0)
+        del self.documents[doc["token_id"]]
+        return SimpleNamespace(deleted_count=1)
 
     async def insert_one(self, document):
         self.inserted.append(document)
@@ -364,6 +376,32 @@ class ExchangeRateLimiterTests(unittest.TestCase):
         clear_exchange_failures(_make_request(headers=headers))
         self.assertEqual(exchange_failures_by_ip, {})
 
+
+
+class DeleteAccessTokenTests(unittest.TestCase):
+    def _delete(self, collection, token_id="9f2ac41d"):
+        with patch.object(access_tokens, "access_token_collection", collection):
+            return asyncio.run(delete_access_token(token_id))
+
+    def test_revoked_token_is_deleted(self) -> None:
+        collection = _FakeCollection(
+            [_stored_token_doc(revoked_at=datetime.now(tz=UTC))]
+        )
+        self.assertTrue(self._delete(collection))
+        self.assertNotIn("9f2ac41d", collection.documents)
+
+    def test_active_token_is_not_deleted(self) -> None:
+        collection = _FakeCollection([_stored_token_doc()])
+        self.assertFalse(self._delete(collection))
+        self.assertIn("9f2ac41d", collection.documents)
+
+    def test_unknown_token_reports_no_deletion(self) -> None:
+        collection = _FakeCollection()
+        self.assertFalse(self._delete(collection))
+
+    def test_no_collection_reports_no_deletion(self) -> None:
+        with patch.object(access_tokens, "access_token_collection", None):
+            self.assertFalse(asyncio.run(delete_access_token("9f2ac41d")))
 
 
 def _exchange_body(token):

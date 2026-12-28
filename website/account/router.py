@@ -35,6 +35,7 @@ from .access_tokens import (
     clear_exchange_failures,
     count_active_tokens,
     create_access_token_document,
+    delete_access_token,
     generate_access_token,
     get_access_token_by_id,
     hash_token_secret,
@@ -2307,6 +2308,45 @@ async def access_token_revoke(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
 
     await revoke_access_token(token_id)
+    return RedirectResponse("/account/tokens/", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@account_router.post("/tokens/{token_id}/delete")
+@account_router.post("/tokens/{token_id}/delete/")
+async def access_token_delete(
+    request: Request,
+    token_id: str,
+    _: None = Depends(validate_csrf),
+):
+    require_user_management_access(request)
+    require_cookie_session(request)
+
+    if access_token_collection is None:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Token storage is unavailable.",
+        )
+
+    request_user = getattr(request.state, "user", None)
+    token = await get_access_token_by_id(token_id)
+    if (
+        not isinstance(request_user, User)
+        or token is None
+        or (
+            token.username != request_user.username
+            and token.issued_by != request_user.username
+        )
+    ):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
+
+    if token.revoked_at is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Only revoked tokens can be deleted.",
+        )
+
+    if not await delete_access_token(token_id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
     return RedirectResponse("/account/tokens/", status_code=status.HTTP_303_SEE_OTHER)
 
 

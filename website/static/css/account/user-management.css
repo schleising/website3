@@ -235,8 +235,12 @@
     gap: 0.3rem;
 }
 
-.user-field input,
-.user-field select {
+/* Selects use the site-standard .site-select (dropdown-menus.css), so
+   they are intentionally not restyled here. */
+.user-field .site-select-trigger {
+    min-height: 2.1rem;
+}
+.user-field input {
     min-height: 2.6rem;
     padding: 0.65rem 0.75rem;
     border: 0.0625rem solid rgba(167, 189, 214, 0.95);
@@ -248,8 +252,6 @@
 
 .user-field input:focus,
 .user-field input:focus-visible,
-.user-field select:focus,
-.user-field select:focus-visible,
 .user-checkbox-field:focus-within {
     outline: 0.125rem solid rgba(61, 110, 166, 0.18);
     outline-offset: 0.0625rem;

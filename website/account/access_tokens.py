@@ -304,6 +304,19 @@ async def revoke_access_token(token_id: str, now: datetime | None = None) -> Non
     )
 
 
+async def delete_access_token(token_id: str) -> bool:
+    """Permanently delete a token. Only revoked tokens may be deleted.
+
+    Returns True when a document was removed.
+    """
+    if access_token_collection is None:
+        return False
+    result = await access_token_collection.delete_one(
+        {"token_id": token_id, "revoked_at": {"$ne": None}}
+    )
+    return result.deleted_count > 0
+
+
 def to_public(token: AccessToken) -> AccessTokenPublic:
     return AccessTokenPublic(
         token_id=token.token_id,
