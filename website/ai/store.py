@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import logging
 from datetime import UTC, datetime
+from typing import Any
 from uuid import uuid4
 
+from motor.motor_asyncio import AsyncIOMotorCollection
 from pymongo import ASCENDING, DESCENDING
 
 from ..database.database import Database
@@ -13,8 +15,8 @@ logger = logging.getLogger(__name__)
 
 AI_DB_NAME = "ai_database"
 
-chats_collection = None
-user_profiles_collection = None
+chats_collection: AsyncIOMotorCollection[dict[str, Any]] | None = None
+user_profiles_collection: AsyncIOMotorCollection[dict[str, Any]] | None = None
 
 
 def init_ai_collections() -> None:
@@ -83,7 +85,7 @@ async def get_owned_chat(chat_id: str, owner: str) -> ChatDocument | None:
 
 async def create_chat(owner: str) -> ChatDocument:
     now = _now()
-    chat = ChatDocument(chat_id=uuid4().hex, owner=owner, title="New chat", messages=[], created_at=now, updated_at=now)
+    chat = ChatDocument(_id=uuid4().hex, owner=owner, title="New chat", messages=[], created_at=now, updated_at=now)
     if chats_collection is not None:
         await chats_collection.insert_one(chat.model_dump(by_alias=True, exclude_none=False))
     return chat
@@ -92,7 +94,7 @@ async def create_chat(owner: str) -> ChatDocument:
 async def append_message(chat_id: str, owner: str, message: ChatMessage) -> bool:
     if chats_collection is None:
         return False
-    set_fields: dict = {"updated_at": _now()}
+    set_fields: dict[str, Any] = {"updated_at": _now()}
     if message.model:
         set_fields["last_model"] = message.model
     result = await chats_collection.update_one(
@@ -102,7 +104,7 @@ async def append_message(chat_id: str, owner: str, message: ChatMessage) -> bool
     return result.matched_count > 0
 
 
-async def update_chat(chat_id: str, owner: str, fields: dict) -> bool:
+async def update_chat(chat_id: str, owner: str, fields: dict[str, Any]) -> bool:
     if chats_collection is None:
         return False
     fields = {**fields, "updated_at": _now()}

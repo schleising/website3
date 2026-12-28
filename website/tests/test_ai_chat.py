@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-import asyncio
 import copy
 import sys
 import types
 import unittest
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.templating import Jinja2Templates
@@ -33,7 +33,7 @@ def _install_database_stub() -> None:
         def get_collection(self, _name, **_kwargs):
             return None
 
-    module.Database = _DummyDatabase  # type: ignore[attr-defined]
+    setattr(module, "Database", _DummyDatabase)
     sys.modules["website.database.database"] = module
 
 
@@ -72,41 +72,41 @@ class _FakeStore:
     def __init__(self) -> None:
         now = datetime.now(tz=UTC)
         self.chat = ai_models.ChatDocument(
-            chat_id="chat-1", owner="alice", title="New chat", messages=[], created_at=now, updated_at=now
+            _id="chat-1", owner="alice", title="New chat", messages=[], created_at=now, updated_at=now
         )
         self.profiles: dict[str, ai_models.UserProfile] = {}
 
-    async def list_chats_for_user(self, owner: str):
+    async def list_chats_for_user(self, owner: str) -> list[ai_models.ChatDocument]:
         return [self.chat] if owner == "alice" else []
 
-    async def get_owned_chat(self, chat_id: str, owner: str):
+    async def get_owned_chat(self, chat_id: str, owner: str) -> ai_models.ChatDocument | None:
         return copy.deepcopy(self.chat) if (chat_id == "chat-1" and owner == "alice") else None
 
-    async def create_chat(self, owner: str):
+    async def create_chat(self, owner: str) -> ai_models.ChatDocument:
         return copy.deepcopy(self.chat)
 
-    async def append_message(self, chat_id: str, owner: str, message):
+    async def append_message(self, chat_id: str, owner: str, message: ai_models.ChatMessage) -> bool:
         if chat_id == "chat-1" and owner == "alice":
             self.chat.messages.append(message)
             return True
         return False
 
-    async def update_chat(self, chat_id: str, owner: str, fields: dict):
+    async def update_chat(self, chat_id: str, owner: str, fields: dict[str, Any]) -> bool:
         if chat_id == "chat-1" and owner == "alice":
             for key, value in fields.items():
                 setattr(self.chat, key, value)
             return True
         return False
 
-    async def delete_chat(self, chat_id: str, owner: str):
+    async def delete_chat(self, chat_id: str, owner: str) -> bool:
         return chat_id == "chat-1" and owner == "alice"
 
-    async def get_profile(self, owner: str):
+    async def get_profile(self, owner: str) -> ai_models.UserProfile | None:
         return self.profiles.get(owner)
 
-    async def upsert_profile(self, owner: str, *, profile_text: str, message_count_seen: int):
+    async def upsert_profile(self, owner: str, *, profile_text: str, message_count_seen: int) -> bool:
         self.profiles[owner] = ai_models.UserProfile(
-            username=owner, profile_text=profile_text, message_count_seen=message_count_seen
+            _id=owner, profile_text=profile_text, message_count_seen=message_count_seen
         )
         return True
 
@@ -151,14 +151,14 @@ _STORE_METHODS = (
 )
 
 
-def _stub_store(fake: _FakeStore) -> dict:
+def _stub_store(fake: _FakeStore) -> dict[str, Any]:
     originals = {name: getattr(ai_store, name) for name in _STORE_METHODS}
     for name in _STORE_METHODS:
         setattr(ai_store, name, getattr(fake, name))
     return originals
 
 
-def _restore_store(originals: dict) -> None:
+def _restore_store(originals: dict[str, Any]) -> None:
     for name, value in originals.items():
         setattr(ai_store, name, value)
 
@@ -168,19 +168,26 @@ class AiServiceTests(unittest.IsolatedAsyncioTestCase):
         ai_service.reset_service_state()
         self.fake = _FakeStore()
         self._originals = _stub_store(self.fake)
-        self.seen: list[dict] = {}
+        self.seen: dict[str, Any] = {}
 
-        async def fake_complete(messages, *, max_tokens, temperature=0.7):
+        async def fake_complete(
+            messages: list[dict[str, Any]],
+            *,
+            max_tokens: int,
+            model: str | None = None,
+            temperature: float = 0.7,
+            config: Any = None,
+        ) -> str:
             self.assertTrue(max_tokens > 0)
             self.seen["max_tokens"] = max_tokens
             return "**hello** world"
 
-        async def fake_resolve_model(*_args, **_kwargs):
+        async def fake_resolve_model(*_args: Any, **_kwargs: Any) -> str:
             return "test-model"
 
         self._client_originals = (ai_client.complete_chat_completion, ai_client.resolve_model)
-        ai_client.complete_chat_completion = fake_complete  # type: ignore[assignment]
-        ai_client.resolve_model = fake_resolve_model  # type: ignore[assignment]
+        ai_client.complete_chat_completion = fake_complete
+        ai_client.resolve_model = fake_resolve_model
 
     async def asyncTearDown(self) -> None:
         _restore_store(self._originals)
@@ -213,15 +220,22 @@ class AiRouterTests(unittest.TestCase):
         ai_router_module.validate_csrf = _noop_validate_csrf
         ai_service.reset_service_state()
 
-        async def fake_complete(messages, *, max_tokens, temperature=0.7):
+        async def fake_complete(
+            messages: list[dict[str, Any]],
+            *,
+            max_tokens: int,
+            model: str | None = None,
+            temperature: float = 0.7,
+            config: Any = None,
+        ) -> str:
             return "stubbed reply"
 
-        async def fake_resolve_model(*_args, **_kwargs):
+        async def fake_resolve_model(*_args: Any, **_kwargs: Any) -> str:
             return "test-model"
 
         self._client_originals = (ai_client.complete_chat_completion, ai_client.resolve_model)
-        ai_client.complete_chat_completion = fake_complete  # type: ignore[assignment]
-        ai_client.resolve_model = fake_resolve_model  # type: ignore[assignment]
+        ai_client.complete_chat_completion = fake_complete
+        ai_client.resolve_model = fake_resolve_model
         self.client = _build_client(_make_user(True))
 
     def tearDown(self) -> None:
