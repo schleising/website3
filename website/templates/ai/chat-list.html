@@ -2,7 +2,7 @@
 {% block title %}<title>AI Chat · Steve's Website</title>{% endblock %}
 {% block head %}
 <link rel="stylesheet" href="/css/ai/ai.css?v{{ ai_css_version }}">
-<link rel="manifest" href="/ai/manifest.webmanifest">
+<link rel="manifest" href="{{ ai_base_path }}/manifest.webmanifest">
 <meta name="theme-color" content="#2a5b90">
 {% endblock %}
 {% block scripts %}
@@ -12,17 +12,17 @@
 {% block content %}
 <section class="ai-page" aria-label="AI chats">
   <div class="ai-actions">
-    <form method="post" action="/ai/chats">
+    <form method="post" action="{{ ai_base_path }}/chats">
       <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token|default('') }}">
       <button class="btn btn-primary" type="submit">New chat</button>
     </form>
-    <a class="btn btn-outline-secondary" href="/ai/profile/">Profile</a>
+    <a class="btn btn-outline-secondary" href="{{ ai_base_path }}/profile/">Profile</a>
   </div>
   {% if chats %}
   <ul class="ai-chat-list">
     {% for chat in chats %}
     <li>
-      <a class="ai-chat-link" href="/ai/chat/{{ chat.chat_id }}/">{{ chat.title }}</a>
+      <a class="ai-chat-link" href="{{ ai_base_path }}/chat/{{ chat.chat_id }}/">{{ chat.title }}</a>
       {% if chat.messages %}<span class="ai-chat-meta">{{ chat.messages|length }} messages</span>{% endif %}
     </li>
     {% endfor %}

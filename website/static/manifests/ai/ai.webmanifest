@@ -2,7 +2,7 @@
   "name": "AI Chat",
   "short_name": "AI Chat",
   "description": "Chat with the local AI model on Schleising.net.",
-  "start_url": "/ai/",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",

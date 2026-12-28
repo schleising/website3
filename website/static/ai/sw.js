@@ -1,7 +1,6 @@
 const CACHE_NAME = 'ai-shell-v2';
 const SHELL_URLS = [
   '/',
-  '/ai/',
   '/css/ai/ai.css?v1.0.0',
   '/js/ai/pwa.js?v1.0.1',
   '/js/ai/chat.js?v1.0.1',
@@ -23,7 +22,7 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   // Never cache dynamic HTML or chat/profile pages.
-  if (event.request.method !== 'GET' || url.pathname === '/' || url.pathname.startsWith('/ai/')) {
+  if (event.request.method !== 'GET' || url.pathname === '/' || url.pathname.startsWith('/chat/') || url.pathname.startsWith('/profile/')) {
     return;
   }
   const isShell = SHELL_URLS.includes(url.pathname) || url.pathname.startsWith('/css/ai/') || url.pathname.startsWith('/js/ai/') || url.pathname.startsWith('/icons/ai/');

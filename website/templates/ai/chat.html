@@ -2,7 +2,7 @@
 {% block title %}<title>{{ chat.title }} · AI Chat</title>{% endblock %}
 {% block head %}
 <link rel="stylesheet" href="/css/ai/ai.css?v{{ ai_css_version }}">
-<link rel="manifest" href="/ai/manifest.webmanifest">
+<link rel="manifest" href="{{ ai_base_path }}/manifest.webmanifest">
 <meta name="theme-color" content="#2a5b90">
 {% endblock %}
 {% block scripts %}
@@ -12,7 +12,7 @@
 {% block header %}<h3 class="header-text">AI Chat</h3>{% endblock %}
 {% block content %}
 <section class="ai-page ai-chat-page" aria-label="Chat">
-  <nav class="ai-breadcrumb"><a href="/ai/">Chats</a> · <a href="/ai/profile/">Profile</a></nav>
+  <nav class="ai-breadcrumb"><a href="{{ ai_root_path }}">Chats</a> · <a href="{{ ai_base_path }}/profile/">Profile</a></nav>
   {% if error %}<p class="ai-error" role="alert">{{ error }}</p>{% endif %}
   <div class="ai-messages" id="ai-messages">
     {% for message in messages %}
@@ -26,7 +26,7 @@
     </article>
     {% endfor %}
   </div>
-  <form class="ai-send-form" method="post" action="/ai/chat/{{ chat.chat_id }}/send">
+  <form class="ai-send-form" method="post" action="{{ ai_base_path }}/chat/{{ chat.chat_id }}/send">
     <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token|default('') }}">
     <label class="sr-only" for="ai-content">Message</label>
     <textarea id="ai-content" name="content" rows="3" maxlength="4000" required placeholder="Ask something…"></textarea>
@@ -34,13 +34,13 @@
   </form>
   <details class="ai-rename">
     <summary>Rename chat</summary>
-    <form method="post" action="/ai/chat/{{ chat.chat_id }}/rename">
+    <form method="post" action="{{ ai_base_path }}/chat/{{ chat.chat_id }}/rename">
       <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token|default('') }}">
       <input type="text" name="title" value="{{ chat.title }}" maxlength="80" required>
       <button class="btn btn-outline-secondary" type="submit">Save title</button>
     </form>
   </details>
-  <form method="post" action="/ai/chat/{{ chat.chat_id }}/delete" class="ai-delete-form">
+  <form method="post" action="{{ ai_base_path }}/chat/{{ chat.chat_id }}/delete" class="ai-delete-form">
     <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token|default('') }}">
     <button class="btn btn-outline-danger" type="submit">Delete chat</button>
   </form>

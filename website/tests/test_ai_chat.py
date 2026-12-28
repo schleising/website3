@@ -123,13 +123,22 @@ class AiAccessTests(unittest.TestCase):
         client = TestClient(_build_client(_make_user(True)).app, base_url="https://www.schleising.net")
         response = client.get("/ai/", follow_redirects=False)
         self.assertEqual(response.status_code, 302)
-        self.assertIn("https://chat.schleising.net/ai/", response.headers["location"])
+        # Web-app root is /, not /ai/ (football pattern).
+        self.assertEqual(response.headers["location"], "https://chat.schleising.net/")
+        deep = client.get("/ai/chat/chat-1/?error=boom", follow_redirects=False)
+        self.assertEqual(deep.status_code, 302)
+        self.assertEqual(deep.headers["location"], "https://chat.schleising.net/chat/chat-1/?error=boom")
         self.assertEqual(client.post("/ai/chats").status_code, 404)
+        # PWA endpoints are web-app only.
+        self.assertEqual(client.get("/ai/manifest.webmanifest").status_code, 404)
+        self.assertEqual(client.get("/ai/sw.js").status_code, 404)
 
     def test_denied_user_redirects_to_login(self) -> None:
         response = _build_client(_make_user(False)).get("/ai/", follow_redirects=False)
         self.assertEqual(response.status_code, 302)
         self.assertIn("/account/login/", response.headers["location"])
+        # Return path is the absolute public web-app URL, prefix stripped.
+        self.assertIn("next=https://chat.schleising.net/", response.headers["location"])
 
 
 class AiContextTests(unittest.TestCase):
@@ -248,7 +257,7 @@ class AiRouterTests(unittest.TestCase):
         self.assertEqual(self.client.get("/ai/").status_code, 200)
         response = self.client.get("/ai/chat/chat-1/")
         self.assertEqual(response.status_code, 200)
-        self.assertIn('action="/ai/chat/chat-1/send"', response.text)
+        self.assertIn('action="/chat/chat-1/send"', response.text)
 
     def test_foreign_chat_is_404(self) -> None:
         self.assertEqual(self.client.get("/ai/chat/nope/").status_code, 404)
@@ -256,6 +265,7 @@ class AiRouterTests(unittest.TestCase):
     def test_send_redirects_and_renders(self) -> None:
         response = self.client.post("/ai/chat/chat-1/send", data={"content": "Hi"}, follow_redirects=False)
         self.assertEqual(response.status_code, 303)
+        self.assertEqual(response.headers["location"], "/chat/chat-1/")
         self.assertEqual(self.client.get("/ai/chat/chat-1/").status_code, 200)
 
     def test_send_missing_content_bounces_with_error_not_422(self) -> None:

@@ -150,7 +150,7 @@ WEBAPPS_AUTHENTICATED: list[dict[str, str]] = [
 ]
 
 WEBAPPS_AI: list[dict[str, str]] = [
-    _webapp("AI Chat", "https://chat.schleising.net/ai/", _webapp_image("ai.svg")),
+    _webapp("AI Chat", "https://chat.schleising.net/", _webapp_image("ai.svg")),
 ]
 
 WEBAPPS_OVERSEERR: list[dict[str, str]] = [
