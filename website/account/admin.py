@@ -188,7 +188,9 @@ async def get_current_user(
     token: str | None = Depends(oauth2_scheme),
     # Plain Request annotation (with a None default for direct callers) so
     # FastAPI injects it; a Union annotation is treated as a pydantic field.
-    request: Request = None,
+    # The None default is therefore intentional and only valid for direct
+    # callers (e.g. website/index.py), hence the targeted ignore.
+    request: Request = None,  # pyright: ignore[reportArgumentType]
 ) -> User | None:
     # Check whether there is a token
     if token is not None:

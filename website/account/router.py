@@ -76,6 +76,8 @@ from .passkeys import (
 )
 from .user_model import PasskeyCredential, User, UserInDB
 from .nginx_auth import (
+    NGINX_AUTH_REQUIRE_OVERSEERR,
+    NGINX_AUTH_REQUIRE_TOOLS,
     NGINX_AUTH_REQUIRE_VALUES,
     nginx_auth_requirement_allowed,
     user_can_use_ai,
@@ -2098,7 +2100,14 @@ async def access_denied_page(
 async def protected(request: Request):
     user: User = request.state.user
     if user is not None:
-        return JSONResponse({"username": user.username, "is_admin": user.is_admin})
+        # User has no admin flag; user management access (can_use_tools)
+        # is the closest existing "admin" concept.
+        return JSONResponse(
+            {
+                "username": user.username,
+                "is_admin": bool(getattr(user, "can_use_tools", False)),
+            }
+        )
     else:
         return JSONResponse({"error": "unauthenticated"}, status_code=401)
 

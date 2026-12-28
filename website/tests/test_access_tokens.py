@@ -275,6 +275,7 @@ class VerifyAccessTokenTests(unittest.TestCase):
         collection = _FakeCollection([_stored_token_doc()])
         token = self._verify(collection, "wst_9f2ac41d_" + "s" * 43)
         self.assertIsNotNone(token)
+        assert token is not None
         self.assertEqual(token.token_id, "9f2ac41d")
 
     def test_bad_secret_and_unknown_id_rejected(self) -> None:
@@ -686,13 +687,14 @@ class ManagementRouteTests(unittest.TestCase):
             response = self._call_create(request, scopes=["tools", "ai"])
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.headers.get("cache-control"), "no-store, private")
-        body = response.body.decode("utf-8")
+        body = bytes(response.body).decode("utf-8")
         self.assertEqual(len(collection.inserted), 1)
         stored = collection.inserted[0]
         match = re.search(r"wst_[A-Za-z0-9]{8}_[A-Za-z0-9_-]{24,}", body)
         self.assertIsNotNone(match)
         parsed = parse_access_token(match.group(0))
         self.assertIsNotNone(parsed)
+        assert parsed is not None
         self.assertEqual(parsed[0], stored["token_id"])
         self.assertTrue(
             bcrypt.checkpw(
