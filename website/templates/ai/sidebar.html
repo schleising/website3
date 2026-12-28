@@ -1,0 +1,14 @@
+{# Right sidebar for AI pages: New chat + the user's chats + Profile.
+   Links use .sub-level-nav; base.js re-picks the current link by path, so
+   the Chats link carries data-nav-prefix and exact chat URLs win over it. #}
+{% if sidebar_chats is defined %}
+<form class="ai-sidebar-new-chat" method="post" action="{{ ai_base_path }}/chats">
+  <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token|default('') }}">
+  <button class="btn btn-primary" type="submit">+ New chat</button>
+</form>
+<a class="sub-level-nav{% if current_chat_id is not defined or current_chat_id is none %} is-current{% endif %}" href="{{ ai_root_path }}" data-nav-prefix="{{ ai_root_path }}"{% if current_chat_id is not defined or current_chat_id is none %} aria-current="page"{% endif %}>Chats</a>
+{% for chat in sidebar_chats %}
+<a class="sub-level-nav ai-chat-nav-link{% if current_chat_id and chat.chat_id == current_chat_id %} is-current{% endif %}" href="{{ ai_base_path }}/chat/{{ chat.chat_id }}/"{% if current_chat_id and chat.chat_id == current_chat_id %} aria-current="page"{% endif %}>{{ chat.title }}</a>
+{% endfor %}
+<a class="sub-level-nav" href="{{ ai_base_path }}/profile/">Profile</a>
+{% endif %}

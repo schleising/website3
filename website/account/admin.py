@@ -228,10 +228,18 @@ async def get_current_user(
         token_id = payload.get("tid")
         if isinstance(token_id, str) and token_id != "":
             access_token = await get_access_token_by_id(token_id)
+            # MongoDB returns naive datetimes; treat them as UTC.
+            expires_at = (
+                None
+                if access_token is None
+                else access_token.expires_at.replace(tzinfo=UTC)
+                if access_token.expires_at.tzinfo is None
+                else access_token.expires_at
+            )
             if (
                 access_token is None
                 or access_token.revoked_at is not None
-                or access_token.expires_at <= datetime.now(tz=UTC)
+                or expires_at <= datetime.now(tz=UTC)
                 or access_token.username != token_data.username
             ):
                 return None

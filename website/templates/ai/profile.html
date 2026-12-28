@@ -13,15 +13,18 @@
 <section class="ai-page" aria-label="AI profile">
   <nav class="ai-breadcrumb"><a href="{{ ai_root_path }}">Chats</a></nav>
   <h2>What the model remembers</h2>
+  <div class="ai-profile-card site-card">
   {% if profile and profile.profile_text %}
   <p>{{ profile.profile_text }}</p>
   {% else %}
   <p class="ai-empty">No profile yet. The model builds a small, durable profile from longer conversations.</p>
   {% endif %}
+  </div>
   <form method="post" action="{{ ai_base_path }}/profile/clear">
     <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token|default('') }}">
     <button class="btn btn-outline-danger" type="submit">Clear profile</button>
   </form>
 </section>
 {% endblock %}
+{% block sidebar %}{% include "ai/sidebar.html" %}{% endblock %}
 {% block footer %}AI Chat{% endblock %}

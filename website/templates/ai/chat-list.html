@@ -22,8 +22,7 @@
   <ul class="ai-chat-list">
     {% for chat in chats %}
     <li>
-      <a class="ai-chat-link" href="{{ ai_base_path }}/chat/{{ chat.chat_id }}/">{{ chat.title }}</a>
-      {% if chat.messages %}<span class="ai-chat-meta">{{ chat.messages|length }} messages</span>{% endif %}
+      <a href="{{ ai_base_path }}/chat/{{ chat.chat_id }}/">{{ chat.title }}{% if chat.messages %} <span class="ai-chat-meta">{{ chat.messages|length }} messages</span>{% endif %}</a>
     </li>
     {% endfor %}
   </ul>
@@ -32,4 +31,5 @@
   {% endif %}
 </section>
 {% endblock %}
+{% block sidebar %}{% include "ai/sidebar.html" %}{% endblock %}
 {% block footer %}AI Chat{% endblock %}

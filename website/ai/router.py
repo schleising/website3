@@ -23,8 +23,8 @@ TEMPLATES = Jinja2Templates("/app/templates")
 ai_router = APIRouter(prefix="/ai")
 AI_BASE_PATH = "/ai"
 CHAT_WEB_APP_HOST = "chat.schleising.net"
-AI_CSS_VERSION = "v1.0.0"
-AI_JS_VERSION = "v1.0.1"
+AI_CSS_VERSION = "1.1.0"
+AI_JS_VERSION = "1.1.0"
 
 def _request_host(request: Request) -> str:
     """Extract lowercase request host without port (forwarded host wins)."""
@@ -77,7 +77,8 @@ def _ai_mode_context(request: Request) -> dict[str, str | bool]:
     return {
         "is_web_app": is_web_app,
         "render_left_sidebar": not is_web_app,
-        "render_right_sidebar": not is_web_app,
+        # The right sidebar is the chat list, so it stays on the web app too.
+        "render_right_sidebar": True,
         "ai_base_path": "" if is_web_app else AI_BASE_PATH,
         "ai_root_path": "/" if is_web_app else f"{AI_BASE_PATH}/",
     }
@@ -130,6 +131,14 @@ def _prepared_messages(chat: ChatDocument) -> list[dict]:
     return prepared
 
 
+async def _sidebar_context(request: Request, *, current_chat_id: str | None = None, chats: list | None = None) -> dict:
+    """Chat-list context for templates/ai/sidebar.html (right sidebar)."""
+    return {
+        "sidebar_chats": chats if chats is not None else await store.list_chats_for_user(_current_user(request).username),
+        "current_chat_id": current_chat_id,
+    }
+
+
 def _chat_context(chat: ChatDocument, *, error: str | None = None) -> dict:
     return {
         "chat": chat,
@@ -146,7 +155,16 @@ async def ai_home(request: Request):
     if guard := require_ai_user(request):
         return guard
     chats = await store.list_chats_for_user(_current_user(request).username)
-    return _base(request, "ai/chat-list.html", {"chats": chats, "ai_css_version": AI_CSS_VERSION, "ai_js_version": AI_JS_VERSION})
+    return _base(
+        request,
+        "ai/chat-list.html",
+        {
+            "chats": chats,
+            "ai_css_version": AI_CSS_VERSION,
+            "ai_js_version": AI_JS_VERSION,
+            **await _sidebar_context(request, chats=chats),
+        },
+    )
 
 
 @ai_router.post("/chats")
@@ -166,7 +184,11 @@ async def view_chat(request: Request, chat_id: str):
     if chat is None:
         return PlainTextResponse("Not found", status_code=status.HTTP_404_NOT_FOUND)
     error = request.query_params.get("error", "")
-    return _base(request, "ai/chat.html", _chat_context(chat, error=error))
+    return _base(
+        request,
+        "ai/chat.html",
+        {**_chat_context(chat, error=error), **await _sidebar_context(request, current_chat_id=chat.chat_id)},
+    )
 
 
 @ai_router.post("/chat/{chat_id}/send")
@@ -224,7 +246,16 @@ async def view_profile(request: Request):
     if guard := require_ai_user(request):
         return guard
     profile = await store.get_profile(_current_user(request).username)
-    return _base(request, "ai/profile.html", {"profile": profile, "ai_css_version": AI_CSS_VERSION, "ai_js_version": AI_JS_VERSION})
+    return _base(
+        request,
+        "ai/profile.html",
+        {
+            "profile": profile,
+            "ai_css_version": AI_CSS_VERSION,
+            "ai_js_version": AI_JS_VERSION,
+            **await _sidebar_context(request),
+        },
+    )
 
 
 @ai_router.post("/profile/clear")
