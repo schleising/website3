@@ -2,6 +2,14 @@
 
 {% block title %}<title>New Playwright Access Token</title>{% endblock %}
 
+{% block head %}
+<link rel="stylesheet" href="/css/account/user-management.css?v1.0.6">
+{% endblock %}
+
+{% block scripts %}
+<script defer src="/js/account/user-management.js?v1.0.1"></script>
+{% endblock %}
+
 {% set render_right_sidebar = false %}
 
 {% block header %}
@@ -10,16 +18,23 @@
 
 {% block content %}
 <section class="user-management-page" aria-label="New access token">
-  <article class="site-card">
+  <article class="site-card user-management-hero">
+    <p class="user-management-eyebrow">AI Testing</p>
     <h1 class="user-management-title">Copy this token now</h1>
     <p class="user-management-intro">
-      Copy this token now. It will not be shown again. If you lose it, revoke
-      it and create a new one.
+      It will not be shown again. If you lose it, revoke it and create a new one.
     </p>
+  </article>
+
+  <article class="site-card user-token-card">
     <div class="user-field">
-      <span>Token</span>
-      <input type="text" readonly value="{{ token }}" onclick="this.select()">
+      <label for="created-token">Token</label>
+      <span class="user-token-row">
+        <input id="created-token" class="user-token-input" type="text" readonly value="{{ token }}">
+        <button class="btn btn-outline-secondary" type="button" data-copy-target="created-token">Copy</button>
+      </span>
     </div>
+
     <dl class="user-facts">
       <div class="user-fact">
         <dt>Name</dt>
@@ -34,16 +49,20 @@
         <dd>{{ issued_by }}</dd>
       </div>
       <div class="user-fact">
-        <dt>Scopes</dt>
-        <dd>{{ scopes | join(', ') }}</dd>
-      </div>
-      <div class="user-fact">
         <dt>Expires</dt>
         <dd>{{ expires_at_label }}</dd>
       </div>
     </dl>
+
+    <div class="user-badge-row" aria-label="Token scopes">
+      {% for scope in scopes %}
+      <span class="user-badge is-tools">{{ scope }}</span>
+      {% endfor %}
+    </div>
+
     <h2 class="user-section-title">Exchange snippet</h2>
-    <pre>{{ exchange_snippet }}</pre>
+    <pre class="user-code-block">{{ exchange_snippet }}</pre>
+
     <div class="user-card-actions">
       <a class="btn btn-primary" href="/account/tokens/">Back to tokens</a>
     </div>

@@ -20,6 +20,7 @@
 .user-management-eyebrow,
 .user-card-eyebrow,
 .user-summary-label,
+.user-field > label,
 .user-field span,
 .user-fact dt,
 .user-empty-title {
@@ -74,6 +75,7 @@
 }
 
 .user-summary-label,
+.user-field > label,
 .user-field span,
 .user-fact dt {
     color: var(--text-soft);
@@ -233,7 +235,8 @@
     gap: 0.3rem;
 }
 
-.user-field input {
+.user-field input,
+.user-field select {
     min-height: 2.6rem;
     padding: 0.65rem 0.75rem;
     border: 0.0625rem solid rgba(167, 189, 214, 0.95);
@@ -245,6 +248,8 @@
 
 .user-field input:focus,
 .user-field input:focus-visible,
+.user-field select:focus,
+.user-field select:focus-visible,
 .user-checkbox-field:focus-within {
     outline: 0.125rem solid rgba(61, 110, 166, 0.18);
     outline-offset: 0.0625rem;
@@ -273,6 +278,69 @@
     width: 1rem;
     height: 1rem;
     margin: 0;
+}
+
+.user-token-card {
+    display: grid;
+    gap: 0.9rem;
+    padding: 1rem 1.05rem;
+}
+
+.user-create-card {
+    display: grid;
+    gap: 0.9rem;
+    padding: 1rem 1.05rem;
+}
+
+.user-create-form {
+    display: grid;
+    gap: 0.8rem;
+    align-content: start;
+}
+
+.user-field--narrow {
+    width: calc((100% - 0.8rem) / 2);
+}
+
+.user-token-row {
+    display: flex;
+    gap: 0.6rem;
+    align-items: stretch;
+    min-width: 0;
+}
+
+.user-token-row .user-token-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.9rem;
+}
+
+.user-token-row .btn {
+    flex: 0 0 auto;
+}
+
+.user-badge-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+}
+
+.user-code-block {
+    margin: 0;
+    padding: 0.9rem 1rem;
+    overflow-x: auto;
+    border: 0.0625rem solid rgba(197, 214, 235, 0.9);
+    border-radius: 0.8rem;
+    background: rgba(248, 251, 255, 0.94);
+    color: var(--text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.85rem;
+    line-height: 1.55;
+    tab-size: 2;
+    white-space: pre;
 }
 
 .user-card-actions,
@@ -366,8 +434,14 @@
 
     .user-management-hero,
     .user-management-empty-state,
-    .user-card {
+    .user-card,
+    .user-token-card,
+    .user-create-card {
         padding: 0.9rem;
+    }
+
+    .user-field--narrow {
+        width: 100%;
     }
 
     .user-card-panel {

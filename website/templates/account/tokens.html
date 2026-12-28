@@ -2,6 +2,10 @@
 
 {% block title %}<title>Playwright Access Tokens</title>{% endblock %}
 
+{% block head %}
+<link rel="stylesheet" href="/css/account/user-management.css?v1.0.6">
+{% endblock %}
+
 {% set render_right_sidebar = false %}
 
 {% block header %}
@@ -19,9 +23,9 @@
     </p>
   </article>
 
-  <article class="site-card">
+  <article class="site-card user-create-card">
     <h2 class="user-section-title">Create token</h2>
-    <form method="post" action="/account/tokens/create/">
+    <form class="user-create-form" method="post" action="/account/tokens/create/">
       <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token|default('') }}">
       <div class="user-field-grid">
         <label class="user-field" for="token-username">
@@ -45,7 +49,7 @@
         </label>
         {% endfor %}
       </div>
-      <label class="user-field" for="token-duration">
+      <label class="user-field user-field--narrow" for="token-duration">
         <span>Duration</span>
         <select id="token-duration" name="duration">
           {% for duration in durations %}

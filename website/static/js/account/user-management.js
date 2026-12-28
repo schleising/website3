@@ -65,9 +65,37 @@
     });
   }
 
+  function bindCopyButtons() {
+    document.querySelectorAll("[data-copy-target]").forEach((button) => {
+      button.addEventListener("click", async () => {
+        const target = document.getElementById(button.getAttribute("data-copy-target"));
+        if (!(target instanceof HTMLInputElement)) {
+          return;
+        }
+        target.select();
+        try {
+          await navigator.clipboard.writeText(target.value);
+        } catch {
+          // Clipboard API unavailable (e.g. non-secure context): fall back
+          // to the legacy selection copy; the field stays selected either way.
+          document.execCommand("copy");
+        }
+        const originalLabel = button.textContent;
+        button.textContent = "Copied";
+        window.setTimeout(() => {
+          button.textContent = originalLabel;
+        }, 1500);
+      });
+    });
+  }
+
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", bindDeletePopup);
+    document.addEventListener("DOMContentLoaded", () => {
+      bindDeletePopup();
+      bindCopyButtons();
+    });
   } else {
     bindDeletePopup();
+    bindCopyButtons();
   }
 })();
