@@ -1,18 +1,32 @@
+# Local test stack -- isolated from docker-compose.yaml via a distinct
+# project name (own network + *_test volumes), so `docker compose -f
+# docker-compose-test.yaml up` never touches the live stack's data.
+# Site: http://127.0.0.1:8010 (loopback only; Secure cookies work there
+# as a potentially-trustworthy origin). Subdomain webapp/gated hosts
+# resolve via Host header -- add 127.0.0.1 entries to /etc/hosts for a
+# browser, or use curl -H 'Host: feeds.schleising.net'.
+name: website-test
+
 services:
   nginx:
     image: nginx:1.27-alpine
     depends_on:
-      - fastapi
+      fastapi:
+        condition: service_healthy
     ports:
       - "127.0.0.1:8010:80"
     volumes:
       - ./test/nginx/nginx-test.conf:/etc/nginx/nginx.conf:ro
+      # nginx serves static files directly (FastAPI has no StaticFiles
+      # mount); without this mount every CSS/JS/image request 404s.
+      - ./website/static:/app/static:ro
     restart: unless-stopped
 
   fastapi:
     build: fastapi
     depends_on:
-      - mongodb
+      mongodb:
+        condition: service_healthy
     env_file:
       - .env
     volumes:
@@ -23,8 +37,10 @@ services:
     environment:
       - PYTHONUNBUFFERED=1
       - CONVERTER_ART_CACHE_DIR=/var/cache/converter-art
-      - SONARR_URL=http://steveds920:8989
-      - RADARR_URL=http://steveds920:7878
+      # host.docker.internal resolves to the host via extra_hosts below,
+      # so Sonarr/Radarr on the host work locally without DNS names.
+      - SONARR_URL=http://host.docker.internal:8989
+      - RADARR_URL=http://host.docker.internal:7878
     command:
       [
         "uvicorn",
@@ -39,13 +55,24 @@ services:
     restart: unless-stopped
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    healthcheck:
+      # No curl/wget in the image; the homepage returns 200 only once
+      # the lifespan (DB indexes/caches) has completed.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/', timeout=5)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
 
   backend:
     build: backend
     depends_on:
-      - mongodb
+      mongodb:
+        condition: service_healthy
     volumes:
       - ./backend/src:/src:ro
+      # World Cup crest generation writes here (as in docker-compose.yaml).
+      - ./website/static/images/football/crests/wc:/crests/wc:rw
     environment:
       - PYTHONUNBUFFERED=1
       - FEEDS_FETCH_INTERVAL_SECONDS=900
@@ -64,15 +91,28 @@ services:
       - db_volume_test:/data/db:rw
       - db_conf_test:/data/configdb
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.runCommand({ping: 1}).ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
 
   feed-tests:
     build: fastapi
     depends_on:
-      - mongodb
+      mongodb:
+        condition: service_healthy
+    env_file:
+      - .env
     volumes:
       - ./website:/app:ro
+      # Website tests import `website.*` via the parent of /app, so the
+      # package must also exist at /website.
+      - ./website:/website:ro
       - ./backend/src:/backend-src:ro
       - ./test/config/website_db_server.txt:/app/database/db_server.txt:ro
+      - ./test/config/website_db_server.txt:/website/database/db_server.txt:ro
     environment:
       - PYTHONUNBUFFERED=1
     command: ["sh", "-c", "python -m unittest discover -s /app/tests && PYTHONPATH=/backend-src python -m unittest discover -s /backend-src/tests"]
