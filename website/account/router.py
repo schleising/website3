@@ -19,8 +19,42 @@ from pymongo import ASCENDING, ReturnDocument
 from pymongo.errors import DuplicateKeyError
 from starlette.responses import RedirectResponse, Response
 
-from . import email_link_token_collection, user_collection, webauthn_challenge_collection
+from . import (
+    access_token_collection,
+    email_link_token_collection,
+    user_collection,
+    webauthn_challenge_collection,
+)
+from .access_tokens import (
+    ALL_SCOPES,
+    DEFAULT_DURATION,
+    MAX_ACTIVE_TOKENS_PER_OWNER,
+    MAX_NAME_LENGTH,
+    AccessToken,
+    check_scopes_against_user,
+    clear_exchange_failures,
+    count_active_tokens,
+    create_access_token_document,
+    generate_access_token,
+    get_access_token_by_id,
+    hash_token_secret,
+    is_exchange_rate_limited,
+    is_playwright_session,
+    list_tokens_for_user,
+    session_scope_allowed,
+    parse_access_token,
+    parse_duration,
+    record_exchange_failure,
+    record_exchange_use,
+    require_cookie_session,
+    revoke_access_token,
+    to_public,
+    token_fingerprint,
+    utc_now,
+    verify_access_token,
+)
 from .admin import (
+    _set_login_cookie,
     authenticate_user,
     get_login_response,
     get_login_json_response,
@@ -29,7 +63,7 @@ from .admin import (
     is_user_passkey_enrolled,
     is_user_passkey_migration_required,
 )
-from .csrf import validate_csrf
+from .csrf import is_same_origin_request, validate_csrf
 from .emailer import send_email
 from .passkeys import (
     authentication_options_as_dict,
@@ -1137,6 +1171,7 @@ async def webauthn_register_begin(
     payload: PasskeyRegisterBeginPayload,
     _: None = Depends(validate_csrf),
 ):
+    require_cookie_session(request)
     return JSONResponse(
         {
             "status": "error",
@@ -1152,6 +1187,7 @@ async def webauthn_register_from_email_begin(
     payload: VerifiedSignupRegisterBeginPayload,
     _: None = Depends(validate_csrf),
 ):
+    require_cookie_session(request)
     consumed = await _consume_email_link_token(payload.signup_session_token, "signup_session")
     if consumed is None:
         return JSONResponse(
@@ -1229,6 +1265,7 @@ async def webauthn_register_complete(
     payload: PasskeyRegisterCompletePayload,
     _: None = Depends(validate_csrf),
 ):
+    require_cookie_session(request)
     challenge_doc = await _consume_webauthn_challenge(payload.challenge_id, "register")
     if challenge_doc is None:
         return JSONResponse(
@@ -1311,7 +1348,9 @@ async def webauthn_register_complete(
         challenge_next,
         default="/account/create_success/",
     )
-    return get_login_json_response(user, redirect_target, request)
+    return get_login_json_response(
+        user, redirect_target, request, extra_claims={"amr": ["webauthn"]}
+    )
 
 
 @account_router.post("/webauthn/recovery/begin")
@@ -1321,6 +1360,7 @@ async def webauthn_recovery_begin(
     payload: RecoveryRegisterBeginPayload,
     _: None = Depends(validate_csrf),
 ):
+    require_cookie_session(request)
     consumed = await _consume_email_link_token(payload.recovery_session_token, "recovery_session")
     if consumed is None:
         return JSONResponse(
@@ -1392,6 +1432,7 @@ async def webauthn_recovery_complete(
     payload: RecoveryRegisterCompletePayload,
     _: None = Depends(validate_csrf),
 ):
+    require_cookie_session(request)
     challenge_doc = await _consume_webauthn_challenge(payload.challenge_id, "recovery")
     if challenge_doc is None:
         return JSONResponse(
@@ -1470,7 +1511,9 @@ async def webauthn_recovery_complete(
 
     next_path = _safe_next_path(payload.next_path)
     redirect_target = next_path or "/account/login_success/"
-    return get_login_json_response(user, redirect_target, request)
+    return get_login_json_response(
+        user, redirect_target, request, extra_claims={"amr": ["webauthn"]}
+    )
 
 
 @account_router.post("/webauthn/authenticate/begin")
@@ -1642,7 +1685,9 @@ async def webauthn_authenticate_complete(
     next_path = _safe_next_path(payload.next_path)
     challenge_next = _challenge_context_value(challenge_doc, "next_path")
     redirect_target = next_path or challenge_next or "/account/login_success/"
-    return get_login_json_response(user, redirect_target, request)
+    return get_login_json_response(
+        user, redirect_target, request, extra_claims={"amr": ["webauthn"]}
+    )
 
 
 @account_router.post("/webauthn/migrate/begin")
@@ -1652,6 +1697,7 @@ async def webauthn_migrate_begin(
     payload: PasskeyMigrateBeginPayload,
     _: None = Depends(validate_csrf),
 ):
+    require_cookie_session(request)
     request_user = getattr(request.state, "user", None)
 
     user_in_db: UserInDB | None = None
@@ -1739,6 +1785,7 @@ async def webauthn_migrate_complete(
     payload: PasskeyMigrateCompletePayload,
     _: None = Depends(validate_csrf),
 ):
+    require_cookie_session(request)
     challenge_doc = await _consume_webauthn_challenge(payload.challenge_id, "migrate")
     if challenge_doc is None:
         return JSONResponse(
@@ -1814,7 +1861,9 @@ async def webauthn_migrate_complete(
     next_path = _safe_next_path(payload.next_path)
     challenge_next = _challenge_context_value(challenge_doc, "next_path")
     redirect_target = next_path or challenge_next or "/"
-    return get_login_json_response(user, redirect_target, request)
+    return get_login_json_response(
+        user, redirect_target, request, extra_claims={"amr": ["webauthn"]}
+    )
 
 
 @account_router.get("/users", response_class=HTMLResponse)
@@ -1990,14 +2039,31 @@ async def nginx_auth_gate(
     if normalized_require not in NGINX_AUTH_REQUIRE_VALUES:
         return Response(status_code=status.HTTP_403_FORBIDDEN)
 
-    if not nginx_auth_requirement_allowed(live_user, normalized_require):
-        return Response(status_code=status.HTTP_403_FORBIDDEN)
+    if is_playwright_session(request):
+        # Token sessions are gated on their per-request effective scopes
+        # (stored scopes intersected with live rights), not raw rights.
+        effective_tools = session_scope_allowed(request, NGINX_AUTH_REQUIRE_TOOLS)
+        effective_overseerr = session_scope_allowed(
+            request, NGINX_AUTH_REQUIRE_OVERSEERR
+        )
+        allowed = (
+            effective_tools
+            if normalized_require == NGINX_AUTH_REQUIRE_TOOLS
+            else effective_overseerr
+        )
+        if not allowed:
+            return Response(status_code=status.HTTP_403_FORBIDDEN)
+    else:
+        if not nginx_auth_requirement_allowed(live_user, normalized_require):
+            return Response(status_code=status.HTTP_403_FORBIDDEN)
+        effective_tools = user_can_use_tools(live_user)
+        effective_overseerr = user_can_use_overseerr(live_user)
 
     headers = {
         "X-Website-Username": live_user.username,
-        "X-Website-Can-Use-Tools": "true" if user_can_use_tools(live_user) else "false",
+        "X-Website-Can-Use-Tools": "true" if effective_tools else "false",
         "X-Website-Can-Use-Overseerr": (
-            "true" if user_can_use_overseerr(live_user) else "false"
+            "true" if effective_overseerr else "false"
         ),
     }
     return Response(status_code=status.HTTP_200_OK, headers=headers)
@@ -2026,11 +2092,325 @@ async def access_denied_page(
     )
 
 
-@account_router.get("/protected")
-@account_router.get("/protected/")
-async def protected(request: Request) -> User | None:
+@account_router.get("/protected", response_model=None)
+@account_router.get("/protected/", response_model=None)
+async def protected(request: Request):
     user: User = request.state.user
     if user is not None:
-        return user
+        return JSONResponse({"username": user.username, "is_admin": user.is_admin})
     else:
-        return None
+        return JSONResponse({"error": "unauthenticated"}, status_code=401)
+
+
+# --- Playwright access tokens (see design/Access-Tokens.md) ---
+
+
+def _as_utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
+
+
+def _format_token_timestamp(value: datetime | None) -> str:
+    if value is None:
+        return "Never"
+    return _as_utc(value).strftime("%Y-%m-%d %H:%M UTC")
+
+
+def _token_status(token: AccessToken, now: datetime) -> str:
+    if token.revoked_at is not None:
+        return "Revoked"
+    if _as_utc(token.expires_at) <= now:
+        return "Expired"
+    return "Active"
+
+
+def _token_row(token: AccessToken, now: datetime) -> dict[str, Any]:
+    public = to_public(token)
+    return {
+        **public.model_dump(),
+        "fingerprint": token_fingerprint(token.token_id),
+        "created_at_label": _format_token_timestamp(token.created_at),
+        "expires_at_label": _format_token_timestamp(token.expires_at),
+        "last_used_label": _format_token_timestamp(token.last_used_at),
+        "status": _token_status(token, now),
+    }
+
+
+@account_router.get("/tokens", response_class=HTMLResponse)
+@account_router.get("/tokens/", response_class=HTMLResponse)
+async def access_token_list_page(request: Request):
+    require_user_management_access(request)
+    require_cookie_session(request)
+
+    if access_token_collection is None or user_collection is None:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Token storage is unavailable.",
+        )
+
+    request_user = getattr(request.state, "user", None)
+    if not isinstance(request_user, User):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
+
+    user_documents = await user_collection.find({}).sort("username", ASCENDING).to_list(
+        length=None
+    )
+    users = [
+        {
+            "username": user.username,
+            "full_name": f"{user.first_name} {user.last_name}",
+        }
+        for user in (UserInDB.model_validate(document) for document in user_documents)
+    ]
+
+    tokens = await list_tokens_for_user(request_user.username, request_user.username)
+    now = utc_now()
+
+    return TEMPLATES.TemplateResponse(
+        request,
+        "account/tokens.html",
+        {
+            "request": request,
+            "tokens": [_token_row(token, now) for token in tokens],
+            "users": users,
+            "current_username": request_user.username,
+            "scopes": list(ALL_SCOPES),
+            "durations": [
+                {"value": "1h", "label": "1 hour"},
+                {"value": "24h", "label": "24 hours"},
+            ],
+            "default_duration": DEFAULT_DURATION,
+        },
+    )
+
+
+@account_router.post("/tokens/create")
+@account_router.post("/tokens/create/")
+async def access_token_create(
+    request: Request,
+    username: str = Form(...),
+    name: str = Form(...),
+    scopes: list[str] | None = Form(default=None),
+    duration: str = Form(default=DEFAULT_DURATION),
+    _: None = Depends(validate_csrf),
+):
+    require_user_management_access(request)
+    require_cookie_session(request)
+
+    if access_token_collection is None:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Token storage is unavailable.",
+        )
+
+    request_user = getattr(request.state, "user", None)
+    if not isinstance(request_user, User):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
+
+    target_username = _normalise_username(username)
+    target_user = await get_user(target_username) if target_username else None
+    if target_user is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Unknown username.",
+        )
+
+    name_value = name.strip()
+    if name_value == "" or len(name_value) > MAX_NAME_LENGTH:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"Name is required and must be at most {MAX_NAME_LENGTH} characters.",
+        )
+
+    try:
+        validated_scopes = check_scopes_against_user(scopes, target_user)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+    try:
+        lifetime_seconds = parse_duration(duration)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+    now = utc_now()
+    if await count_active_tokens(target_username, now) >= MAX_ACTIVE_TOKENS_PER_OWNER:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"At most {MAX_ACTIVE_TOKENS_PER_OWNER} active tokens per user.",
+        )
+
+    full_token, token_id, secret = generate_access_token()
+    token = AccessToken(
+        token_id=token_id,
+        username=target_username,
+        issued_by=request_user.username,
+        name=name_value,
+        scopes=validated_scopes,
+        secret_hash=hash_token_secret(secret),
+        created_at=now,
+        expires_at=now + timedelta(seconds=lifetime_seconds),
+    )
+    if await create_access_token_document(token) is None:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Token storage is unavailable.",
+        )
+
+    return TEMPLATES.TemplateResponse(
+        request,
+        "account/tokens_created.html",
+        {
+            "request": request,
+            "token": full_token,
+            "name": name_value,
+            "username": target_username,
+            "issued_by": request_user.username,
+            "scopes": validated_scopes,
+            "expires_at_label": _format_token_timestamp(token.expires_at),
+            "exchange_snippet": _build_exchange_snippet(full_token),
+        },
+        headers={"Cache-Control": "no-store, private"},
+    )
+
+
+@account_router.post("/tokens/{token_id}/revoke")
+@account_router.post("/tokens/{token_id}/revoke/")
+async def access_token_revoke(
+    request: Request,
+    token_id: str,
+    _: None = Depends(validate_csrf),
+):
+    require_user_management_access(request)
+    require_cookie_session(request)
+
+    if access_token_collection is None:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Token storage is unavailable.",
+        )
+
+    request_user = getattr(request.state, "user", None)
+    token = await get_access_token_by_id(token_id)
+    if (
+        not isinstance(request_user, User)
+        or token is None
+        or (
+            token.username != request_user.username
+            and token.issued_by != request_user.username
+        )
+    ):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
+
+    await revoke_access_token(token_id)
+    return RedirectResponse("/account/tokens/", status_code=status.HTTP_303_SEE_OTHER)
+
+
+def _build_exchange_snippet(full_token: str) -> str:
+    return (
+        "// One time, from a fresh browser context, on www.schleising.net:\n"
+        "await page.evaluate(async (token) => {\n"
+        "  const res = await fetch('/account/playwright/exchange/', {\n"
+        "    method: 'POST',\n"
+        "    headers: { 'Content-Type': 'application/json' },\n"
+        "    body: JSON.stringify({ token }),\n"
+        "    credentials: 'same-origin',\n"
+        "  });\n"
+        "  if (!res.ok) throw new Error(`exchange failed: ${res.status}`);\n"
+        f"}} , {full_token!r});\n"
+        "// From here on: ordinary navigation, clicks and form submits — the\n"
+        "// HttpOnly cookie carries the session across .schleising.net."
+    )
+
+
+@account_router.post("/playwright/exchange/")
+async def playwright_exchange(request: Request) -> Response:
+    if not is_same_origin_request(request):
+        return JSONResponse(
+            {"detail": "Forbidden"}, status_code=status.HTTP_403_FORBIDDEN
+        )
+
+    # Any already-authenticated session (passkey or previous exchange) is
+    # rejected so a session is never silently swapped mid-flight.
+    if getattr(request.state, "user", None) is not None:
+        return JSONResponse(
+            {"detail": "Already authenticated."},
+            status_code=status.HTTP_409_CONFLICT,
+        )
+
+    if is_exchange_rate_limited(request):
+        return JSONResponse(
+            {"detail": "Too Many Requests"},
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        )
+
+    try:
+        payload = await request.json()
+    except Exception:
+        payload = None
+    token_value = payload.get("token") if isinstance(payload, dict) else None
+    if not isinstance(token_value, str) or token_value == "":
+        record_exchange_failure(request)
+        return JSONResponse(
+            {"detail": "Invalid token."}, status_code=status.HTTP_401_UNAUTHORIZED
+        )
+
+    token = await verify_access_token(token_value)
+    parsed = parse_access_token(token_value)
+    if token is None:
+        logger.warning(
+            "Playwright exchange failed: token_id=%s reason=invalid",
+            parsed[0] if parsed else None,
+        )
+        record_exchange_failure(request)
+        return JSONResponse(
+            {"detail": "Invalid token."}, status_code=status.HTTP_401_UNAUTHORIZED
+        )
+
+    user = await get_user(token.username)
+    now = utc_now()
+    remaining_seconds = int((_as_utc(token.expires_at) - now).total_seconds())
+    if user is None or user.disabled or remaining_seconds <= 0:
+        logger.warning(
+            "Playwright exchange failed: token_id=%s reason=user",
+            token.token_id,
+        )
+        record_exchange_failure(request)
+        return JSONResponse(
+            {"detail": "Invalid token."}, status_code=status.HTTP_401_UNAUTHORIZED
+        )
+
+    effective_seconds = (
+        remaining_seconds
+        if user.token_expiry is None
+        else min(user.token_expiry, remaining_seconds)
+    )
+    if effective_seconds <= 0:
+        record_exchange_failure(request)
+        return JSONResponse(
+            {"detail": "Invalid token."}, status_code=status.HTTP_401_UNAUTHORIZED
+        )
+
+    response = Response(
+        status_code=status.HTTP_204_NO_CONTENT,
+        headers={"Cache-Control": "no-store"},
+    )
+    _set_login_cookie(
+        response,
+        user,
+        request,
+        extra_claims={
+            "amr": ["playwright_token"],
+            "tid": token.token_id,
+            "scopes": list(token.scopes),
+        },
+        expires_delta=timedelta(seconds=effective_seconds),
+        max_age=effective_seconds,
+    )
+    await record_exchange_use(token.token_id, now)
+    clear_exchange_failures(request)
+    return response

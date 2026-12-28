@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+
+{% block title %}<title>New Playwright Access Token</title>{% endblock %}
+
+{% set render_right_sidebar = false %}
+
+{% block header %}
+<h3 class="header-text no-margin">New Playwright Access Token</h3>
+{% endblock %}
+
+{% block content %}
+<section class="user-management-page" aria-label="New access token">
+  <article class="site-card">
+    <h1 class="user-management-title">Copy this token now</h1>
+    <p class="user-management-intro">
+      Copy this token now. It will not be shown again. If you lose it, revoke
+      it and create a new one.
+    </p>
+    <div class="user-field">
+      <span>Token</span>
+      <input type="text" readonly value="{{ token }}" onclick="this.select()">
+    </div>
+    <dl class="user-facts">
+      <div class="user-fact">
+        <dt>Name</dt>
+        <dd>{{ name }}</dd>
+      </div>
+      <div class="user-fact">
+        <dt>Acts as</dt>
+        <dd>{{ username }}</dd>
+      </div>
+      <div class="user-fact">
+        <dt>Issued by</dt>
+        <dd>{{ issued_by }}</dd>
+      </div>
+      <div class="user-fact">
+        <dt>Scopes</dt>
+        <dd>{{ scopes | join(', ') }}</dd>
+      </div>
+      <div class="user-fact">
+        <dt>Expires</dt>
+        <dd>{{ expires_at_label }}</dd>
+      </div>
+    </dl>
+    <h2 class="user-section-title">Exchange snippet</h2>
+    <pre>{{ exchange_snippet }}</pre>
+    <div class="user-card-actions">
+      <a class="btn btn-primary" href="/account/tokens/">Back to tokens</a>
+    </div>
+  </article>
+</section>
+{% endblock %}
+
+{% block footer %}
+Playwright Access Tokens
+{% endblock %}

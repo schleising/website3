@@ -17,3 +17,6 @@ email_link_token_collection = mongodb.get_collection('email_link_tokens')
 
 # System (tools-only) Web Push subscriptions for dyn DNS and similar alerts.
 system_push_subscriptions = mongodb.get_collection('system_push_subscriptions')
+
+# Temporary, revocable, scopable Playwright access tokens.
+access_token_collection = mongodb.get_collection('access_tokens')

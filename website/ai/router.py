@@ -10,8 +10,8 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Resp
 from fastapi.templating import Jinja2Templates
 from starlette.responses import PlainTextResponse
 
+from ..account.access_tokens import session_scope_allowed
 from ..account.csrf import ensure_csrf_token, validate_csrf
-from ..account.nginx_auth import user_can_use_ai
 from ..account.user_model import User
 from . import service, store
 from .models import ChatDocument
@@ -85,7 +85,7 @@ def _ai_mode_context(request: Request) -> dict[str, str | bool]:
 
 def require_ai_user(request: Request) -> Response | None:
     user = getattr(request.state, "user", None)
-    if not isinstance(user, User) or not user_can_use_ai(user):
+    if not isinstance(user, User) or not session_scope_allowed(request, "ai"):
         if _is_web_app_request(request):
             scheme = _request_scheme(request)
             host = _request_host(request) or CHAT_WEB_APP_HOST

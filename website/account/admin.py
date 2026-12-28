@@ -23,6 +23,7 @@ from .user_model import User, UserInDB
 from ..utils.cookie_policy import cookie_domain_for_request
 
 from . import user_collection
+from .access_tokens import effective_session_scopes, get_access_token_by_id
 
 # to get a string like this run:
 # openssl rand -hex 32
@@ -183,7 +184,12 @@ def create_access_token(data: dict, expires_delta: timedelta | None = None):
     return encoded_jwt
 
 
-async def get_current_user(token: str | None = Depends(oauth2_scheme)) -> User | None:
+async def get_current_user(
+    token: str | None = Depends(oauth2_scheme),
+    # Plain Request annotation (with a None default for direct callers) so
+    # FastAPI injects it; a Union annotation is treated as a pydantic field.
+    request: Request = None,
+) -> User | None:
     # Check whether there is a token
     if token is not None:
         try:
@@ -213,6 +219,30 @@ async def get_current_user(token: str | None = Depends(oauth2_scheme)) -> User |
         # If the user does not exist return None
         if user is None:
             return None
+
+        # Token-exchanged sessions carry a ``tid``: re-validate the underlying
+        # access token on every request so revocation/expiry kills live
+        # sessions, and intersect stored scopes with live user rights.
+        token_id = payload.get("tid")
+        if isinstance(token_id, str) and token_id != "":
+            access_token = await get_access_token_by_id(token_id)
+            if (
+                access_token is None
+                or access_token.revoked_at is not None
+                or access_token.expires_at <= datetime.now(tz=UTC)
+                or access_token.username != token_data.username
+            ):
+                return None
+            if request is not None:
+                request.state.auth_method = "playwright_token"
+                request.state.playwright_token_id = token_id
+                request.state.session_scopes = effective_session_scopes(
+                    access_token.scopes, user
+                )
+        elif request is not None:
+            request.state.auth_method = "cookie"
+            request.state.playwright_token_id = None
+            request.state.session_scopes = None
 
         # Return the user
         return user
@@ -286,15 +316,22 @@ def _resolve_target_url(url: str) -> str:
     )
 
 
-def _create_access_token_for_user(user: User) -> str:
+def _create_access_token_for_user(
+    user: User,
+    extra_claims: dict[str, Any] | None = None,
+    expires_delta: timedelta | None = None,
+) -> str:
     # If the user is valid, create a JWT token
-    access_token_expires = (
-        timedelta(seconds=user.token_expiry) if user.token_expiry is not None else None
-    )
+    if expires_delta is None:
+        expires_delta = (
+            timedelta(seconds=user.token_expiry) if user.token_expiry is not None else None
+        )
 
-    return create_access_token(
-        data={"sub": user.username}, expires_delta=access_token_expires
-    )
+    data: dict[str, Any] = {"sub": user.username}
+    if extra_claims:
+        data.update(extra_claims)
+
+    return create_access_token(data=data, expires_delta=expires_delta)
 
 
 def _clear_existing_token_variants(response) -> None:
@@ -303,14 +340,30 @@ def _clear_existing_token_variants(response) -> None:
     response.delete_cookie(key="token", path="/", domain=".schleising.net")
 
 
-def _set_login_cookie(response, user: User, request: Request) -> None:
-    access_token = _create_access_token_for_user(user)
+def _set_login_cookie(
+    response,
+    user: User,
+    request: Request,
+    extra_claims: dict[str, Any] | None = None,
+    expires_delta: timedelta | None = None,
+    max_age: int | None = None,
+) -> None:
+    access_token = _create_access_token_for_user(
+        user, extra_claims=extra_claims, expires_delta=expires_delta
+    )
 
     _clear_existing_token_variants(response)
 
+    if max_age is None:
+        max_age = (
+            int(expires_delta.total_seconds())
+            if expires_delta is not None
+            else user.token_expiry
+        )
+
     cookie_kwargs: dict[str, Any] = {
         "key": "token",
-        "max_age": user.token_expiry,
+        "max_age": max_age,
         "value": access_token,
         "secure": True,
         "httponly": True,
@@ -324,16 +377,20 @@ def _set_login_cookie(response, user: User, request: Request) -> None:
     response.set_cookie(**cookie_kwargs)
 
 
-def get_login_response(user: User, url: str, request: Request) -> RedirectResponse:
+def get_login_response(
+    user: User, url: str, request: Request, extra_claims: dict[str, Any] | None = None
+) -> RedirectResponse:
     target_url = _resolve_target_url(url)
     response = RedirectResponse(target_url, status_code=status.HTTP_303_SEE_OTHER)
-    _set_login_cookie(response, user, request)
+    _set_login_cookie(response, user, request, extra_claims=extra_claims)
 
     # Return the response
     return response
 
 
-def get_login_json_response(user: User, url: str, request: Request) -> JSONResponse:
+def get_login_json_response(
+    user: User, url: str, request: Request, extra_claims: dict[str, Any] | None = None
+) -> JSONResponse:
     target_url = _resolve_target_url(url)
     response = JSONResponse(
         {
@@ -341,7 +398,7 @@ def get_login_json_response(user: User, url: str, request: Request) -> JSONRespo
             "redirect_url": target_url,
         }
     )
-    _set_login_cookie(response, user, request)
+    _set_login_cookie(response, user, request, extra_claims=extra_claims)
 
     # Return the response
     return response

@@ -17,6 +17,9 @@
 {% endblock %}
 
 {% block content %}
+{% if request.state.user and request.state.user.can_use_tools %}
+<p><a href="/account/tokens/">Manage Playwright access tokens</a></p>
+{% endif %}
 <section class="user-management-page" aria-label="User management">
   <article class="site-card user-management-hero">
     <p class="user-management-eyebrow">Administrative Tools</p>

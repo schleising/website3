@@ -59,6 +59,17 @@ def _is_same_origin_request(request: Request) -> bool:
 
 
 
+def is_same_origin_request(request: Request) -> bool:
+    """Standalone same-origin check (no CSRF cookie/header involved).
+
+    Used by the Playwright token exchange, which has no prior session to
+    bind a double-submit token to. Accepts ``Sec-Fetch-Site: same-origin``
+    on its own, even when ``Origin``/``Referer`` are absent.
+    """
+
+    return _is_same_origin_request(request)
+
+
 def ensure_csrf_token(request: Request) -> str:
     token = request.cookies.get(CSRF_COOKIE_NAME)
     if isinstance(token, str) and token.strip() != "":

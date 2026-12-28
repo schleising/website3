@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+
+{% block title %}<title>Playwright Access Tokens</title>{% endblock %}
+
+{% set render_right_sidebar = false %}
+
+{% block header %}
+<h3 class="header-text no-margin">Playwright Access Tokens</h3>
+{% endblock %}
+
+{% block content %}
+<section class="user-management-page" aria-label="Playwright access tokens">
+  <article class="site-card user-management-hero">
+    <p class="user-management-eyebrow">AI Testing</p>
+    <h1 class="user-management-title">Playwright access tokens</h1>
+    <p class="user-management-intro">
+      Temporary, revocable tokens that an AI agent exchanges once for a normal
+      signed-in browser session. A token is shown only when it is created.
+    </p>
+  </article>
+
+  <article class="site-card">
+    <h2 class="user-section-title">Create token</h2>
+    <form method="post" action="/account/tokens/create/">
+      <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token|default('') }}">
+      <div class="user-field-grid">
+        <label class="user-field" for="token-username">
+          <span>Acts as</span>
+          <select id="token-username" name="username" required>
+            {% for user in users %}
+            <option value="{{ user.username }}" {% if user.username == current_username %}selected{% endif %}>{{ user.username }} — {{ user.full_name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label class="user-field" for="token-name">
+          <span>Name</span>
+          <input id="token-name" name="name" type="text" maxlength="80" required>
+        </label>
+      </div>
+      <div class="user-toggle-list">
+        {% for scope in scopes %}
+        <label class="user-checkbox-field" for="token-scope-{{ scope }}">
+          <input id="token-scope-{{ scope }}" name="scopes" type="checkbox" value="{{ scope }}">
+          <span>{{ scope }}</span>
+        </label>
+        {% endfor %}
+      </div>
+      <label class="user-field" for="token-duration">
+        <span>Duration</span>
+        <select id="token-duration" name="duration">
+          {% for duration in durations %}
+          <option value="{{ duration.value }}" {% if duration.value == default_duration %}selected{% endif %}>{{ duration.label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <div class="user-card-actions">
+        <button class="btn btn-primary" type="submit">Create token</button>
+      </div>
+    </form>
+  </article>
+
+  {% if tokens|length == 0 %}
+  <article class="site-card user-management-empty-state">
+    <h2 class="user-empty-title">No tokens yet</h2>
+    <p class="user-empty-copy">Tokens you own or issued will appear here.</p>
+  </article>
+  {% else %}
+  <section class="user-management-directory" aria-label="Access token directory">
+    {% for token in tokens %}
+    <article class="site-card user-card">
+      <div class="user-card-header">
+        <div>
+          <p class="user-card-eyebrow">{{ token.fingerprint }}</p>
+          <h2 class="user-card-title">{{ token.name }}</h2>
+        </div>
+        <div class="user-card-badges" aria-label="Token status badges">
+          <span class="user-badge {% if token.status == 'Active' %}is-active{% else %}is-disabled{% endif %}">{{ token.status }}</span>
+          {% for scope in token.scopes %}
+          <span class="user-badge is-tools">{{ scope }}</span>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="user-card-body">
+        <dl class="user-facts">
+          <div class="user-fact">
+            <dt>Acts as</dt>
+            <dd>{{ token.username }}</dd>
+          </div>
+          <div class="user-fact">
+            <dt>Issued by</dt>
+            <dd>{{ token.issued_by }}</dd>
+          </div>
+          <div class="user-fact">
+            <dt>Created</dt>
+            <dd>{{ token.created_at_label }}</dd>
+          </div>
+          <div class="user-fact">
+            <dt>Expires</dt>
+            <dd>{{ token.expires_at_label }}</dd>
+          </div>
+          <div class="user-fact">
+            <dt>Last used</dt>
+            <dd>{{ token.last_used_label }}</dd>
+          </div>
+          <div class="user-fact">
+            <dt>Exchanges</dt>
+            <dd>{{ token.use_count }}</dd>
+          </div>
+        </dl>
+        {% if token.status == 'Active' %}
+        <form method="post" action="/account/tokens/{{ token.token_id }}/revoke/">
+          <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token|default('') }}">
+          <div class="user-card-actions">
+            <button class="btn btn-outline-danger" type="submit">Revoke</button>
+          </div>
+        </form>
+        {% endif %}
+      </div>
+    </article>
+    {% endfor %}
+  </section>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block footer %}
+Playwright Access Tokens
+{% endblock %}

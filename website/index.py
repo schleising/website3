@@ -17,6 +17,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .database.database import Database
 
+from .account.access_tokens import ensure_access_token_indexes, session_scope_allowed
 from .account.router import account_router
 from .account.admin import get_current_active_user, get_current_user, is_user_passkey_enrolled
 from .account.csrf import CSRF_COOKIE_NAME, ensure_csrf_token
@@ -192,6 +193,7 @@ async def lifespan(app: FastAPI):
     await ensure_system_push_subscription_indexes()
     init_ai_collections()
     await ensure_ai_indexes()
+    await ensure_access_token_indexes()
     yield
     await ai_service.await_ai_background_tasks()
     logging.debug("Closing DB Connection")
@@ -473,9 +475,10 @@ async def root(request: Request):
 async def webapps_page(request: Request):
     user = getattr(request.state, "user", None)
     is_logged_in = user is not None
-    can_use_tools = bool(getattr(user, "can_use_tools", False))
-    can_use_overseerr = bool(getattr(user, "can_use_overseerr", False))
-    can_use_ai = bool(getattr(user, "ai_available", False))
+    # Token sessions see only their effective (scope-intersected) rights.
+    can_use_tools = session_scope_allowed(request, "tools")
+    can_use_overseerr = session_scope_allowed(request, "overseerr")
+    can_use_ai = session_scope_allowed(request, "ai")
 
     return TEMPLATES.TemplateResponse(
         request,
