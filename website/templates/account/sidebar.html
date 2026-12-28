@@ -1,0 +1,5 @@
+{% if request.state.user and request.state.user.can_use_tools %}
+{% set current_path = request.url.path %}
+<a class="sub-level-nav{% if current_path.startswith('/account/users') %} is-current{% endif %}" href="/account/users/"{% if current_path.startswith('/account/users') %} aria-current="page"{% endif %}>Users</a>
+<a class="sub-level-nav{% if current_path.startswith('/account/tokens') %} is-current{% endif %}" href="/account/tokens/"{% if current_path.startswith('/account/tokens') %} aria-current="page"{% endif %}>Playwright Tokens</a>
+{% endif %}

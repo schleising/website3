@@ -10,10 +10,12 @@
 <script defer src="/js/account/user-management.js?v1.0.1"></script>
 {% endblock %}
 
-{% set render_right_sidebar = false %}
-
 {% block header %}
 <h3 class="header-text no-margin">New Playwright Access Token</h3>
+{% endblock %}
+
+{% block sidebar %}
+{% include "account/sidebar.html" %}
 {% endblock %}
 
 {% block content %}

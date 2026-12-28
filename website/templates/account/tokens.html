@@ -6,10 +6,12 @@
 <link rel="stylesheet" href="/css/account/user-management.css?v1.0.7">
 {% endblock %}
 
-{% set render_right_sidebar = false %}
-
 {% block header %}
 <h3 class="header-text no-margin">Playwright Access Tokens</h3>
+{% endblock %}
+
+{% block sidebar %}
+{% include "account/sidebar.html" %}
 {% endblock %}
 
 {% block content %}

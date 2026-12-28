@@ -10,16 +10,15 @@
 <script defer src="/js/account/user-management.js?v1.0.1"></script>
 {% endblock %}
 
-{% set render_right_sidebar = false %}
-
 {% block header %}
 <h3 class="header-text no-margin">User Management</h3>
 {% endblock %}
 
+{% block sidebar %}
+{% include "account/sidebar.html" %}
+{% endblock %}
+
 {% block content %}
-{% if request.state.user and request.state.user.can_use_tools %}
-<p><a href="/account/tokens/">Manage Playwright access tokens</a></p>
-{% endif %}
 <section class="user-management-page" aria-label="User management">
   <article class="site-card user-management-hero">
     <p class="user-management-eyebrow">Administrative Tools</p>
