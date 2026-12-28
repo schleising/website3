@@ -32,3 +32,22 @@
   - When taking screenshots for verification, store them in a dedicated folder inside the project (e.g., `Screenshots/<change_identifier>`.
   - Use descriptive filenames (e.g., `homepage-after-nav-update.png`).
   - Do not leave temporary test screenshots scattered in the root directory.
+- **Playwright MCP screenshots land inside the Docker container** and are not reachable from the Mac host — prefer `browser_snapshot` / computed-style checks over screenshots for verification.
+
+## Navigation Highlighting (JS owns the final state)
+- `highlightCurrentSidebarLinks()` in `website/static/js/base.js` runs on load, **removes every server-rendered `is-current` / `aria-current`**, then re-picks exactly ONE best link per sidebar container by longest path match (exact match > prefix match). Server-side Jinja highlighting alone is therefore not sufficient — a highlight that flashes briefly and then disappears means the link's `href` does not match the current URL under the JS scoring.
+- Fix with the established `data-nav-prefix` attribute (see the Football link in `base.html`: `href="/football/table/" data-nav-prefix="/football/"`), not by editing the JS scoring. A prefix on a parent-section link (e.g. `data-nav-prefix="/account/"` on Users) makes it win on sub-pages such as `/account/tokens/`; exact matches still beat prefixes, so sibling links (e.g. Notifications) still highlight themselves.
+- **Always verify post-JS state, not just rendered HTML.** An offline Jinja2 render only proves server markup; to verify the JS result, port the scoring logic and run it against the rendered HTML, or check the DOM after load in a browser.
+
+## Right Sidebar
+- The right sidebar is `{% block sidebar %}` in `base.html`; pages opt in with `{% include "<section>/sidebar.html" %}`. A shared partial typically gates only on a user flag (e.g. `request.state.user.can_use_tools`), **not on the page** — so including it on a page that should not have the menu leaks the menu onto that page.
+- Pages that should show **no** right sidebar: omit the `{% block sidebar %}` include entirely AND add `{% set render_right_sidebar = false %}` after a block (same placement as `403.html`/`404.html`/`500.html`/`access_denied.html`). Leaving the block empty still renders an empty `<aside>` and mobile toggle (JS hides it only if empty) — use the explicit `false`.
+- A left-nav entry can exist without a right-menu counterpart (e.g. Notifications is left-nav only).
+
+## Forms, Dropdowns & Template CSS
+- Site-standard dropdowns are `class="site-select"`, enhanced by `site-select-menu.js` + `dropdown-menus.css` (both loaded globally in `base.html`). Per-page CSS sets `.site-select-trigger { min-height: 2.1rem }` on its own scope. Do **not** style native `select` elements in page CSS — the native control is hidden once enhanced.
+- Every template must load the CSS for the classes it uses — a page using `user-management-*` classes without loading `user-management.css` renders unstyled. When editing a shared CSS/JS file, bump its `?v…` cache version in **every** template that loads it.
+
+## Verification Fallbacks (when the browser can't reach a page)
+- AI test-token sessions are blocked from `/account/users/*`, `/account/tokens/*`, and system-notification management by design (see above), so those pages cannot be browser-verified with the Playwright flow. Verify them offline instead: render the template with Jinja2 using a stub `request`/`user`, assert on the markup, and check computed styles / JS scoring with a local throwaway preview server.
+- Keep such verification scripts in `/tmp` and delete them when done; do not leave render/preview artefacts in the repo.
