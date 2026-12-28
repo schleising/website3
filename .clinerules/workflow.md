@@ -4,15 +4,27 @@
 - **Never run `git commit` or `git push` (or any other history-changing git operation) without Steve's explicit approval for that specific change.** Making the edits and running tests is fine; staging/committing/pushing must wait until Steve says so. Present a summary of what changed and ask before committing.
 
 ## Hosting & Deployment (Syncthing)
-- **Live Site URL:** `https://www.schleising.net`
-- **No local web server required:** The site is hosted on a separate remote machine (not this Mac).
+- **Live Site URL:** `https://www.schleising.net` — **production only; never test against it.** Testing happens exclusively on the local stack below.
 - **Deployment mechanism:** Files edited in this local workspace are automatically synchronized to the remote host via **Syncthing**.
-- **Do NOT** attempt to run deployment scripts, `rsync`, `scp`, or start a local dev server to preview changes unless explicitly asked.
-- **Sync Delay:** After saving edits to HTML, CSS, JS, or template/backend files, **wait a few seconds** (e.g. 2–5 seconds) before testing the live URL so Syncthing has time to propagate the changes to the host. If the page still shows the old version, wait briefly and hard-reload/retry before assuming the edit failed.
+- **Do NOT** run deployment scripts, `rsync`, or `scp`. (Starting the local test stack below is the only container/server work expected.)
+
+## Local Testing — Docker Compose (use for ALL testing)
+- **Compose file:** `docker-compose-test.yaml` (project `website-test`; isolated network + `*_test` volumes, so it never touches the live stack's data).
+- **Bring up:** `docker compose -f docker-compose-test.yaml up -d` from the repo root. Wait for the `fastapi` and `mongodb` services to report `(healthy)` (`docker compose -f docker-compose-test.yaml ps`) before probing — nginx only starts once `fastapi` is healthy.
+- **Bring down when done:** `docker compose -f docker-compose-test.yaml down` (do not leave the stack running after a task unless Steve says to keep it up).
+- **Site URL:** `http://127.0.0.1:8010` (loopback only; use `127.0.0.1`, not `localhost` hostnames — secure cookies work there as a potentially-trustworthy origin). Subdomain webapp/gated hosts (`feeds`, `football`, `units`, `cryptics`, `chat`, `astronomy`, tool/external-app hosts) resolve via the `Host` header: add `127.0.0.1 *.schleising.net` to `/etc/hosts` for browser testing, or use `curl -H 'Host: feeds.schleising.net' http://127.0.0.1:8010/…`.
+- **Config:** `test/nginx/nginx-test.conf` (22 server blocks; static files are served by nginx from `website/static` — FastAPI has no `StaticFiles` mount). Validate edits with `nginx -t` (via a throwaway `nginx:1.27-alpine` container mounting the file) and `docker compose -f docker-compose-test.yaml config`, then restart the `nginx` service.
+- **Unit tests:** `docker compose -f docker-compose-test.yaml --profile tests run --rm feed-tests` (runs both `website/tests` and `backend/src/tests` against the test MongoDB).
+- **Smoke checks:** homepage returns `200` at `http://127.0.0.1:8010/`; check `docker compose -f docker-compose-test.yaml logs fastapi` / `nginx` on failure. Note the local nginx forwards `Host` via `$http_host` (port preserved) — do not "simplify" it back to `$host`, which breaks CSRF origin checks on `:8010`.
 
 ## Browser Verification & Playwright MCP (Docker)
-- **Environment:** Playwright MCP runs locally on this Mac inside Docker (`http://localhost:8931/mcp`) and accesses the live site over HTTPS (`https://www.schleising.net`).
-- **When to use Playwright:** After making meaningful visual, layout, navigation, or interactive changes (HTML/CSS/JS/UI updates), use the Playwright MCP tools to verify the live site. Skip browser checks for minor non-visual edits (e.g., comments, docs, pure refactoring).
+- **Environment:** Playwright MCP runs locally on this Mac inside Docker (`http://localhost:8931/mcp`) and drives the **local test stack** at `http://127.0.0.1:8010` — never the live site.
+- **Auth (no passkeys in automation):** From a **fresh, unauthenticated** browser context, exchange the AI test token once for a normal session cookie via `POST /account/playwright/exchange/` with JSON body `{"token": "<value>"}` (same-origin fetch from a page on the test origin, e.g. `page.evaluate` with `credentials: 'same-origin'`). Success is `204` and sets the HttpOnly `token` cookie; from then on browse/click/submit like a signed-in user. Exchange while already authenticated returns `409`; invalid/expired/revoked tokens return `401`.
+  - **Key source:** read the token at test time from `website/secrets/ai-test-key.txt` (gitignored — `website/secrets/`). **Never print the key, paste it into chat/logs/screenshots, or write it into any tracked file (including this rules file).** Use `wst_<token_id>_…` fingerprints only when correlating with server logs.
+  - **If the exchange fails (401/403/429), stop and ask Steve to refresh the key** — do not retry with guessed/altered values, mint a new token, or fall back to the live site.
+  - Token sessions are scope-limited (`tools`/`overseerr`/`ai`) and are blocked from user/token management (`/account/users/*`, `/account/tokens/*`) and system-notification management by design — a 404 there is expected, not a bug.
+  - If a test needs a fresh session, start a new context and re-exchange (the old session is rejected with `409`).
+- **When to use Playwright:** After making meaningful visual, layout, navigation, or interactive changes (HTML/CSS/JS/UI updates), verify with the Playwright MCP tools against the local stack. Skip browser checks for minor non-visual edits (e.g., comments, docs, pure refactoring). Prefer `curl`/unit tests for API-only changes.
 - **Keep context lean (local 30B model):**
   - Prefer `browser_snapshot` (accessibility tree) and console log checks for verifying DOM structure, links, headings, and interactive flows.
   - Only take screenshots when visual verification is actually needed or explicitly requested.
