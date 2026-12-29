@@ -32,7 +32,7 @@ TEMPLATES = Jinja2Templates("/app/templates")
 ai_router = APIRouter(prefix="/ai")
 AI_BASE_PATH = "/ai"
 CHAT_WEB_APP_HOST = "chat.schleising.net"
-AI_CSS_VERSION = "1.6.0"
+AI_CSS_VERSION = "1.6.1"
 AI_JS_VERSION = "1.9.0"
 
 def _request_host(request: Request) -> str:
