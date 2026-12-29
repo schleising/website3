@@ -59,10 +59,20 @@
       {% endif %}
     </article>
     {% endfor %}
+    {% if generation_in_flight %}
+    {# Generation started on a previous page view and is still running:
+       restore the pending bubble; JS locks the composer and polls /status. #}
+    <article class="ai-message ai-message-assistant ai-message-pending">
+      <p class="ai-message-role">Assistant</p>
+      <p class="ai-message-body">Thinking…</p>
+    </article>
+    {% endif %}
   </div>
   <form class="ai-send-form" method="post" action="{{ ai_base_path }}/chat/{{ chat.chat_id }}/send"
         data-send-url="{{ ai_base_path }}/chat/{{ chat.chat_id }}/send"
-        data-cancel-url="{{ ai_base_path }}/chat/{{ chat.chat_id }}/cancel">
+        data-cancel-url="{{ ai_base_path }}/chat/{{ chat.chat_id }}/cancel"
+        data-status-url="{{ ai_base_path }}/chat/{{ chat.chat_id }}/status"
+        {% if generation_in_flight %}data-generation-in-flight="true"{% endif %}>
     <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token|default('') }}">
     <label class="sr-only" for="ai-content">Message</label>
     <textarea id="ai-content" name="content" rows="3" maxlength="4000" required placeholder="Ask something…" class="form-control"></textarea>

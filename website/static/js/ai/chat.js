@@ -181,7 +181,50 @@
     }
     return data;
   }
+
+  // A generation started on a previous page view survives navigation
+  // (the server runs it detached), but this page's `sending` flag does
+  // not. When the template flags an in-flight generation, restore the
+  // locked composer (server already rendered the pending bubble) and
+  // poll /status until it clears, then reload to show the reply.
+  let polling = false;
+  async function pollGenerationStatus() {
+    if (polling || !form?.dataset.statusUrl) {
+      return;
+    }
+    polling = true;
+    try {
+      const response = await fetch(form.dataset.statusUrl, {
+        headers: { Accept: 'application/json' },
+        credentials: 'same-origin',
+        cache: 'no-store',
+      });
+      const data = await response.json().catch(() => null);
+      if (data?.in_flight === false) {
+        window.location.reload();
+        return;
+      }
+    } catch {
+      // Transient failure: keep polling; the pending bubble stays.
+    } finally {
+      polling = false;
+    }
+    window.setTimeout(pollGenerationStatus, 2000);
+  }
+
   if (form && textarea && sendButton) {
+    if (form.dataset.generationInFlight === 'true') {
+      sending = true;
+      setSendingState(true);
+      pollGenerationStatus();
+    }
+    // bfcache restore preserves `sending` but kills the in-flight fetch;
+    // resume polling instead of leaving a spinner with nothing behind it.
+    window.addEventListener('pageshow', (event) => {
+      if (event.persisted && sending && !abortController) {
+        pollGenerationStatus();
+      }
+    });
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       if (sending) {
@@ -268,7 +311,13 @@
       } catch {
         // Fall through to aborting the fetch anyway.
       }
-      abortController?.abort();
+      if (abortController) {
+        abortController.abort();
+      } else {
+        // Restored generation: no fetch to abort; reload to re-render the
+        // unlocked composer (the server-side cancel already stopped it).
+        window.location.reload();
+      }
     });
   }
 

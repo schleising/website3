@@ -62,6 +62,16 @@ def reset_service_state() -> None:
     _request_log.clear()
 
 
+def is_generation_in_flight(chat_id: str) -> bool:
+    """True while a send_message task for this chat is still running.
+
+    Lets a reloaded chat page restore the spinner/pending state instead
+    of rendering an idle composer while the reply is still generating.
+    """
+    task = _in_flight_tasks.get(chat_id)
+    return task is not None and not task.done()
+
+
 def cancel_generation(chat_id: str) -> bool:
     """Cancel the in-flight generation for a chat, if any.
 

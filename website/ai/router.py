@@ -24,8 +24,8 @@ TEMPLATES = Jinja2Templates("/app/templates")
 ai_router = APIRouter(prefix="/ai")
 AI_BASE_PATH = "/ai"
 CHAT_WEB_APP_HOST = "chat.schleising.net"
-AI_CSS_VERSION = "1.3.0"
-AI_JS_VERSION = "1.3.0"
+AI_CSS_VERSION = "1.4.0"
+AI_JS_VERSION = "1.4.0"
 
 def _request_host(request: Request) -> str:
     """Extract lowercase request host without port (forwarded host wins)."""
@@ -144,11 +144,12 @@ async def _sidebar_context(request: Request, *, current_chat_id: str | None = No
     }
 
 
-def _chat_context(chat: ChatDocument, *, error: str | None = None) -> dict:
+def _chat_context(chat: ChatDocument, *, error: str | None = None, generation_in_flight: bool = False) -> dict:
     return {
         "chat": chat,
         "messages": _prepared_messages(chat),
         "error": error or "",
+        "generation_in_flight": generation_in_flight,
         "ai_css_version": AI_CSS_VERSION,
         "ai_js_version": AI_JS_VERSION,
     }
@@ -192,7 +193,34 @@ async def view_chat(request: Request, chat_id: str):
     return _base(
         request,
         "ai/chat.html",
-        {**_chat_context(chat, error=error), **await _sidebar_context(request, current_chat_id=chat.chat_id)},
+        {
+            **_chat_context(
+                chat, error=error, generation_in_flight=service.is_generation_in_flight(chat_id)
+            ),
+            **await _sidebar_context(request, current_chat_id=chat.chat_id),
+        },
+    )
+
+
+@ai_router.get("/chat/{chat_id}/status")
+async def chat_status(request: Request, chat_id: str):
+    """Polling target for a reloaded chat page with a generation in flight.
+
+    The generation is detached from its original request, so a page that
+    was navigated away from (or restored from bfcache) can ask whether it
+    is still running and reload once it finishes.
+    """
+    if guard := require_ai_user(request):
+        return guard
+    chat = await store.get_owned_chat(chat_id, _current_user(request).username)
+    if chat is None:
+        return PlainTextResponse("Not found", status_code=status.HTTP_404_NOT_FOUND)
+    return JSONResponse(
+        {
+            "ok": True,
+            "in_flight": service.is_generation_in_flight(chat_id),
+            "message_count": len(chat.messages),
+        }
     )
 
 
@@ -221,9 +249,28 @@ async def send_message_route(request: Request, chat_id: str):
     form = await request.form()
     raw_content = form.get("content")
     content = raw_content if isinstance(raw_content, str) else ""
+    # Run generation as its own task and shield it: if the browser navigates
+    # away (aborting the fetch), the server still cancels this request's
+    # handler task, but the generation must keep running so returning to the
+    # chat shows the spinner and the eventual reply. The task registers
+    # itself in service._in_flight_tasks, which /cancel and /status use.
+    generation = asyncio.create_task(service.send_message(_current_user(request).username, chat_id, content))
+    detached = False
+
+    def _consume_detached_exception(task: asyncio.Task) -> None:
+        if detached and not task.cancelled():
+            exc = task.exception()
+            if exc is not None:
+                logger.warning("Detached generation for %s failed: %s", chat_id, exc)
+
+    generation.add_done_callback(_consume_detached_exception)
     try:
-        chat = await service.send_message(_current_user(request).username, chat_id, content)
+        chat = await asyncio.shield(generation)
     except asyncio.CancelledError:
+        if not (generation.done() and generation.cancelled()):
+            # Client disconnected; the shielded task keeps running.
+            detached = True
+            raise
         # Cancelled via /cancel: the user message is persisted, no reply.
         if _wants_json(request):
             return JSONResponse(

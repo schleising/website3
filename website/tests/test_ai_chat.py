@@ -275,9 +275,13 @@ class AiServiceTests(unittest.IsolatedAsyncioTestCase):
         ai_client.complete_chat_completion = slow_complete
         task = asyncio.create_task(ai_service.send_message("alice", "chat-1", "Hi"))
         await asyncio.wait_for(started.wait(), timeout=2)
+        # While generating, the chat reports in-flight (drives the restored
+        # spinner on a reloaded page); afterwards the slot frees.
+        self.assertTrue(ai_service.is_generation_in_flight("chat-1"))
         self.assertTrue(ai_service.cancel_generation("chat-1"))
         with self.assertRaises(asyncio.CancelledError):
             await task
+        self.assertFalse(ai_service.is_generation_in_flight("chat-1"))
         # User message persisted, no assistant reply, slot freed.
         self.assertEqual([m.role for m in self.fake.chat.messages], ["user"])
         self.assertFalse(ai_service.cancel_generation("chat-1"))
@@ -384,6 +388,25 @@ class AiRouterTests(unittest.TestCase):
         self.assertIn('data-send-url="/chat/chat-1/send"', response.text)
         self.assertIn('data-cancel-url="/chat/chat-1/cancel"', response.text)
         self.assertIn('id="ai-send-error"', response.text)
+
+    def test_status_endpoint_reports_idle_and_404_for_foreign_chat(self) -> None:
+        response = self.client.get("/ai/chat/chat-1/status")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"ok": True, "in_flight": False, "message_count": 0})
+        self.assertEqual(self.client.get("/ai/chat/nope/status").status_code, 404)
+
+    def test_chat_page_restores_pending_state_when_generation_in_flight(self) -> None:
+        original = ai_service.is_generation_in_flight
+        ai_service.is_generation_in_flight = lambda _chat_id: True  # type: ignore[assignment]
+        try:
+            response = self.client.get("/ai/chat/chat-1/")
+        finally:
+            ai_service.is_generation_in_flight = original  # type: ignore[assignment]
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('data-generation-in-flight="true"', response.text)
+        self.assertIn('data-status-url="/chat/chat-1/status"', response.text)
+        # Server-rendered pending bubble, matching the JS one.
+        self.assertIn('class="ai-message ai-message-assistant ai-message-pending"', response.text)
 
     def test_send_missing_content_bounces_with_error_not_422(self) -> None:
         for kwargs in ({}, {"data": {"other": "x"}}, {"data": {"content": "   "}}):
