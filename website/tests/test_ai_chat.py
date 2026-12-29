@@ -511,7 +511,20 @@ class AiRouterTests(unittest.TestCase):
     def test_status_endpoint_reports_idle_and_404_for_foreign_chat(self) -> None:
         response = self.client.get("/ai/chat/chat-1/status")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {"ok": True, "in_flight": False, "message_count": 0})
+        # updated_at/title let a second device spot any server-side change
+        # (new messages, auto-title, summary), not just new messages.
+        updated_at = self.fake.chat.updated_at
+        assert updated_at is not None  # _FakeStore always sets it
+        self.assertEqual(
+            response.json(),
+            {
+                "ok": True,
+                "in_flight": False,
+                "message_count": 0,
+                "title": "New chat",
+                "updated_at": updated_at.isoformat(),
+            },
+        )
         self.assertEqual(self.client.get("/ai/chat/nope/status").status_code, 404)
 
     def test_chat_page_restores_pending_state_when_generation_in_flight(self) -> None:

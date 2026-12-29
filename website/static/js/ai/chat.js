@@ -195,49 +195,184 @@
     return data;
   }
 
-  // A generation started on a previous page view survives navigation
-  // (the server runs it detached), but this page's `sending` flag does
-  // not. When the template flags an in-flight generation, restore the
-  // locked composer (server already rendered the pending bubble) and
-  // poll /status until it clears, then reload to show the reply.
-  let polling = false;
-  async function pollGenerationStatus() {
-    if (polling || !form?.dataset.statusUrl) {
+  // Cross-device sync: the same chat may be open on two devices. A
+  // generation started on another device is detached server-side, so
+  // this page polls /status while visible and reloads to match once
+  // the server state (message count / updated_at) diverges from what
+  // it rendered. Polling pauses while the tab is hidden and fires
+  // immediately on becoming visible again, so a backgrounded device
+  // catches up as soon as it is looked at instead of waiting out the
+  // interval. The check is skipped while a local stream owns the UI,
+  // and deferred while the user has an unsent draft (or the rename
+  // dialog is open) so sync never yanks the composer mid-thought;
+  // drafts and scroll position survive a sync reload via sessionStorage.
+  const SYNC_INTERVAL_MS = 5000;
+  const draftKey = form?.dataset.statusUrl ? `ai-draft:${form.dataset.statusUrl}` : '';
+  const scrollKey = form?.dataset.statusUrl ? `ai-sync-scroll:${form.dataset.statusUrl}` : '';
+  function countRenderedMessages() {
+    return messages
+      ? messages.querySelectorAll('.ai-message:not(.ai-message-pending):not(.ai-message-optimistic)').length
+      : 0;
+  }
+  // Baseline: what this page rendered. The first successful /status
+  // response re-baselines the updated_at signature (if the count
+  // already differs, the page was stale on load and reloads at once).
+  let knownMessageCount = countRenderedMessages();
+  let knownSignature = null;
+  let syncInFlight = false;
+  let syncTimer = null;
+  let syncDeferred = false;
+
+  function saveSyncState() {
+    try {
+      if (draftKey && textarea?.value) {
+        sessionStorage.setItem(draftKey, textarea.value);
+      }
+      if (scrollKey && messages && messages.scrollHeight > messages.clientHeight) {
+        sessionStorage.setItem(
+          scrollKey,
+          String((messages.scrollTop + messages.clientHeight) / messages.scrollHeight),
+        );
+      }
+    } catch {
+      // Private mode / storage unavailable: reload without preservation.
+    }
+  }
+
+  function reloadForSync() {
+    saveSyncState();
+    window.location.reload();
+  }
+
+  function scheduleSync(delay = SYNC_INTERVAL_MS) {
+    if (syncTimer !== null) {
+      window.clearTimeout(syncTimer);
+      syncTimer = null;
+    }
+    if (document.hidden) {
       return;
     }
-    polling = true;
+    syncTimer = window.setTimeout(() => {
+      syncTimer = null;
+      checkSync();
+    }, delay);
+  }
+
+  // `force` bypasses the mid-draft deferral: used on blur, where the
+  // user has left the composer and reloadForSync preserves the draft.
+  async function checkSync(force = false) {
+    if (syncInFlight || !form?.dataset.statusUrl) {
+      return;
+    }
+    // A local stream owns the UI; a restored generation (sending but no
+    // live fetch) still needs status checks to unlock when it ends.
+    if (sending && abortController) {
+      return;
+    }
+    if (document.hidden || renameDialog?.open) {
+      scheduleSync();
+      return;
+    }
+    syncInFlight = true;
     try {
       const response = await fetch(form.dataset.statusUrl, {
         headers: { Accept: 'application/json' },
         credentials: 'same-origin',
         cache: 'no-store',
       });
+      if (!response.ok) {
+        // Chat trashed/deleted from another device: reload to re-render.
+        reloadForSync();
+        return;
+      }
       const data = await response.json().catch(() => null);
-      if (data?.in_flight === false) {
-        window.location.reload();
+      if (!data) {
+        return;
+      }
+      const signature = `${data.message_count}|${data.updated_at || ''}`;
+      if (knownSignature === null) {
+        if (data.message_count !== knownMessageCount) {
+          reloadForSync();
+          return;
+        }
+        knownSignature = signature;
+        return;
+      }
+      if (signature !== knownSignature) {
+        if (!force && textarea && textarea.value.trim() !== '') {
+          // Mid-draft: wait for blur (re-checks immediately, forced)
+          // rather than reloading under the user's fingers.
+          syncDeferred = true;
+          return;
+        }
+        reloadForSync();
         return;
       }
     } catch {
-      // Transient failure: keep polling; the pending bubble stays.
+      // Transient failure: keep the current UI; next poll retries.
     } finally {
-      polling = false;
+      syncInFlight = false;
+      scheduleSync();
     }
-    window.setTimeout(pollGenerationStatus, 2000);
   }
 
   if (form && textarea && sendButton) {
+    // Restore a draft left by a sync reload; desktop refocuses the
+    // composer (same coarse-pointer rule as the send handler's
+    // finally), touch devices keep the keyboard down until tapped.
+    if (draftKey) {
+      try {
+        const savedDraft = sessionStorage.getItem(draftKey);
+        if (savedDraft) {
+          textarea.value = savedDraft;
+          if (!window.matchMedia('(pointer: coarse)').matches) {
+            textarea.focus();
+            textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+          }
+        }
+      } catch {
+        // Ignore storage failures; the draft was only a nicety.
+      }
+    }
     if (form.dataset.generationInFlight === 'true') {
       sending = true;
       setSendingState(true);
-      pollGenerationStatus();
     }
     // bfcache restore preserves `sending` but kills the in-flight fetch;
-    // resume polling instead of leaving a spinner with nothing behind it.
+    // resume sync checking instead of leaving a spinner behind nothing.
     window.addEventListener('pageshow', (event) => {
       if (event.persisted && sending && !abortController) {
-        pollGenerationStatus();
+        checkSync();
       }
     });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        if (syncTimer !== null) {
+          window.clearTimeout(syncTimer);
+          syncTimer = null;
+        }
+      } else {
+        checkSync();
+      }
+    });
+    textarea.addEventListener('input', () => {
+      if (draftKey && textarea.value === '') {
+        try {
+          sessionStorage.removeItem(draftKey);
+        } catch {
+          // Ignore storage failures.
+        }
+      }
+    });
+    textarea.addEventListener('blur', () => {
+      if (syncDeferred) {
+        syncDeferred = false;
+        checkSync(true);
+      }
+    });
+    // Start the visible-only sync loop for every chat page, not just
+    // ones loaded mid-generation.
+    checkSync();
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       if (sending) {
@@ -256,6 +391,13 @@
       const userBubble = appendUserBubble(content);
       const pendingBubble = appendPendingBubble();
       textarea.value = '';
+      if (draftKey) {
+        try {
+          sessionStorage.removeItem(draftKey);
+        } catch {
+          // Ignore storage failures.
+        }
+      }
       setSendingState(true);
       abortController = new AbortController();
       // Stream the reply as SSE deltas: show raw text as it arrives in
@@ -381,6 +523,10 @@
         abortController = null;
         sending = false;
         setSendingState(false);
+        // Our own stream just changed the server state; re-baseline so
+        // the next sync poll doesn't treat it as a remote change.
+        knownMessageCount = countRenderedMessages();
+        knownSignature = null;
         // Refocus the composer for the next message on desktop, but
         // never on touch-first devices: programmatic focus pops the
         // soft keyboard before the user is ready. They can tap the
@@ -417,6 +563,22 @@
         window.location.reload();
       }
     });
+  }
+  if (scrollKey && messages) {
+    try {
+      const savedRatio = sessionStorage.getItem(scrollKey);
+      if (savedRatio !== null) {
+        sessionStorage.removeItem(scrollKey);
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          const ratio = Number.parseFloat(savedRatio);
+          if (Number.isFinite(ratio)) {
+            messages.scrollTop = Math.min(1, Math.max(0, ratio)) * messages.scrollHeight - messages.clientHeight;
+          }
+        }));
+      }
+    } catch {
+      // Ignore storage failures.
+    }
   }
 
 })();

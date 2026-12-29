@@ -33,7 +33,7 @@ ai_router = APIRouter(prefix="/ai")
 AI_BASE_PATH = "/ai"
 CHAT_WEB_APP_HOST = "chat.schleising.net"
 AI_CSS_VERSION = "1.6.0"
-AI_JS_VERSION = "1.8.0"
+AI_JS_VERSION = "1.9.0"
 
 def _request_host(request: Request) -> str:
     """Extract lowercase request host without port (forwarded host wins)."""
@@ -212,11 +212,14 @@ async def view_chat(request: Request, chat_id: str):
 
 @ai_router.get("/chat/{chat_id}/status")
 async def chat_status(request: Request, chat_id: str):
-    """Polling target for a reloaded chat page with a generation in flight.
+    """Polling target for cross-device sync of an open chat page.
 
     The generation is detached from its original request, so a page that
     was navigated away from (or restored from bfcache) can ask whether it
-    is still running and reload once it finishes.
+    is still running and reload once it finishes. `updated_at` doubles as
+    a change signature: appends and background updates (title, summary)
+    all bump it, so a second device viewing the same chat can spot any
+    change — not just new messages — and reload to match.
     """
     if guard := require_ai_user(request):
         return guard
@@ -228,6 +231,8 @@ async def chat_status(request: Request, chat_id: str):
             "ok": True,
             "in_flight": service.is_generation_in_flight(chat_id),
             "message_count": len(chat.messages),
+            "title": chat.title,
+            "updated_at": chat.updated_at.isoformat() if chat.updated_at else None,
         }
     )
 
