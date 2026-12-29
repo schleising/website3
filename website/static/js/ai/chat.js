@@ -381,7 +381,13 @@
         abortController = null;
         sending = false;
         setSendingState(false);
-        textarea.focus();
+        // Refocus the composer for the next message on desktop, but
+        // never on touch-first devices: programmatic focus pops the
+        // soft keyboard before the user is ready. They can tap the
+        // box when they want to type.
+        if (!window.matchMedia('(pointer: coarse)').matches) {
+          textarea.focus();
+        }
       }
     });
 
