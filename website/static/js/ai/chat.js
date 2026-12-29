@@ -1,23 +1,35 @@
 (() => {
   const messages = document.getElementById('ai-messages');
 
-  // Bring the newest message fully into view. .ai-messages is the only
-  // scroller on the chat page (composer is pinned below it), so scroll
-  // that container - not the window. A single scrollTop assignment at
-  // parse time races fonts/layout, so retry after layout and on load.
+  // Scroll .ai-messages - the only scroller on the chat page (composer is
+  // pinned below it) - not the window. Always to the bottom: a message
+  // taller than the viewport must show its newest (bottom) text, not its
+  // top, otherwise streaming growth stays hidden below the fold. A single
+  // scrollTop assignment at parse time races fonts/layout, so retry after
+  // layout and on load.
   function scrollToLastMessage() {
-    if (!messages) {
-      return;
-    }
-    const last = messages.lastElementChild;
-    if (!last || last.offsetHeight <= messages.clientHeight) {
+    if (messages) {
+      stickToBottom = true;
       messages.scrollTop = messages.scrollHeight;
-      return;
     }
-    // Last message taller than the viewport: align its top with the
-    // container's top instead of its (invisible) bottom edge.
-    const relativeTop = last.getBoundingClientRect().top - messages.getBoundingClientRect().top + messages.scrollTop;
-    messages.scrollTop = Math.max(0, relativeTop);
+  }
+
+  // While a reply streams in, follow its growth only while the user is
+  // stuck to the bottom; scrolling up to re-read earlier text must not be
+  // fought. The flag is updated from real scroll events, so content
+  // growth alone (which moves the bottom away without a scroll event)
+  // does not disengage following.
+  const STICK_TOLERANCE_PX = 96;
+  let stickToBottom = true;
+  if (messages) {
+    messages.addEventListener('scroll', () => {
+      stickToBottom = messages.scrollHeight - messages.scrollTop - messages.clientHeight <= STICK_TOLERANCE_PX;
+    }, { passive: true });
+  }
+  function scrollToBottomIfStuck() {
+    if (messages && stickToBottom) {
+      messages.scrollTop = messages.scrollHeight;
+    }
   }
 
   if (messages) {
@@ -142,7 +154,8 @@
     body.innerHTML = assistant?.content_html || '';
     article.append(role, body);
     messages?.append(article);
-    scrollToLastMessage();
+    // Respect a mid-stream scroll-up: only follow if still stuck.
+    scrollToBottomIfStuck();
   }
 
   function showSendError(message) {
@@ -261,7 +274,7 @@
           scrollQueued = true;
           requestAnimationFrame(() => {
             scrollQueued = false;
-            scrollToLastMessage();
+            scrollToBottomIfStuck();
           });
         }
       }
