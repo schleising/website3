@@ -43,6 +43,21 @@
         renameDialog.close();
       }
     });
+    // Enter in the title field saves, not just implicit submission:
+    // submit explicitly via the Save button so the first-submit-button
+    // rule can never pick Cancel again. requestSubmit() keeps the
+    // required/maxlength validation.
+    const renameForm = renameInput?.closest('form');
+    const saveButton = renameForm?.querySelector('.btn-primary');
+    renameInput?.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' || event.isComposing) {
+        return;
+      }
+      event.preventDefault();
+      if (typeof renameForm?.requestSubmit === 'function') {
+        renameForm.requestSubmit(saveButton);
+      }
+    });
   }
 
   const form = document.querySelector('.ai-send-form');

@@ -324,6 +324,15 @@
   gap: 0.5rem;
 }
 
+/* DOM order puts Save first (Enter implicit submission), display Cancel first. */
+.ai-rename-actions .btn-outline-secondary {
+  order: 1;
+}
+
+.ai-rename-actions .btn-primary {
+  order: 2;
+}
+
 .ai-send-form {
   flex: 0 0 auto;
   display: flex;

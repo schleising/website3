@@ -39,8 +39,10 @@
       <label class="sr-only" for="ai-rename-title">Chat title</label>
       <input type="text" id="ai-rename-title" name="title" value="{{ chat.title }}" maxlength="80" required class="form-control">
       <div class="ai-rename-actions">
-        <button class="btn btn-outline-secondary" type="submit" formmethod="dialog" formnovalidate data-rename-cancel>Cancel</button>
+        <!-- Save first in the DOM: implicit submission (Enter in the text
+             field) fires the first submit button, so Cancel must not lead. -->
         <button class="btn btn-primary" type="submit">Save title</button>
+        <button class="btn btn-outline-secondary" type="submit" formmethod="dialog" formnovalidate data-rename-cancel>Cancel</button>
       </div>
     </form>
   </dialog>

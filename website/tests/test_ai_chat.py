@@ -327,6 +327,9 @@ class AiRouterTests(unittest.TestCase):
         self.assertIn('data-tooltip="Move to bin"', response.text)
         self.assertIn('id="ai-rename-dialog"', response.text)
         self.assertIn('action="/chat/chat-1/rename"', response.text)
+        # Save precedes Cancel in the DOM: Enter (implicit submission)
+        # fires the first submit button, so Cancel must not lead.
+        self.assertLess(response.text.index("Save title"), response.text.index("data-rename-cancel"))
         # New chat is no longer a right-sidebar form.
         self.assertNotIn('ai-sidebar-new-chat', response.text)
         self.assertNotIn('+ New chat', response.text)
