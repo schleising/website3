@@ -83,8 +83,8 @@
   // Send via fetch, not a full-page POST: a navigation would spin the
   // browser's loading indicator and lose the optimistic bubble below.
   // The user bubble is appended immediately; the composer locks (spinner
-  // on Send, disabled textarea) until the reply arrives, and Cancel stops
-  // the server-side generation so the UI never locks out.
+  // on Send, disabled textarea) while the reply streams in, and Cancel
+  // stops the server-side generation so the UI never locks out.
   const sendButton = form?.querySelector('#ai-send-btn');
   const sendLabel = form?.querySelector('#ai-send-label');
   const sendSpinner = form?.querySelector('#ai-send-spinner');
@@ -245,27 +245,33 @@
       textarea.value = '';
       setSendingState(true);
       abortController = new AbortController();
-      let data = null;
-      try {
-        const response = await fetch(form.dataset.sendUrl || form.action, {
-          method: 'POST',
-          headers: { Accept: 'application/json' },
-          body: csrfFormData(content),
-          signal: abortController.signal,
-          credentials: 'same-origin',
-        });
-        try {
-          data = await response.json();
-        } catch {
-          data = null;
+      // Stream the reply as SSE deltas: show raw text as it arrives in
+      // the pending bubble, then swap in the server-rendered markdown
+      // on the final `done` event.
+      const streamBody = pendingBubble?.querySelector('.ai-message-body');
+      let streamedText = '';
+      let scrollQueued = false;
+      function handleDelta(text) {
+        streamedText += text;
+        if (streamBody) {
+          pendingBubble?.classList.remove('ai-message-pending');
+          streamBody.textContent = streamedText;
         }
+        if (!scrollQueued) {
+          scrollQueued = true;
+          requestAnimationFrame(() => {
+            scrollQueued = false;
+            scrollToLastMessage();
+          });
+        }
+      }
+      function handleTerminal(data) {
+        pendingBubble?.remove();
         if (data?.ok) {
-          pendingBubble?.remove();
           appendAssistantBubble(data.assistant);
         } else if (data?.cancelled) {
-          pendingBubble?.remove();
+          // Cancelled via the Cancel button (server already stopped).
         } else {
-          pendingBubble?.remove();
           // The server flags whether the user message was persisted
           // (upstream failures keep it; validation/rate-limit don't).
           if (data && data.user_persisted === false) {
@@ -274,6 +280,69 @@
           if (data?.error) {
             showSendError(data.error);
           }
+        }
+      }
+      try {
+        const response = await fetch(form.dataset.sendUrl || form.action, {
+          method: 'POST',
+          headers: { Accept: 'text/event-stream' },
+          body: csrfFormData(content),
+          signal: abortController.signal,
+          credentials: 'same-origin',
+        });
+        if (!response.ok || !response.body) {
+          // Non-streaming error (e.g. 404): reload to re-render truth.
+          window.location.reload();
+          return;
+        }
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        let terminated = false;
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) {
+            break;
+          }
+          buffer += decoder.decode(value, { stream: true });
+          let splitAt;
+          while ((splitAt = buffer.indexOf('\n\n')) !== -1) {
+            const rawEvent = buffer.slice(0, splitAt);
+            buffer = buffer.slice(splitAt + 2);
+            let eventName = '';
+            let dataLine = '';
+            for (const line of rawEvent.split('\n')) {
+              if (line.startsWith('event:')) {
+                eventName = line.slice(6).trim();
+              } else if (line.startsWith('data:')) {
+                dataLine = line.slice(5).trim();
+              }
+            }
+            if (!dataLine) {
+              continue;
+            }
+            let data = null;
+            try {
+              data = JSON.parse(dataLine);
+            } catch {
+              continue;
+            }
+            if (eventName === 'delta') {
+              handleDelta(data?.text || '');
+            } else if (eventName === 'done' || eventName === 'cancelled' || eventName === 'error') {
+              handleTerminal(data);
+              terminated = true;
+            }
+          }
+          if (terminated) {
+            break;
+          }
+        }
+        if (!terminated) {
+          // Stream ended without a terminal event: reload to re-render
+          // the persisted state instead of guessing.
+          window.location.reload();
+          return;
         }
       } catch (error) {
         pendingBubble?.remove();

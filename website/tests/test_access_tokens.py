@@ -692,6 +692,7 @@ class ManagementRouteTests(unittest.TestCase):
         stored = collection.inserted[0]
         match = re.search(r"wst_[A-Za-z0-9]{8}_[A-Za-z0-9_-]{24,}", body)
         self.assertIsNotNone(match)
+        assert match is not None
         parsed = parse_access_token(match.group(0))
         self.assertIsNotNone(parsed)
         assert parsed is not None

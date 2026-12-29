@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import os
+from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -163,3 +165,97 @@ async def complete_chat_completion(
     if not isinstance(content, str) or not content.strip():
         raise AiUpstreamError("Upstream returned an empty response")
     return content
+
+
+async def stream_chat_completion(
+    messages: list[dict],
+    *,
+    max_tokens: int,
+    model: str | None = None,
+    temperature: float = 0.7,
+    config: AiConfig | None = None,
+) -> AsyncIterator[str]:
+    """POST /v1/chat/completions with ``stream: true``; yield content deltas.
+
+    OpenAI-compatible SSE: each ``data: {...}`` line carries
+    ``choices[0].delta.content`` fragments, terminated by ``data: [DONE]``.
+    Only the connection attempt is retried (before any chunk is yielded);
+    a failure mid-stream surfaces as AiUpstreamError rather than silently
+    restarting, which would duplicate already-shown text.
+    """
+    if max_tokens <= 0:
+        raise ValueError("max_tokens must be positive")
+    config = config or get_ai_config()
+    model_id = model or await resolve_model(config)
+    payload = {
+        "model": model_id,
+        "messages": messages,
+        "max_tokens": max_tokens,
+        "temperature": temperature,
+        "stream": True,
+    }
+    http = httpx.AsyncClient(timeout=REQUEST_TIMEOUT_SECONDS)
+    try:
+        for attempt in range(2):
+            try:
+                response_cm = http.stream(
+                    "POST",
+                    f"{config.base_url}/v1/chat/completions",
+                    headers=_headers(config),
+                    json=payload,
+                )
+                response = await response_cm.__aenter__()
+            except (httpx.ConnectError, httpx.TimeoutException) as exc:
+                logger.warning(
+                    "POST %s/v1/chat/completions (stream) attempt %d failed: %s",
+                    config.base_url,
+                    attempt + 1,
+                    exc,
+                )
+                if attempt == 0:
+                    await asyncio.sleep(1)
+                    continue
+                raise AiUpstreamError("Upstream request failed") from exc
+            if response.status_code in RETRYABLE_STATUS and attempt == 0:
+                await response_cm.__aexit__(None, None, None)
+                await asyncio.sleep(1)
+                continue
+            if response.status_code != 200:
+                logger.warning(
+                    "POST %s/v1/chat/completions (stream) returned HTTP %s",
+                    config.base_url,
+                    response.status_code,
+                )
+                await response_cm.__aexit__(None, None, None)
+                raise AiUpstreamError(
+                    f"Upstream returned HTTP {response.status_code}",
+                    status_code=response.status_code,
+                )
+            break
+        else:  # pragma: no cover - loop always breaks/raises above
+            raise AiUpstreamError("Upstream request failed")
+        saw_content = False
+        try:
+            async for line in response.aiter_lines():
+                line = line.strip()
+                if not line.startswith("data:"):
+                    continue
+                data = line[len("data:") :].strip()
+                if data == "[DONE]":
+                    break
+                try:
+                    chunk = json.loads(data)
+                    delta = chunk["choices"][0]["delta"].get("content")
+                except (KeyError, IndexError, TypeError, ValueError, json.JSONDecodeError):
+                    continue
+                if isinstance(delta, str) and delta:
+                    saw_content = True
+                    yield delta
+        except httpx.HTTPError as exc:
+            raise AiUpstreamError("Upstream stream failed") from exc
+        finally:
+            await response_cm.__aexit__(None, None, None)
+        if not saw_content:
+            raise AiUpstreamError("Upstream returned an empty response")
+    finally:
+        await http.aclose()

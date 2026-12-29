@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import copy
+import json as _json
 import sys
 import types
 import unittest
@@ -237,13 +238,26 @@ class AiServiceTests(unittest.IsolatedAsyncioTestCase):
         async def fake_resolve_model(*_args: Any, **_kwargs: Any) -> str:
             return "test-model"
 
-        self._client_originals = (ai_client.complete_chat_completion, ai_client.resolve_model)
+        async def fake_stream(*_args: Any, **_kwargs: Any):
+            for chunk in ("**hello** ", "world"):
+                yield chunk
+
+        self._client_originals = (
+            ai_client.complete_chat_completion,
+            ai_client.resolve_model,
+            ai_client.stream_chat_completion,
+        )
         ai_client.complete_chat_completion = fake_complete
         ai_client.resolve_model = fake_resolve_model
+        ai_client.stream_chat_completion = fake_stream
 
     async def asyncTearDown(self) -> None:
         _restore_store(self._originals)
-        ai_client.complete_chat_completion, ai_client.resolve_model = self._client_originals
+        (
+            ai_client.complete_chat_completion,
+            ai_client.resolve_model,
+            ai_client.stream_chat_completion,
+        ) = self._client_originals
         ai_service.reset_service_state()
 
     async def test_send_message_round_trip(self) -> None:
@@ -253,6 +267,35 @@ class AiServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(chat.messages[1].model, "test-model")
         self.assertEqual(self.seen["max_tokens"], ai_context.RESERVE_TOKENS)
         await ai_service.await_ai_background_tasks()
+
+    async def test_stream_message_yields_deltas_and_persists_joined_reply(self) -> None:
+        deltas: list[str] = []
+        chat = await ai_service.stream_message(
+            "alice", "chat-1", "Hi there", on_delta=deltas.append
+        )
+        self.assertEqual(deltas, ["**hello** ", "world"])
+        self.assertEqual([m.role for m in chat.messages], ["user", "assistant"])
+        self.assertEqual(chat.messages[1].content, "**hello** world")
+        self.assertEqual(chat.messages[1].model, "test-model")
+        self.assertEqual([m.role for m in self.fake.chat.messages], ["user", "assistant"])
+        self.assertFalse(ai_service.is_generation_in_flight("chat-1"))
+        await ai_service.await_ai_background_tasks()
+
+    async def test_stream_message_upstream_error_discards_partial_reply(self) -> None:
+        async def failing_stream(*_args: Any, **_kwargs: Any):
+            yield "partial"
+            raise ai_client.AiUpstreamError("Upstream returned HTTP 500")
+
+        ai_client.stream_chat_completion = failing_stream
+        deltas: list[str] = []
+        with self.assertRaises(ai_service.ModelUnavailableError):
+            await ai_service.stream_message(
+                "alice", "chat-1", "Hi", on_delta=deltas.append
+            )
+        self.assertEqual(deltas, ["partial"])
+        # User message persisted, partial reply discarded.
+        self.assertEqual([m.role for m in self.fake.chat.messages], ["user"])
+        self.assertFalse(ai_service.is_generation_in_flight("chat-1"))
 
     async def test_send_message_ownership_miss_is_not_found(self) -> None:
         with self.assertRaises(ai_service.ChatNotFoundError):
@@ -316,16 +359,39 @@ class AiRouterTests(unittest.TestCase):
         async def fake_resolve_model(*_args: Any, **_kwargs: Any) -> str:
             return "test-model"
 
-        self._client_originals = (ai_client.complete_chat_completion, ai_client.resolve_model)
+        async def fake_stream(*_args: Any, **_kwargs: Any):
+            for chunk in ("Hello", ", ", "world"):
+                yield chunk
+
+        self._client_originals = (
+            ai_client.complete_chat_completion,
+            ai_client.resolve_model,
+            ai_client.stream_chat_completion,
+        )
         ai_client.complete_chat_completion = fake_complete
         ai_client.resolve_model = fake_resolve_model
+        ai_client.stream_chat_completion = fake_stream
         self.client = _build_client(_make_user(True))
 
     def tearDown(self) -> None:
         _restore_store(self._originals)
         ai_router_module.validate_csrf = self._csrf
-        ai_client.complete_chat_completion, ai_client.resolve_model = self._client_originals
+        (
+            ai_client.complete_chat_completion,
+            ai_client.resolve_model,
+            ai_client.stream_chat_completion,
+        ) = self._client_originals
         ai_service.reset_service_state()
+
+    def _collect_sse_events(self, response) -> list[tuple[str, dict[str, Any]]]:
+        events: list[tuple[str, dict[str, Any]]] = []
+        event_name = ""
+        for line in response.iter_lines():
+            if line.startswith("event:"):
+                event_name = line[len("event:") :].strip()
+            elif line.startswith("data:"):
+                events.append((event_name, _json.loads(line[len("data:") :].strip())))
+        return events
 
     def test_chat_list_and_chat_page(self) -> None:
         self.assertEqual(self.client.get("/ai/").status_code, 200)
@@ -368,6 +434,48 @@ class AiRouterTests(unittest.TestCase):
         self.assertFalse(payload["ok"])
         self.assertFalse(payload["user_persisted"])
         self.assertEqual(self.fake.chat.messages, [])
+
+    def test_streaming_send_emits_delta_and_done_events(self) -> None:
+        with self.client.stream(
+            "POST",
+            "/ai/chat/chat-1/send",
+            data={"content": "Hi"},
+            headers={"Accept": "text/event-stream"},
+        ) as response:
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("text/event-stream", response.headers["content-type"])
+            self.assertEqual(response.headers["x-accel-buffering"], "no")
+            events = self._collect_sse_events(response)
+        deltas = [payload["text"] for name, payload in events if name == "delta"]
+        self.assertEqual(deltas, ["Hello", ", ", "world"])
+        done = [payload for name, payload in events if name == "done"]
+        self.assertEqual(len(done), 1)
+        self.assertTrue(done[0]["ok"])
+        self.assertEqual(done[0]["assistant"]["model"], "test-model")
+        self.assertIn("Hello, world", done[0]["assistant"]["content_html"])
+        self.assertEqual([m.role for m in self.fake.chat.messages], ["user", "assistant"])
+        self.assertEqual(self.fake.chat.messages[1].content, "Hello, world")
+
+    def test_streaming_send_upstream_error_emits_error_event(self) -> None:
+        async def failing_stream(*_args: Any, **_kwargs: Any):
+            yield "partial"
+            raise ai_client.AiUpstreamError("Upstream returned HTTP 500")
+
+        ai_client.stream_chat_completion = failing_stream
+        with self.client.stream(
+            "POST",
+            "/ai/chat/chat-1/send",
+            data={"content": "Hi"},
+            headers={"Accept": "text/event-stream"},
+        ) as response:
+            events = self._collect_sse_events(response)
+        self.assertEqual([payload["text"] for name, payload in events if name == "delta"], ["partial"])
+        errors = [payload for name, payload in events if name == "error"]
+        self.assertEqual(len(errors), 1)
+        self.assertFalse(errors[0]["ok"])
+        self.assertTrue(errors[0]["user_persisted"])
+        # Partial reply discarded; user message kept.
+        self.assertEqual([m.role for m in self.fake.chat.messages], ["user"])
 
     def test_cancel_endpoint_json_and_404_for_foreign_chat(self) -> None:
         response = self.client.post(

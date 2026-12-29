@@ -4,6 +4,7 @@ import asyncio
 import logging
 import re
 from collections import defaultdict, deque
+from collections.abc import AsyncIterator, Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -120,6 +121,25 @@ async def _complete(messages: list[dict], *, max_tokens: int, temperature: float
         raise ModelUnavailableError("The model is currently unavailable. Please try again.") from exc
 
 
+async def _stream_complete(
+    messages: list[dict], *, max_tokens: int, temperature: float = 0.7
+) -> AsyncIterator[str]:
+    """Yield content deltas from the streaming upstream call.
+
+    Same error mapping as _complete; a cancellation propagates as
+    CancelledError so the caller can discard the partial reply.
+    """
+    try:
+        async for delta in ai_client.stream_chat_completion(
+            messages, max_tokens=max_tokens, temperature=temperature
+        ):
+            yield delta
+    except ai_client.AiUnavailableError as exc:
+        raise ModelUnavailableError("The model is not available right now.") from exc
+    except ai_client.AiUpstreamError as exc:
+        raise ModelUnavailableError("The model is currently unavailable. Please try again.") from exc
+
+
 async def _generate_title(chat: ChatDocument) -> None:
     async with _background_semaphore:
         if chat.title != "New chat" or len(chat.messages) < 2:
@@ -191,7 +211,12 @@ async def _maybe_update_profile(chat: ChatDocument) -> None:
         await store.upsert_profile(chat.owner, profile_text=text.strip(), message_count_seen=len(chat.messages))
 
 
-async def send_message(username: str, chat_id: str, content: str) -> ChatDocument:
+async def _prepare_send(username: str, chat_id: str, content: str) -> tuple[ChatDocument, list[dict]]:
+    """Validate, persist the user message, and build the upstream context.
+
+    Registers the current task in _in_flight_tasks; callers must release
+    it via _release_in_flight in a finally block.
+    """
     text = (content or "").strip()
     if not text:
         raise ChatServiceError("Message is empty.")
@@ -206,38 +231,82 @@ async def send_message(username: str, chat_id: str, content: str) -> ChatDocumen
     current_task = asyncio.current_task()
     if current_task is not None:
         _in_flight_tasks[chat_id] = current_task
+    user_message = ChatMessage(role="user", content=text, created_at=datetime.now(tz=UTC))
     try:
-        user_message = ChatMessage(role="user", content=text, created_at=datetime.now(tz=UTC))
-        if not await store.append_message(chat_id, username, user_message):
-            raise ChatNotFoundError("Chat not found.")
-        chat.messages.append(user_message)
-        profile = await store.get_profile(username)
-        head: list[dict] = [{"role": "system", "content": _SYSTEM_PROMPT}]
-        if profile and profile.profile_text:
-            head.append({"role": "system", "content": f"Known information about the user:\n{profile.profile_text}"})
-        if chat.summary:
-            head.append({"role": "system", "content": f"Earlier conversation summary:\n{chat.summary}"})
-        context_messages, _ = build_context(
-            chat.message_dicts(), head_messages=head, start_index=chat.summarized_until_message_count
-        )
+        appended = await store.append_message(chat_id, username, user_message)
+    except Exception:
+        _release_in_flight(chat_id, current_task)
+        raise
+    if not appended:
+        _release_in_flight(chat_id, current_task)
+        raise ChatNotFoundError("Chat not found.")
+    chat.messages.append(user_message)
+    profile = await store.get_profile(username)
+    head: list[dict] = [{"role": "system", "content": _SYSTEM_PROMPT}]
+    if profile and profile.profile_text:
+        head.append({"role": "system", "content": f"Known information about the user:\n{profile.profile_text}"})
+    if chat.summary:
+        head.append({"role": "system", "content": f"Earlier conversation summary:\n{chat.summary}"})
+    context_messages, _ = build_context(
+        chat.message_dicts(), head_messages=head, start_index=chat.summarized_until_message_count
+    )
+    return chat, context_messages
+
+
+def _release_in_flight(chat_id: str, current_task: Any) -> None:
+    # CancelledError (via cancel_generation) also lands here: the user
+    # message stays, no assistant message is appended, and the slot
+    # frees up so the composer is not locked out.
+    if _in_flight_tasks.get(chat_id) is current_task:
+        _in_flight_tasks.pop(chat_id, None)
+
+
+async def _finish_generation(username: str, chat: ChatDocument, reply: str) -> ChatDocument:
+    try:
+        model_name = await ai_client.resolve_model()
+    except Exception:
+        model_name = ""
+    assistant_message = ChatMessage(
+        role="assistant", content=reply, created_at=datetime.now(tz=UTC), model=model_name
+    )
+    await store.append_message(chat.chat_id, username, assistant_message)
+    chat.messages.append(assistant_message)
+    _schedule_background(_generate_title(chat))
+    _schedule_background(_maybe_compact(chat))
+    _schedule_background(_maybe_update_profile(chat))
+    return chat
+
+
+async def send_message(username: str, chat_id: str, content: str) -> ChatDocument:
+    chat, context_messages = await _prepare_send(username, chat_id, content)
+    current_task = asyncio.current_task()
+    try:
         reply = await _complete(context_messages, max_tokens=RESERVE_TOKENS)
-        try:
-            model_name = await ai_client.resolve_model()
-        except Exception:
-            model_name = ""
-        assistant_message = ChatMessage(
-            role="assistant", content=reply, created_at=datetime.now(tz=UTC), model=model_name
-        )
-        await store.append_message(chat_id, username, assistant_message)
-        chat.messages.append(assistant_message)
-        _schedule_background(_generate_title(chat))
-        _schedule_background(_maybe_compact(chat))
-        _schedule_background(_maybe_update_profile(chat))
-        return chat
+        return await _finish_generation(username, chat, reply)
     finally:
-        # CancelledError (via cancel_generation) also lands here: the user
-        # message stays, no assistant message is appended, and the slot
-        # frees up so the composer is not locked out.
-        if _in_flight_tasks.get(chat_id) is current_task:
-            _in_flight_tasks.pop(chat_id, None)
+        _release_in_flight(chat_id, current_task)
+
+
+async def stream_message(
+    username: str, chat_id: str, content: str, *, on_delta: Callable[[str], None]
+) -> ChatDocument:
+    """Streaming variant of send_message: call on_delta(text) per chunk.
+
+    The assistant message is persisted only once the stream completes;
+    cancellation or an upstream error discards the partial reply (the
+    user message stays), matching send_message's cancel semantics.
+    """
+    chat, context_messages = await _prepare_send(username, chat_id, content)
+    current_task = asyncio.current_task()
+    try:
+        parts: list[str] = []
+        async for delta in _stream_complete(context_messages, max_tokens=RESERVE_TOKENS):
+            parts.append(delta)
+            on_delta(delta)
+        reply = "".join(parts)
+        if not reply.strip():
+            raise ModelUnavailableError("The model returned an empty response.")
+        return await _finish_generation(username, chat, reply)
+    finally:
+        _release_in_flight(chat_id, current_task)
 

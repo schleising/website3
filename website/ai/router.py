@@ -2,12 +2,20 @@ from __future__ import annotations
 
 import asyncio
 import html
+import json
 import logging
 from pathlib import Path
 from urllib.parse import quote
 
 from fastapi import APIRouter, HTTPException, Request, status
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import (
+    FileResponse,
+    HTMLResponse,
+    JSONResponse,
+    RedirectResponse,
+    Response,
+    StreamingResponse,
+)
 from fastapi.templating import Jinja2Templates
 from starlette.responses import PlainTextResponse
 
@@ -24,8 +32,8 @@ TEMPLATES = Jinja2Templates("/app/templates")
 ai_router = APIRouter(prefix="/ai")
 AI_BASE_PATH = "/ai"
 CHAT_WEB_APP_HOST = "chat.schleising.net"
-AI_CSS_VERSION = "1.4.0"
-AI_JS_VERSION = "1.4.0"
+AI_CSS_VERSION = "1.5.0"
+AI_JS_VERSION = "1.5.0"
 
 def _request_host(request: Request) -> str:
     """Extract lowercase request host without port (forwarded host wins)."""
@@ -229,6 +237,87 @@ def _wants_json(request: Request) -> bool:
     return "application/json" in request.headers.get("accept", "").lower()
 
 
+def _wants_stream(request: Request) -> bool:
+    """The chat composer asks for SSE deltas; other clients keep JSON."""
+    return "text/event-stream" in request.headers.get("accept", "").lower()
+
+
+def _sse_event(event: str, payload: dict) -> str:
+    return f"event: {event}\ndata: {json.dumps(payload)}\n\n"
+
+
+def _stream_error_payload(exc: Exception) -> dict:
+    # Mirrors _send_error_response's user_persisted mapping: only an
+    # upstream failure happens after the user message was appended.
+    return {
+        "ok": False,
+        "error": str(exc),
+        "user_persisted": isinstance(exc, service.ModelUnavailableError),
+    }
+
+
+async def _stream_generation(request: Request, chat_id: str, content: str):
+    """Yield SSE delta/done/error events for one generation.
+
+    The generation runs as its own detached task (like the JSON path);
+    the queue only bridges its deltas to this response. If the client
+    disconnects, this generator stops consuming but the task keeps
+    running and /status + /cancel still apply.
+    """
+    queue: asyncio.Queue = asyncio.Queue()
+
+    async def _run() -> None:
+        try:
+            chat = await service.stream_message(
+                _current_user(request).username,
+                chat_id,
+                content,
+                on_delta=lambda delta: queue.put_nowait(("delta", delta)),
+            )
+        except asyncio.CancelledError:
+            await queue.put(("cancelled", None))
+            raise
+        except Exception as exc:  # noqa: BLE001 - reported as an SSE error event
+            await queue.put(("error", exc))
+        else:
+            await queue.put(("done", chat))
+
+    generation = asyncio.create_task(_run())
+
+    def _consume_detached_exception(task: asyncio.Task) -> None:
+        # _run catches service errors itself; only an unexpected escape
+        # (e.g. a cancelled queue.put) can leave an exception here.
+        if not task.cancelled():
+            exc = task.exception()
+            if exc is not None:
+                logger.warning("Detached streaming generation for %s failed: %s", chat_id, exc)
+
+    generation.add_done_callback(_consume_detached_exception)
+    while True:
+        kind, payload = await queue.get()
+        if kind == "delta":
+            yield _sse_event("delta", {"text": payload})
+        elif kind == "done":
+            assistant = payload.messages[-1]
+            yield _sse_event(
+                "done",
+                {
+                    "ok": True,
+                    "assistant": {
+                        "content_html": render_assistant_markdown(assistant.content),
+                        "model": assistant.model,
+                    },
+                },
+            )
+            return
+        elif kind == "cancelled":
+            yield _sse_event("cancelled", {"ok": False, "cancelled": True, "user_persisted": True})
+            return
+        else:  # error
+            yield _sse_event("error", _stream_error_payload(payload))
+            return
+
+
 def _send_error_response(request: Request, chat_id: str, exc: Exception, *, status_code: int, user_persisted: bool) -> Response:
     if _wants_json(request):
         return JSONResponse(
@@ -249,6 +338,16 @@ async def send_message_route(request: Request, chat_id: str):
     form = await request.form()
     raw_content = form.get("content")
     content = raw_content if isinstance(raw_content, str) else ""
+    if _wants_stream(request):
+        return StreamingResponse(
+            _stream_generation(request, chat_id, content),
+            media_type="text/event-stream",
+            headers={
+                "Cache-Control": "no-cache",
+                # Tell nginx not to buffer the SSE stream on the host.
+                "X-Accel-Buffering": "no",
+            },
+        )
     # Run generation as its own task and shield it: if the browser navigates
     # away (aborting the fetch), the server still cancels this request's
     # handler task, but the generation must keep running so returning to the
