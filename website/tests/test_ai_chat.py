@@ -472,6 +472,38 @@ class AiRouterTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn('action="/chat/chat-1/send"', response.text)
 
+    def test_chat_list_cards_show_summary_meta_and_pinned_first(self) -> None:
+        self.fake.chat.title = "Summarised chat"
+        self.fake.chat.summary = "A rolling summary of the whole conversation."
+        self.fake.chat.last_model = "test-model"
+        self.fake.chat.pinned = True
+        self.fake.chat.updated_at = datetime(2026, 12, 29, 10, 30, tzinfo=UTC)
+        self.fake.chat.messages = [
+            ai_models.ChatMessage(role="user", content=f"msg{i}") for i in range(3)
+        ]
+        self.fake.extra_chats["chat-2"] = ai_models.ChatDocument(
+            _id="chat-2",
+            owner="alice",
+            title="Unpinned chat",
+            messages=[ai_models.ChatMessage(role="user", content="The last message preview")],
+            created_at=datetime(2026, 12, 28, 9, 0, tzinfo=UTC),
+            updated_at=datetime(2026, 12, 30, 9, 0, tzinfo=UTC),
+        )
+
+        response = self.client.get("/ai/")
+        self.assertEqual(response.status_code, 200)
+        text = response.text
+        self.assertIn('class="ai-chat-card"', text)
+        self.assertIn("A rolling summary of the whole conversation.", text)
+        self.assertIn("The last message preview", text)
+        self.assertIn("3 messages", text)
+        self.assertIn("1 message", text)
+        self.assertIn("test-model", text)
+        self.assertIn("29 Dec 2026, 10:30", text)
+        self.assertIn("Pinned", text)
+        # Pinned chat-1 leads even though chat-2 is more recently updated.
+        self.assertLess(text.index("Summarised chat"), text.index("Unpinned chat"))
+
     def test_fenced_code_blocks_are_syntax_highlighted(self) -> None:
         # Regression: without Pygments installed, pymdownx.highlight
         # silently degrades to plain <code> with no token spans.

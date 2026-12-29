@@ -60,6 +60,123 @@
   white-space: nowrap;
 }
 
+.ai-chat-count {
+  margin: 0 0 0.75rem;
+  color: var(--text-soft);
+  font-size: 0.95rem;
+}
+
+/* Chat cards: one-column on mobile, multi-column grid on desktop.
+   The whole card is a single link. */
+.ai-chat-cards {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+}
+
+.ai-chat-cards li {
+  margin: 0;
+  min-width: 0;
+}
+
+.ai-chat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  height: 100%;
+  padding: 1rem 1.1rem;
+  border: 0.0625rem solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  text-decoration: none;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease,
+    background 0.15s ease;
+}
+
+.ai-chat-card:hover,
+.ai-chat-card:focus-visible {
+  background: var(--surface-strong);
+  outline: none;
+  box-shadow:
+    0 0 0 0.18rem rgba(77, 123, 177, 0.16),
+    var(--shadow);
+  transform: translateY(-0.1rem);
+}
+
+.ai-chat-card-title {
+  margin: 0;
+  font-size: 1.15rem;
+  color: var(--brand-strong);
+  overflow-wrap: anywhere;
+}
+
+.ai-chat-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.ai-chat-card-badge {
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  border: 0.0625rem solid var(--line);
+  background: var(--surface-strong);
+  color: var(--text-soft);
+}
+
+.ai-chat-card-badge-pinned {
+  color: var(--brand-strong);
+  border-color: var(--brand-soft);
+}
+
+.ai-chat-card-label {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04rem;
+  text-transform: uppercase;
+  color: var(--brand-strong);
+}
+
+.ai-chat-card-summary,
+.ai-chat-card-preview {
+  margin: 0;
+  line-height: 1.55;
+  color: var(--text-soft);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+.ai-chat-card-empty {
+  margin: 0;
+  line-height: 1.55;
+  color: var(--text-soft);
+  overflow-wrap: anywhere;
+}
+
+.ai-chat-card-meta {
+  margin-top: auto;
+  padding-top: 0.75rem;
+  border-top: 0.0625rem solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  font-size: 0.88rem;
+  color: var(--text-soft);
+}
+
 .ai-empty {
   color: var(--text-soft);
 }
@@ -463,5 +580,19 @@
 @media (max-width: 640px) {
   .ai-message {
     max-width: 100%;
+  }
+
+  .ai-chat-cards {
+    gap: 0.75rem;
+  }
+
+  .ai-chat-card {
+    padding: 0.9rem 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-chat-card {
+    transition: none;
   }
 }

@@ -20,10 +20,33 @@
     <a class="btn btn-outline-secondary" href="{{ ai_base_path }}/profile/">Profile</a>
   </div>
   {% if chats %}
-  <ul class="ai-chat-list">
+  <p class="ai-chat-count">{{ chats|length }} {{ "chat" if chats|length == 1 else "chats" }}</p>
+  <ul class="ai-chat-cards">
     {% for chat in chats %}
     <li>
-      <a href="{{ ai_base_path }}/chat/{{ chat.chat_id }}/">{{ chat.title }}{% if chat.messages %} <span class="ai-chat-meta">{{ chat.messages|length }} messages</span>{% endif %}</a>
+      <a class="ai-chat-card" href="{{ ai_base_path }}/chat/{{ chat.chat_id }}/">
+        <h2 class="ai-chat-card-title">{{ chat.title }}</h2>
+        {% if chat.pinned or chat.archived %}
+        <span class="ai-chat-card-badges">
+          {% if chat.pinned %}<span class="ai-chat-card-badge ai-chat-card-badge-pinned">Pinned</span>{% endif %}
+          {% if chat.archived %}<span class="ai-chat-card-badge">Archived</span>{% endif %}
+        </span>
+        {% endif %}
+        {% if chat.summary %}
+        <p class="ai-chat-card-label">Summary</p>
+        <p class="ai-chat-card-summary">{{ chat.summary }}</p>
+        {% elif chat.messages and chat.messages[-1].content %}
+        <p class="ai-chat-card-label">Last message</p>
+        <p class="ai-chat-card-preview">{{ chat.messages[-1].content }}</p>
+        {% else %}
+        <p class="ai-chat-card-empty">No messages yet. Start a new conversation.</p>
+        {% endif %}
+        <span class="ai-chat-card-meta">
+          <span>{{ chat.messages|length }} {{ "message" if chat.messages|length == 1 else "messages" }}</span>
+          {% if chat.updated_at %}<span>Updated {{ chat.updated_at.strftime('%d %b %Y, %H:%M') }} UTC</span>{% endif %}
+          {% if chat.last_model %}<span>{{ chat.last_model }}</span>{% endif %}
+        </span>
+      </a>
     </li>
     {% endfor %}
   </ul>

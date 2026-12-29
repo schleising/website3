@@ -4,6 +4,7 @@ import asyncio
 import html
 import json
 import logging
+from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import quote
 
@@ -32,7 +33,7 @@ TEMPLATES = Jinja2Templates("/app/templates")
 ai_router = APIRouter(prefix="/ai")
 AI_BASE_PATH = "/ai"
 CHAT_WEB_APP_HOST = "chat.schleising.net"
-AI_CSS_VERSION = "1.6.1"
+AI_CSS_VERSION = "1.7.0"
 AI_JS_VERSION = "1.9.0"
 
 def _request_host(request: Request) -> str:
@@ -169,6 +170,10 @@ async def ai_home(request: Request):
     if guard := require_ai_user(request):
         return guard
     chats = await store.list_chats_for_user(_current_user(request).username)
+    # Most recently updated first, with pinned chats floated to the top
+    # (stable sort keeps the recency order within each group).
+    chats.sort(key=lambda c: c.updated_at or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
+    chats.sort(key=lambda c: c.pinned, reverse=True)
     return _base(
         request,
         "ai/chat-list.html",
