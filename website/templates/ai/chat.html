@@ -1,6 +1,9 @@
 {% extends "base.html" %}
 {% block title %}<title>{{ chat.title }} · AI Chat</title>{% endblock %}
 {% block head %}
+{# Pygments token theme: server-rendered code blocks carry .k/.s1/etc.
+   classes (pymdownx.highlight) - same shared file the blog loads. #}
+<link rel="stylesheet" href="/css/markdown/styles.css?v1.1.0">
 <link rel="stylesheet" href="/css/ai/ai.css?v{{ ai_css_version }}">
 <link rel="manifest" href="{{ ai_base_path }}/manifest.webmanifest">
 <meta name="theme-color" content="#2a5b90">

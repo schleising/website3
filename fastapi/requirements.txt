@@ -39,6 +39,7 @@ pydantic==2.14.4
 pydantic-core==2.50.5
 pymdown-extensions==14.0.1
 pymongo==4.20.3
+pygments==2.21.1
 pyopenssl==26.5.1
 python-dotenv==1.2.5
 python-jose==3.5.0

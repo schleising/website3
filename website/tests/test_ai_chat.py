@@ -46,6 +46,7 @@ import website.ai.client as ai_client  # noqa: E402
 import website.ai.context as ai_context  # noqa: E402
 import website.ai.models as ai_models  # noqa: E402
 import website.ai.router as ai_router_module  # noqa: E402
+from website.ai.render import render_assistant_markdown  # noqa: E402
 import website.ai.service as ai_service  # noqa: E402
 import website.ai.store as ai_store  # noqa: E402
 
@@ -398,6 +399,16 @@ class AiRouterTests(unittest.TestCase):
         response = self.client.get("/ai/chat/chat-1/")
         self.assertEqual(response.status_code, 200)
         self.assertIn('action="/chat/chat-1/send"', response.text)
+
+    def test_fenced_code_blocks_are_syntax_highlighted(self) -> None:
+        # Regression: without Pygments installed, pymdownx.highlight
+        # silently degrades to plain <code> with no token spans.
+        rendered = render_assistant_markdown(
+            "```python\ndef foo(x):\n    return 'hi' + str(x)\n```"
+        )
+        self.assertIn('<div class="highlight">', rendered)
+        self.assertIn('<span class="k">def</span>', rendered)
+        self.assertIn('<span class="s1">\'hi\'</span>', rendered)
 
     def test_foreign_chat_is_404(self) -> None:
         self.assertEqual(self.client.get("/ai/chat/nope/").status_code, 404)

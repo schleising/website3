@@ -379,6 +379,25 @@
   color: var(--text-soft);
 }
 
+/* Incoming stream deltas fade in instead of popping: each delta is
+   appended as its own span (see handleDelta in chat.js) so only new
+   text animates; already-shown text stays put. */
+.ai-stream-delta {
+  animation: ai-fade-in 0.35s ease-out;
+}
+
+@keyframes ai-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-stream-delta {
+    animation: none;
+  }
+}
+
 .ai-message-optimistic {
   opacity: 0.85;
 }

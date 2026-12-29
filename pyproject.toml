@@ -25,6 +25,7 @@ fastapi = [
     "pydantic",
     "pymdown-extensions",
     "pymongo",
+    "pygments",
     "python-jose",
     "python-multipart",
     "uvicorn[standard]",

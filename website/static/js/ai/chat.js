@@ -262,13 +262,23 @@
       // the pending bubble, then swap in the server-rendered markdown
       // on the final `done` event.
       const streamBody = pendingBubble?.querySelector('.ai-message-body');
-      let streamedText = '';
+      let streamStarted = false;
       let scrollQueued = false;
       function handleDelta(text) {
-        streamedText += text;
         if (streamBody) {
           pendingBubble?.classList.remove('ai-message-pending');
-          streamBody.textContent = streamedText;
+          if (!streamStarted) {
+            // First delta replaces the "Thinking…" placeholder.
+            streamBody.textContent = '';
+            streamStarted = true;
+          }
+          // Append each delta as its own span so the CSS fade-in
+          // (.ai-stream-delta) animates only the new text, not the
+          // whole bubble on every chunk.
+          const delta = document.createElement('span');
+          delta.className = 'ai-stream-delta';
+          delta.textContent = text;
+          streamBody.append(delta);
         }
         if (!scrollQueued) {
           scrollQueued = true;
