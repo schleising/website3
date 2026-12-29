@@ -77,10 +77,14 @@ class _FakeStore:
         self.profiles: dict[str, ai_models.UserProfile] = {}
 
     async def list_chats_for_user(self, owner: str) -> list[ai_models.ChatDocument]:
-        return [self.chat] if owner == "alice" else []
+        if owner == "alice" and self.chat.deleted_at is None:
+            return [copy.deepcopy(self.chat)]
+        return []
 
     async def get_owned_chat(self, chat_id: str, owner: str) -> ai_models.ChatDocument | None:
-        return copy.deepcopy(self.chat) if (chat_id == "chat-1" and owner == "alice") else None
+        if chat_id == "chat-1" and owner == "alice" and self.chat.deleted_at is None:
+            return copy.deepcopy(self.chat)
+        return None
 
     async def create_chat(self, owner: str) -> ai_models.ChatDocument:
         return copy.deepcopy(self.chat)
@@ -98,8 +102,32 @@ class _FakeStore:
             return True
         return False
 
+    async def trash_chat(self, chat_id: str, owner: str) -> bool:
+        if chat_id == "chat-1" and owner == "alice" and self.chat.deleted_at is None:
+            self.chat.deleted_at = datetime.now(tz=UTC)
+            return True
+        return False
+
+    async def list_deleted_chats_for_user(self, owner: str) -> list[ai_models.ChatDocument]:
+        if owner == "alice" and self.chat.deleted_at is not None:
+            return [copy.deepcopy(self.chat)]
+        return []
+
+    async def restore_chat(self, chat_id: str, owner: str) -> bool:
+        if chat_id == "chat-1" and owner == "alice" and self.chat.deleted_at is not None:
+            self.chat.deleted_at = None
+            return True
+        return False
+
     async def delete_chat(self, chat_id: str, owner: str) -> bool:
-        return chat_id == "chat-1" and owner == "alice"
+        # Permanent delete only works from the bin.
+        if chat_id == "chat-1" and owner == "alice" and self.chat.deleted_at is not None:
+            self.chat = ai_models.ChatDocument(_id="chat-1", owner="alice", title="New chat", messages=[])
+            return True
+        return False
+
+    async def purge_expired_deleted_chats(self, owner: str) -> int:
+        return 0
 
     async def get_profile(self, owner: str) -> ai_models.UserProfile | None:
         return self.profiles.get(owner)
@@ -170,7 +198,8 @@ class AiContextTests(unittest.TestCase):
 
 _STORE_METHODS = (
     "list_chats_for_user", "get_owned_chat", "create_chat", "append_message",
-    "update_chat", "delete_chat", "get_profile", "upsert_profile",
+    "update_chat", "trash_chat", "list_deleted_chats_for_user", "restore_chat",
+    "delete_chat", "purge_expired_deleted_chats", "get_profile", "upsert_profile",
 )
 
 
@@ -288,6 +317,59 @@ class AiRouterTests(unittest.TestCase):
             self.assertEqual(response.status_code, 303, kwargs)
             self.assertIn("?error=", response.headers["location"])
         self.assertEqual(self.fake.chat.messages, [])
+
+    def test_chat_page_has_icon_toolbar_and_rename_dialog(self) -> None:
+        response = self.client.get("/ai/chat/chat-1/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('class="ai-toolbar"', response.text)
+        self.assertIn('data-tooltip="New chat"', response.text)
+        self.assertIn('data-tooltip="Rename chat"', response.text)
+        self.assertIn('data-tooltip="Move to bin"', response.text)
+        self.assertIn('id="ai-rename-dialog"', response.text)
+        self.assertIn('action="/chat/chat-1/rename"', response.text)
+        # New chat is no longer a right-sidebar form.
+        self.assertNotIn('ai-sidebar-new-chat', response.text)
+        self.assertNotIn('+ New chat', response.text)
+        # The old bottom rename/delete block is gone.
+        self.assertNotIn('ai-chat-actions', response.text)
+
+    def test_delete_moves_to_bin_then_restore(self) -> None:
+        binned = self.client.post("/ai/chat/chat-1/delete", follow_redirects=False)
+        self.assertEqual(binned.status_code, 303)
+        self.assertEqual(binned.headers["location"], "/")
+        self.assertIsNotNone(self.fake.chat.deleted_at)
+        # Binned chats are no longer viewable or listed live.
+        self.assertEqual(self.client.get("/ai/chat/chat-1/").status_code, 404)
+        home = self.client.get("/ai/")
+        self.assertIn('href="/bin/"', home.text)
+        bin_page = self.client.get("/ai/bin/")
+        self.assertEqual(bin_page.status_code, 200)
+        self.assertIn('action="/bin/chat-1/restore"', bin_page.text)
+        self.assertIn('action="/bin/chat-1/delete"', bin_page.text)
+        self.assertIn("Auto-deletes in 30 days", bin_page.text)
+        # Restore brings it back.
+        restored = self.client.post("/ai/bin/chat-1/restore", follow_redirects=False)
+        self.assertEqual(restored.status_code, 303)
+        self.assertEqual(restored.headers["location"], "/bin/")
+        self.assertIsNone(self.fake.chat.deleted_at)
+        self.assertEqual(self.client.get("/ai/chat/chat-1/").status_code, 200)
+
+    def test_permanent_delete_only_from_bin(self) -> None:
+        # Live chat: permanent delete is a no-op and the chat survives.
+        self.client.post("/ai/bin/chat-1/delete", follow_redirects=False)
+        self.assertEqual(self.client.get("/ai/chat/chat-1/").status_code, 200)
+        self.client.post("/ai/chat/chat-1/delete", follow_redirects=False)
+        self.client.post("/ai/bin/chat-1/delete", follow_redirects=False)
+        self.assertEqual(self.client.get("/ai/bin/").status_code, 200)
+        self.assertNotIn('action="/bin/chat-1/delete"', self.client.get("/ai/bin/").text)
+
+    def test_rename_via_dialog_form(self) -> None:
+        response = self.client.post(
+            "/ai/chat/chat-1/rename", data={"title": "  My   chat "}, follow_redirects=False
+        )
+        self.assertEqual(response.status_code, 303)
+        self.assertEqual(response.headers["location"], "/chat/chat-1/")
+        self.assertEqual(self.fake.chat.title, "My chat")
 
     def test_profile_page_and_clear(self) -> None:
         self.assertEqual(self.client.get("/ai/profile/").status_code, 200)

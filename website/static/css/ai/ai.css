@@ -203,38 +203,125 @@
   text-align: left;
 }
 
-.ai-chat-actions {
+/* Top toolbar: chat title on the left, icon actions on the right. */
+.ai-toolbar {
   flex: 0 0 auto;
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
   gap: 0.75rem;
-  align-items: flex-start;
-  padding-top: 0.75rem;
-  border-top: 0.0625rem solid var(--line);
+  margin-bottom: 0.75rem;
 }
 
-.ai-chat-actions details {
+.ai-toolbar .ai-chat-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+}
+
+.ai-toolbar-actions {
+  flex: 0 0 auto;
   display: flex;
-  gap: 0.5rem;
+  gap: 0.4rem;
   align-items: center;
-  flex-wrap: wrap;
 }
 
-.ai-chat-actions summary {
+.ai-icon-form {
+  margin: 0;
+}
+
+.ai-icon-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 0.0625rem solid var(--line);
+  border-radius: 0.55rem;
+  background: var(--surface);
+  color: var(--text);
   cursor: pointer;
-  color: var(--brand);
+}
+
+.ai-icon-btn svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.ai-icon-btn:hover,
+.ai-icon-btn:focus-visible {
+  background: var(--surface-strong);
+  color: var(--brand-strong);
+  outline: none;
+  box-shadow: 0 0 0 0.18rem rgba(77, 123, 177, 0.16);
+}
+
+.ai-icon-btn-danger {
+  color: #9f252b;
+}
+
+.ai-icon-btn-danger:hover,
+.ai-icon-btn-danger:focus-visible {
+  background: rgba(203, 62, 69, 0.1);
+  color: #9f252b;
+}
+
+/* Tooltip from data-tooltip (title/aria-label carry the accessible name). */
+.ai-icon-btn[data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 0.45rem);
+  transform: translateX(-50%) translateY(0.2rem);
+  padding: 0.3rem 0.55rem;
+  border-radius: 0.4rem;
+  background: var(--text);
+  color: var(--surface);
+  font-size: 0.8rem;
   font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.12s ease, transform 0.12s ease;
+  z-index: 10;
 }
 
-.ai-chat-actions .ai-rename-form {
+.ai-icon-btn[data-tooltip]:hover::after,
+.ai-icon-btn[data-tooltip]:focus-visible::after {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* Rename popup: native <dialog> (chat.js opens it with showModal). */
+.ai-rename-dialog {
+  border: 0.0625rem solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  color: var(--text);
+  padding: 0;
+  max-width: min(92vw, 26rem);
+  width: 100%;
+}
+
+.ai-rename-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.ai-rename-form {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.25rem;
+}
+
+.ai-rename-form h3 {
+  margin: 0;
+}
+
+.ai-rename-actions {
   display: flex;
+  justify-content: flex-end;
   gap: 0.5rem;
-  align-items: center;
-  flex-wrap: wrap;
-}
-
-.ai-rename-form input {
-  max-width: 18rem;
 }
 
 .ai-send-form {
@@ -255,14 +342,31 @@
   flex: 0 0 auto;
 }
 
-/* Right sidebar: chat list reuses .sub-level-nav (dropdown-menus.css).
-   The new-chat form sits above the links, full width of the sidebar. */
-.ai-sidebar-new-chat {
-  padding: 0.3rem 0.3rem 0.15rem;
+/* Right sidebar: chat list reuses .sub-level-nav (dropdown-menus.css). */
+
+/* Bin page: chat rows gain restore / delete-permanently actions. */
+.ai-bin-heading {
+  margin: 0 0 0.5rem;
 }
 
-.ai-sidebar-new-chat .btn {
-  width: 100%;
+.ai-bin-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.8rem 1rem;
+  border: 0.0625rem solid var(--line);
+  border-radius: 0.65rem;
+  background: var(--surface);
+}
+
+.ai-bin-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ai-bin-row form {
+  margin: 0;
 }
 
 .ai-chat-nav-link {

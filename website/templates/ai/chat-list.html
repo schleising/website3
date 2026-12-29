@@ -16,6 +16,7 @@
       <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token|default('') }}">
       <button class="btn btn-primary" type="submit">New chat</button>
     </form>
+    {% if has_deleted_chats %}<a class="btn btn-outline-secondary" href="{{ ai_base_path }}/bin/">Bin</a>{% endif %}
     <a class="btn btn-outline-secondary" href="{{ ai_base_path }}/profile/">Profile</a>
   </div>
   {% if chats %}

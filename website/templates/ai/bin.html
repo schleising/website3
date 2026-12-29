@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}<title>Bin · AI Chat</title>{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/css/ai/ai.css?v{{ ai_css_version }}">
+<link rel="manifest" href="{{ ai_base_path }}/manifest.webmanifest">
+<meta name="theme-color" content="#2a5b90">
+{% endblock %}
+{% block scripts %}
+<script defer src="/js/ai/pwa.js?v{{ ai_js_version }}"></script>
+{% endblock %}
+{% block header %}<h3 class="header-text">AI Chat</h3>{% endblock %}
+{% block content %}
+<section class="ai-page" aria-label="Bin">
+  <div class="ai-actions">
+    <a class="btn btn-outline-secondary" href="{{ ai_root_path }}">Back to chats</a>
+  </div>
+  <h2 class="ai-bin-heading">Bin</h2>
+  <p class="ai-empty">Chats in the bin are permanently deleted after 30 days. Restore a chat to bring it back, or delete it permanently now.</p>
+  {% if bin_chats %}
+  <ul class="ai-chat-list">
+    {% for entry in bin_chats %}
+    {% set chat = entry.chat %}
+    <li class="ai-bin-row">
+      <span class="ai-bin-title">{{ chat.title }}</span>
+      <span class="ai-chat-meta">Auto-deletes in {{ entry.days_remaining }} {{ "day" if entry.days_remaining == 1 else "days" }}</span>
+      <form method="post" action="{{ ai_base_path }}/bin/{{ chat.chat_id }}/restore">
+        <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token|default('') }}">
+        <button class="btn btn-outline-secondary" type="submit">Restore</button>
+      </form>
+      <form method="post" action="{{ ai_base_path }}/bin/{{ chat.chat_id }}/delete">
+        <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token|default('') }}">
+        <button class="btn btn-outline-danger" type="submit">Delete permanently</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="ai-empty">The bin is empty.</p>
+  {% endif %}
+</section>
+{% endblock %}
+{% block sidebar %}{% include "ai/sidebar.html" %}{% endblock %}
+{% block footer %}AI Chat{% endblock %}

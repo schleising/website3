@@ -25,7 +25,46 @@
     window.addEventListener('load', () => requestAnimationFrame(scrollToLastMessage));
   }
 
+  // Rename popup: native <dialog>, opened modally. Cancel uses
+  // formmethod="dialog" so it closes without JS too; Esc/backdrop handled
+  // natively/by the click check below.
+  const renameDialog = document.getElementById('ai-rename-dialog');
+  const renameInput = document.getElementById('ai-rename-title');
+  if (renameDialog && typeof renameDialog.showModal === 'function') {
+    document.getElementById('ai-rename-open')?.addEventListener('click', () => {
+      if (!renameDialog.open) {
+        renameDialog.showModal();
+        renameInput?.focus();
+        renameInput?.select();
+      }
+    });
+    renameDialog.addEventListener('click', (event) => {
+      if (event.target === renameDialog && renameDialog.open) {
+        renameDialog.close();
+      }
+    });
+  }
+
   const form = document.querySelector('.ai-send-form');
+  const textarea = form?.querySelector('textarea[name="content"]');
+  if (form && textarea) {
+    // Enter sends; Shift+Enter inserts a newline. requestSubmit() keeps
+    // native validation (required/maxlength) and the submit handler below.
+    textarea.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' || event.shiftKey || event.isComposing) {
+        return;
+      }
+      event.preventDefault();
+      if (textarea.value.trim() === '') {
+        return;
+      }
+      if (typeof form.requestSubmit === 'function') {
+        form.requestSubmit();
+      } else {
+        form.submit();
+      }
+    });
+  }
   let submitting = false;
   form?.addEventListener('submit', (event) => {
     // Guard against double submits (button clicks + Enter key). Only the

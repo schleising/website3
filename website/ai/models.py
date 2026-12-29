@@ -29,6 +29,8 @@ class ChatDocument(BaseModel):
     summarized_until_message_count: int = 0
     pinned: bool = False
     archived: bool = False
+    # Set when the chat is moved to the bin (soft delete). None/missing = live.
+    deleted_at: datetime | None = None
 
     def message_dicts(self) -> list[dict[str, str]]:
         return [{"role": m.role, "content": m.content} for m in self.messages if m.content]

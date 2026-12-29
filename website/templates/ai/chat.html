@@ -12,7 +12,38 @@
 {% block header %}<h3 class="header-text">AI Chat</h3>{% endblock %}
 {% block content %}
 <section class="ai-page ai-chat-page" aria-label="Chat">
-  <h2 class="ai-chat-title">{{ chat.title }}</h2>
+  <div class="ai-toolbar">
+    <h2 class="ai-chat-title">{{ chat.title }}</h2>
+    <div class="ai-toolbar-actions">
+      <form method="post" action="{{ ai_base_path }}/chats" class="ai-icon-form">
+        <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token|default('') }}">
+        <button class="ai-icon-btn" type="submit" title="New chat" aria-label="New chat" data-tooltip="New chat">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+        </button>
+      </form>
+      <button class="ai-icon-btn" type="button" id="ai-rename-open" title="Rename chat" aria-label="Rename chat" data-tooltip="Rename chat" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20h4L20.5 7.5a2.1 2.1 0 0 0 0-3L17.5 1.5a2.1 2.1 0 0 0-3 0L2 14v6zM14.5 6.5l3 3" stroke="currentColor" stroke-width="2" stroke-linejoin="round" fill="none"/></svg>
+      </button>
+      <form method="post" action="{{ ai_base_path }}/chat/{{ chat.chat_id }}/delete" class="ai-icon-form">
+        <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token|default('') }}">
+        <button class="ai-icon-btn ai-icon-btn-danger" type="submit" title="Move to bin" aria-label="Move chat to bin" data-tooltip="Move to bin">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+        </button>
+      </form>
+    </div>
+  </div>
+  <dialog id="ai-rename-dialog" class="ai-rename-dialog" aria-labelledby="ai-rename-heading">
+    <form method="post" action="{{ ai_base_path }}/chat/{{ chat.chat_id }}/rename" class="ai-rename-form">
+      <h3 id="ai-rename-heading">Rename chat</h3>
+      <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token|default('') }}">
+      <label class="sr-only" for="ai-rename-title">Chat title</label>
+      <input type="text" id="ai-rename-title" name="title" value="{{ chat.title }}" maxlength="80" required class="form-control">
+      <div class="ai-rename-actions">
+        <button class="btn btn-outline-secondary" type="submit" formmethod="dialog" formnovalidate data-rename-cancel>Cancel</button>
+        <button class="btn btn-primary" type="submit">Save title</button>
+      </div>
+    </form>
+  </dialog>
   {% if error %}<p class="ai-error" role="alert">{{ error }}</p>{% endif %}
   <div class="ai-messages" id="ai-messages">
     {% for message in messages %}
@@ -25,20 +56,6 @@
       {% endif %}
     </article>
     {% endfor %}
-  </div>
-  <div class="ai-chat-actions">
-    <details class="ai-rename">
-      <summary>Rename chat</summary>
-      <form class="ai-rename-form" method="post" action="{{ ai_base_path }}/chat/{{ chat.chat_id }}/rename">
-        <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token|default('') }}">
-        <input type="text" name="title" value="{{ chat.title }}" maxlength="80" required class="form-control">
-        <button class="btn btn-outline-secondary" type="submit">Save title</button>
-      </form>
-    </details>
-    <form method="post" action="{{ ai_base_path }}/chat/{{ chat.chat_id }}/delete" class="ai-delete-form">
-      <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token|default('') }}">
-      <button class="btn btn-outline-danger" type="submit">Delete chat</button>
-    </form>
   </div>
   <form class="ai-send-form" method="post" action="{{ ai_base_path }}/chat/{{ chat.chat_id }}/send">
     <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token|default('') }}">

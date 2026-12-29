@@ -23,8 +23,8 @@ TEMPLATES = Jinja2Templates("/app/templates")
 ai_router = APIRouter(prefix="/ai")
 AI_BASE_PATH = "/ai"
 CHAT_WEB_APP_HOST = "chat.schleising.net"
-AI_CSS_VERSION = "1.1.0"
-AI_JS_VERSION = "1.1.0"
+AI_CSS_VERSION = "1.2.0"
+AI_JS_VERSION = "1.2.0"
 
 def _request_host(request: Request) -> str:
     """Extract lowercase request host without port (forwarded host wins)."""
@@ -133,9 +133,13 @@ def _prepared_messages(chat: ChatDocument) -> list[dict]:
 
 async def _sidebar_context(request: Request, *, current_chat_id: str | None = None, chats: list | None = None) -> dict:
     """Chat-list context for templates/ai/sidebar.html (right sidebar)."""
+    owner = _current_user(request).username
     return {
-        "sidebar_chats": chats if chats is not None else await store.list_chats_for_user(_current_user(request).username),
+        "sidebar_chats": chats if chats is not None else await store.list_chats_for_user(owner),
         "current_chat_id": current_chat_id,
+        # Drives the Bin link (sidebar + chat list): only show it when the
+        # bin actually holds something, and purges anything expired.
+        "has_deleted_chats": bool(await store.list_deleted_chats_for_user(owner)),
     }
 
 
@@ -234,11 +238,50 @@ async def rename_chat_route(request: Request, chat_id: str):
 
 @ai_router.post("/chat/{chat_id}/delete")
 async def delete_chat_route(request: Request, chat_id: str):
+    # Soft delete: the chat goes to the bin for 30 days (see /bin/).
+    if guard := require_ai_user(request):
+        return guard
+    await validate_csrf(request)
+    await store.trash_chat(chat_id, _current_user(request).username)
+    return _redirect(request, "/")
+
+
+@ai_router.get("/bin/")
+async def view_bin(request: Request):
+    if guard := require_ai_user(request):
+        return guard
+    deleted = await store.list_deleted_chats_for_user(_current_user(request).username)
+    return _base(
+        request,
+        "ai/bin.html",
+        {
+            "bin_chats": [
+                {"chat": chat, "days_remaining": store.days_until_auto_purge(chat.deleted_at)} for chat in deleted
+            ],
+            "ai_css_version": AI_CSS_VERSION,
+            "ai_js_version": AI_JS_VERSION,
+            **await _sidebar_context(request),
+        },
+    )
+
+
+@ai_router.post("/bin/{chat_id}/restore")
+async def restore_chat_route(request: Request, chat_id: str):
+    if guard := require_ai_user(request):
+        return guard
+    await validate_csrf(request)
+    await store.restore_chat(chat_id, _current_user(request).username)
+    return _redirect(request, "/bin/")
+
+
+@ai_router.post("/bin/{chat_id}/delete")
+async def delete_chat_permanently_route(request: Request, chat_id: str):
+    # Permanent delete: store.delete_chat only matches binned chats.
     if guard := require_ai_user(request):
         return guard
     await validate_csrf(request)
     await store.delete_chat(chat_id, _current_user(request).username)
-    return _redirect(request, "/")
+    return _redirect(request, "/bin/")
 
 
 @ai_router.get("/profile/")
