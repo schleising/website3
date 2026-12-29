@@ -77,32 +77,44 @@ class _FakeStore:
             _id="chat-1", owner="alice", title="New chat", messages=[], created_at=now, updated_at=now
         )
         self.profiles: dict[str, ai_models.UserProfile] = {}
+        # Extra chats owned by alice, keyed by chat_id, for multi-chat tests.
+        self.extra_chats: dict[str, ai_models.ChatDocument] = {}
+
+    def _lookup(self, chat_id: str, owner: str) -> ai_models.ChatDocument | None:
+        if owner != "alice":
+            return None
+        if chat_id == "chat-1":
+            return None if self.chat.deleted_at is not None else self.chat
+        chat = self.extra_chats.get(chat_id)
+        return None if chat is None or chat.deleted_at is not None else chat
 
     async def list_chats_for_user(self, owner: str) -> list[ai_models.ChatDocument]:
-        if owner == "alice" and self.chat.deleted_at is None:
-            return [copy.deepcopy(self.chat)]
-        return []
+        if owner != "alice":
+            return []
+        chats = [copy.deepcopy(c) for c in [self.chat, *self.extra_chats.values()] if c.deleted_at is None]
+        return chats
 
     async def get_owned_chat(self, chat_id: str, owner: str) -> ai_models.ChatDocument | None:
-        if chat_id == "chat-1" and owner == "alice" and self.chat.deleted_at is None:
-            return copy.deepcopy(self.chat)
-        return None
+        chat = self._lookup(chat_id, owner)
+        return copy.deepcopy(chat) if chat is not None else None
 
     async def create_chat(self, owner: str) -> ai_models.ChatDocument:
         return copy.deepcopy(self.chat)
 
     async def append_message(self, chat_id: str, owner: str, message: ai_models.ChatMessage) -> bool:
-        if chat_id == "chat-1" and owner == "alice":
-            self.chat.messages.append(message)
-            return True
-        return False
+        chat = self._lookup(chat_id, owner)
+        if chat is None:
+            return False
+        chat.messages.append(message)
+        return True
 
     async def update_chat(self, chat_id: str, owner: str, fields: dict[str, Any]) -> bool:
-        if chat_id == "chat-1" and owner == "alice":
-            for key, value in fields.items():
-                setattr(self.chat, key, value)
-            return True
-        return False
+        chat = self._lookup(chat_id, owner)
+        if chat is None:
+            return False
+        for key, value in fields.items():
+            setattr(chat, key, value)
+        return True
 
     async def trash_chat(self, chat_id: str, owner: str) -> bool:
         if chat_id == "chat-1" and owner == "alice" and self.chat.deleted_at is None:
@@ -134,9 +146,9 @@ class _FakeStore:
     async def get_profile(self, owner: str) -> ai_models.UserProfile | None:
         return self.profiles.get(owner)
 
-    async def upsert_profile(self, owner: str, *, profile_text: str, message_count_seen: int) -> bool:
+    async def upsert_profile(self, owner: str, *, profile_text: str, chat_message_counts: dict[str, int]) -> bool:
         self.profiles[owner] = ai_models.UserProfile(
-            _id=owner, profile_text=profile_text, message_count_seen=message_count_seen
+            _id=owner, profile_text=profile_text, chat_message_counts=chat_message_counts
         )
         return True
 
@@ -234,6 +246,8 @@ class AiServiceTests(unittest.IsolatedAsyncioTestCase):
         ) -> str:
             self.assertTrue(max_tokens > 0)
             self.seen["max_tokens"] = max_tokens
+            self.seen["messages"] = messages
+            self.seen["call_count"] = self.seen.get("call_count", 0) + 1
             return "**hello** world"
 
         async def fake_resolve_model(*_args: Any, **_kwargs: Any) -> str:
@@ -336,6 +350,64 @@ class AiServiceTests(unittest.IsolatedAsyncioTestCase):
         ai_client.complete_chat_completion = quick_complete
         chat = await ai_service.send_message("alice", "chat-1", "Again")
         self.assertEqual([m.role for m in chat.messages], ["user", "user", "assistant"])
+
+
+
+    @staticmethod
+    def _seed_messages(chat: ai_models.ChatDocument, count: int, prefix: str = "msg") -> None:
+        chat.messages = [
+            ai_models.ChatMessage(role="user" if i % 2 == 0 else "assistant", content=f"{prefix}{i}")
+            for i in range(count)
+        ]
+
+    async def test_summarize_chat_folds_previous_summary(self) -> None:
+        self._seed_messages(self.fake.chat, 18)
+        self.fake.chat.summary = "PREVIOUS SUMMARY"
+        self.fake.chat.summarized_until_message_count = 6
+        await ai_service._maybe_summarize_chat(copy.deepcopy(self.fake.chat))
+        prompt = self.seen["messages"][-1]["content"]
+        # Previous summary is merged in, only the unsummarized batch is sent.
+        self.assertIn("PREVIOUS SUMMARY", prompt)
+        self.assertIn("msg6", prompt)
+        self.assertNotIn("msg17", prompt)  # last 6 stay verbatim
+        self.assertEqual(self.fake.chat.summary, "**hello** world")
+        self.assertEqual(self.fake.chat.summarized_until_message_count, 12)
+        self.assertIsNotNone(self.fake.chat.summary_updated_at)
+
+    async def test_summarize_chat_below_threshold_is_noop(self) -> None:
+        self._seed_messages(self.fake.chat, 11)
+        await ai_service._maybe_summarize_chat(copy.deepcopy(self.fake.chat))
+        self.assertEqual(self.seen.get("call_count", 0), 0)
+        self.assertEqual(self.fake.chat.summary, "")
+        self.assertEqual(self.fake.chat.summarized_until_message_count, 0)
+
+    async def test_profile_built_from_multiple_chats_summaries(self) -> None:
+        self._seed_messages(self.fake.chat, 10)
+        self.fake.chat.title = "Python chat"
+        self.fake.chat.summary = "CHAT ONE SUMMARY"
+        self.fake.chat.summarized_until_message_count = 8
+        other = ai_models.ChatDocument(_id="chat-2", owner="alice", title="Garden chat")
+        self._seed_messages(other, 8)
+        other.summary = "CHAT TWO SUMMARY"
+        other.summarized_until_message_count = 8
+        self.fake.extra_chats["chat-2"] = other
+        self.fake.profiles["alice"] = ai_models.UserProfile(
+            _id="alice", profile_text="OLD PROFILE TEXT", chat_message_counts={"chat-1": 2}
+        )
+        await ai_service._maybe_update_profile(copy.deepcopy(self.fake.chat))
+        prompt = self.seen["messages"][-1]["content"]
+        self.assertIn("OLD PROFILE TEXT", prompt)
+        self.assertIn("CHAT ONE SUMMARY", prompt)
+        self.assertIn("CHAT TWO SUMMARY", prompt)
+        profile = self.fake.profiles["alice"]
+        self.assertEqual(profile.profile_text, "**hello** world")
+        self.assertEqual(profile.chat_message_counts, {"chat-1": 10, "chat-2": 8})
+
+    async def test_profile_noop_when_no_chat_grew_enough(self) -> None:
+        self._seed_messages(self.fake.chat, 4)
+        await ai_service._maybe_update_profile(copy.deepcopy(self.fake.chat))
+        self.assertEqual(self.seen.get("call_count", 0), 0)
+        self.assertNotIn("alice", self.fake.profiles)
 
 
 

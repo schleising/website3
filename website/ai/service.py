@@ -11,11 +11,11 @@ from typing import Any
 from . import client as ai_client
 from . import store
 from .context import (
-    COMPACTION_KEEP_LAST_MESSAGES,
-    COMPACTION_THRESHOLD_TOKENS,
     MAX_MESSAGE_CHARS,
     PROFILE_UPDATE_EVERY_MESSAGES,
     RESERVE_TOKENS,
+    SUMMARY_EVERY_MESSAGES,
+    SUMMARY_KEEP_LAST_MESSAGES,
     build_context,
     estimate_messages_tokens,
 )
@@ -165,50 +165,136 @@ async def _generate_title(chat: ChatDocument) -> None:
             await store.update_chat(chat.chat_id, chat.owner, {"title": title})
 
 
-async def _maybe_compact(chat: ChatDocument) -> None:
+async def _maybe_summarize_chat(chat: ChatDocument) -> None:
+    """Roll the chat's summary forward, folding in the previous summary.
+
+    The last SUMMARY_KEEP_LAST_MESSAGES stay verbatim; once at least
+    SUMMARY_EVERY_MESSAGES messages beyond them have not yet been folded
+    in, summarise that batch together with the existing summary so older
+    context is carried forward instead of being replaced. The coverage
+    marker advances only on success, so a failed call retries next time.
+    """
     async with _background_semaphore:
-        if estimate_messages_tokens(chat.message_dicts()) <= COMPACTION_THRESHOLD_TOKENS:
+        target = len(chat.messages) - SUMMARY_KEEP_LAST_MESSAGES
+        if target <= chat.summarized_until_message_count:
             return
-        if len(chat.messages) <= COMPACTION_KEEP_LAST_MESSAGES + 2:
+        if target - chat.summarized_until_message_count < SUMMARY_EVERY_MESSAGES:
             return
-        head = chat.messages[:-COMPACTION_KEEP_LAST_MESSAGES]
-        prompt = "\n\n".join(f"{m.role}: {m.content}" for m in head)
+        segment = chat.messages[chat.summarized_until_message_count:target]
+        if not segment:
+            return
+        parts: list[str] = []
+        if chat.summary:
+            parts.append(f"Existing summary of earlier conversation:\n{chat.summary}")
+        parts.append(
+            "New messages since that summary:\n"
+            + "\n\n".join(f"{m.role}: {m.content}" for m in segment)
+        )
         try:
             summary = await _complete(
-                [{"role": "system", "content": "Summarise this conversation concisely, preserving key facts, decisions and open questions."},
-                 {"role": "user", "content": prompt[:12000]}],
+                [
+                    {
+                        "role": "system",
+                        "content": (
+                            "Merge the existing summary (if any) with the new "
+                            "messages into one concise summary of this whole "
+                            "conversation so far. Preserve key facts, "
+                            "decisions and open questions; drop resolved "
+                            "detail. Plain text."
+                        ),
+                    },
+                    {"role": "user", "content": "\n\n".join(parts)[:12000]},
+                ],
                 max_tokens=1024,
                 temperature=0.3,
             )
         except Exception:
             return
+        summary = summary.strip()
+        if not summary:
+            return
         await store.update_chat(
             chat.chat_id,
             chat.owner,
-            {"summary": summary, "summarized_until_message_count": len(chat.messages) - COMPACTION_KEEP_LAST_MESSAGES},
+            {
+                "summary": summary,
+                "summarized_until_message_count": target,
+                "summary_updated_at": datetime.now(tz=UTC),
+            },
         )
 
 
-
 async def _maybe_update_profile(chat: ChatDocument) -> None:
+    """Rebuild the user's profile from every chat's summary + tail.
+
+    Fires when any one chat has grown by PROFILE_UPDATE_EVERY_MESSAGES
+    unseen messages. Evidence is each grown chat's rolling summary plus
+    the messages not yet folded into a summary (its tail since the
+    profile last saw it), merged into the existing profile text so
+    older context is retained. Per-chat high-water marks mean a chat
+    that hasn't grown is not re-read, and a chat whose summary just
+    advanced contributes its new summary.
+    """
     async with _background_semaphore:
-        if len(chat.messages) % PROFILE_UPDATE_EVERY_MESSAGES != 0:
+        chats = await store.list_chats_for_user(chat.owner)
+        if not chats:
             return
         profile = await store.get_profile(chat.owner)
-        if profile and profile.message_count_seen >= len(chat.messages):
+        seen: dict[str, int] = dict(profile.chat_message_counts) if profile else {}
+        grown = [c for c in chats if len(c.messages) > seen.get(c.chat_id, 0)]
+        if not any(
+            len(c.messages) - seen.get(c.chat_id, 0) >= PROFILE_UPDATE_EVERY_MESSAGES
+            for c in grown
+        ):
             return
-        recent = chat.messages[-PROFILE_UPDATE_EVERY_MESSAGES:]
-        prompt = "\n\n".join(f"{m.role}: {m.content}" for m in recent)
+        evidence: list[str] = []
+        for c in grown:
+            block = f"Chat: {c.title or 'New chat'}"
+            if c.summary:
+                block += f"\nSummary of earlier conversation:\n{c.summary}"
+            tail_start = max(seen.get(c.chat_id, 0), c.summarized_until_message_count)
+            tail = c.messages[tail_start:]
+            if tail:
+                block += "\nRecent messages not yet in the summary:\n" + "\n\n".join(
+                    f"{m.role}: {m.content}" for m in tail[-12:]
+                )
+            evidence.append(block)
+        prompt = "\n\n".join(evidence)[:16000]
         try:
             text = await _complete(
-                [{"role": "system", "content": "Write a short durable profile of this user from the conversation (preferences, interests, recurring needs). Omit anything sensitive. Plain text, max 200 words."},
-                 {"role": "user", "content": prompt[:8000]}],
+                [
+                    {
+                        "role": "system",
+                        "content": (
+                            "Update the durable profile of this user from the "
+                            "chat evidence below. Merge into the existing "
+                            "profile (if any): keep facts that are still "
+                            "true, add new durable facts (preferences, "
+                            "interests, recurring needs, timezone), and "
+                            "drop facts the evidence contradicts. Omit "
+                            "anything sensitive. Plain text, max 200 words."
+                        ),
+                    },
+                    {
+                        "role": "user",
+                        "content": (
+                            f"Existing profile:\n{profile.profile_text if profile and profile.profile_text else '(none yet)'}\n\n"
+                            f"New evidence:\n{prompt}"
+                        ),
+                    },
+                ],
                 max_tokens=512,
                 temperature=0.3,
             )
         except Exception:
             return
-        await store.upsert_profile(chat.owner, profile_text=text.strip(), message_count_seen=len(chat.messages))
+        text = text.strip()
+        if not text or estimate_messages_tokens([{"role": "user", "content": text}]) > 2000:
+            return
+        new_seen = dict(seen)
+        for c in grown:
+            new_seen[c.chat_id] = len(c.messages)
+        await store.upsert_profile(chat.owner, profile_text=text, chat_message_counts=new_seen)
 
 
 async def _prepare_send(username: str, chat_id: str, content: str) -> tuple[ChatDocument, list[dict]]:
@@ -272,7 +358,7 @@ async def _finish_generation(username: str, chat: ChatDocument, reply: str) -> C
     await store.append_message(chat.chat_id, username, assistant_message)
     chat.messages.append(assistant_message)
     _schedule_background(_generate_title(chat))
-    _schedule_background(_maybe_compact(chat))
+    _schedule_background(_maybe_summarize_chat(chat))
     _schedule_background(_maybe_update_profile(chat))
     return chat
 

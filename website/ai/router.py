@@ -506,7 +506,11 @@ async def clear_profile_route(request: Request):
     if guard := require_ai_user(request):
         return guard
     await validate_csrf(request)
-    await store.upsert_profile(_current_user(request).username, profile_text="", message_count_seen=0)
+    # Resetting the high-water marks means the next profile rebuild
+    # re-reads every chat's summary instead of treating them as seen.
+    await store.upsert_profile(
+        _current_user(request).username, profile_text="", chat_message_counts={}
+    )
     return _redirect(request, "/profile/")
 
 

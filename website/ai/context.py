@@ -5,8 +5,14 @@ import math
 MAX_CONTEXT_TOKENS = 48_000
 RESERVE_TOKENS = 4_096
 MAX_MESSAGE_CHARS = 4_000
-COMPACTION_THRESHOLD_TOKENS = 32_768
-COMPACTION_KEEP_LAST_MESSAGES = 10
+# Per-chat rolling summary: once a chat has this many messages beyond the
+# last SUMMARY_KEEP_LAST_MESSAGES kept verbatim, the next batch is folded
+# into the chat's summary (previous summary included, never discarded).
+SUMMARY_KEEP_LAST_MESSAGES = 6
+SUMMARY_EVERY_MESSAGES = 6
+# Profile refresh: once any single chat has this many messages the profile
+# hasn't seen yet, rebuild the profile from every chat's summary (plus the
+# not-yet-summarized tail) instead of only the most recent messages.
 PROFILE_UPDATE_EVERY_MESSAGES = 8
 
 

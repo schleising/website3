@@ -207,13 +207,19 @@ async def get_profile(owner: str) -> UserProfile | None:
         return None
 
 
-async def upsert_profile(owner: str, *, profile_text: str, message_count_seen: int) -> bool:
+async def upsert_profile(
+    owner: str, *, profile_text: str, chat_message_counts: dict[str, int]
+) -> bool:
     if user_profiles_collection is None:
         return False
     result = await user_profiles_collection.update_one(
         {"_id": owner},
         {
-            "$set": {"profile_text": profile_text, "message_count_seen": message_count_seen, "updated_at": _now()},
+            "$set": {
+                "profile_text": profile_text,
+                "chat_message_counts": chat_message_counts,
+                "updated_at": _now(),
+            },
             "$setOnInsert": {"username": owner, "facts": []},
         },
         upsert=True,

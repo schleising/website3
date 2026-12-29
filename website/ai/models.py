@@ -27,6 +27,7 @@ class ChatDocument(BaseModel):
     last_model: str = ""
     summary: str = ""
     summarized_until_message_count: int = 0
+    summary_updated_at: datetime | None = None
     pinned: bool = False
     archived: bool = False
     # Set when the chat is moved to the bin (soft delete). None/missing = live.
@@ -42,5 +43,10 @@ class UserProfile(BaseModel):
     username: str = Field(default="", alias="_id")
     profile_text: str = ""
     facts: list[str] = Field(default_factory=list)
+    # Legacy single global counter; superseded by chat_message_counts.
     message_count_seen: int = 0
+    # Per-chat high-water mark: chat_id -> message count last folded into
+    # the profile, so a rebuild only re-reads chats that actually grew
+    # and older chats' summaries stay in play.
+    chat_message_counts: dict[str, int] = Field(default_factory=dict)
     updated_at: datetime | None = None
