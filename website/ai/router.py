@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+import asyncio
 import html
 import logging
 from pathlib import Path
 from urllib.parse import quote
 
 from fastapi import APIRouter, HTTPException, Request, status
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from starlette.responses import PlainTextResponse
 
@@ -23,8 +24,8 @@ TEMPLATES = Jinja2Templates("/app/templates")
 ai_router = APIRouter(prefix="/ai")
 AI_BASE_PATH = "/ai"
 CHAT_WEB_APP_HOST = "chat.schleising.net"
-AI_CSS_VERSION = "1.2.1"
-AI_JS_VERSION = "1.2.1"
+AI_CSS_VERSION = "1.3.0"
+AI_JS_VERSION = "1.3.0"
 
 def _request_host(request: Request) -> str:
     """Extract lowercase request host without port (forwarded host wins)."""
@@ -195,6 +196,20 @@ async def view_chat(request: Request, chat_id: str):
     )
 
 
+def _wants_json(request: Request) -> bool:
+    """Fetch send/cancel requests ask for JSON; plain form posts redirect."""
+    return "application/json" in request.headers.get("accept", "").lower()
+
+
+def _send_error_response(request: Request, chat_id: str, exc: Exception, *, status_code: int, user_persisted: bool) -> Response:
+    if _wants_json(request):
+        return JSONResponse(
+            {"ok": False, "error": str(exc), "user_persisted": user_persisted},
+            status_code=status_code,
+        )
+    return _redirect(request, f"/chat/{chat_id}/?error={html.escape(str(exc))}")
+
+
 @ai_router.post("/chat/{chat_id}/send")
 async def send_message_route(request: Request, chat_id: str):
     if guard := require_ai_user(request):
@@ -207,17 +222,51 @@ async def send_message_route(request: Request, chat_id: str):
     raw_content = form.get("content")
     content = raw_content if isinstance(raw_content, str) else ""
     try:
-        await service.send_message(_current_user(request).username, chat_id, content)
+        chat = await service.send_message(_current_user(request).username, chat_id, content)
+    except asyncio.CancelledError:
+        # Cancelled via /cancel: the user message is persisted, no reply.
+        if _wants_json(request):
+            return JSONResponse(
+                {"ok": False, "cancelled": True, "user_persisted": True},
+                status_code=499,
+            )
+        return _redirect(request, f"/chat/{chat_id}/?error={html.escape('Generation cancelled.')}")
     except service.ChatNotFoundError:
         return PlainTextResponse("Not found", status_code=status.HTTP_404_NOT_FOUND)
     except service.RateLimitError as exc:
-        return _redirect(request, f"/chat/{chat_id}/?error={html.escape(str(exc))}")
+        return _send_error_response(request, chat_id, exc, status_code=429, user_persisted=False)
     except service.InFlightError as exc:
-        return _redirect(request, f"/chat/{chat_id}/?error={html.escape(str(exc))}")
+        return _send_error_response(request, chat_id, exc, status_code=409, user_persisted=False)
     except service.ModelUnavailableError as exc:
-        return _redirect(request, f"/chat/{chat_id}/?error={html.escape(str(exc))}")
+        # The user message was appended before the model call failed.
+        return _send_error_response(request, chat_id, exc, status_code=502, user_persisted=True)
     except service.ChatServiceError as exc:
-        return _redirect(request, f"/chat/{chat_id}/?error={html.escape(str(exc))}")
+        return _send_error_response(request, chat_id, exc, status_code=400, user_persisted=False)
+    if _wants_json(request):
+        assistant = chat.messages[-1]
+        return JSONResponse(
+            {
+                "ok": True,
+                "assistant": {
+                    "content_html": render_assistant_markdown(assistant.content),
+                    "model": assistant.model,
+                },
+            }
+        )
+    return _redirect(request, f"/chat/{chat_id}/")
+
+
+@ai_router.post("/chat/{chat_id}/cancel")
+async def cancel_generation_route(request: Request, chat_id: str):
+    if guard := require_ai_user(request):
+        return guard
+    await validate_csrf(request)
+    # Only the owner may cancel this chat's generation.
+    if await store.get_owned_chat(chat_id, _current_user(request).username) is None:
+        return PlainTextResponse("Not found", status_code=status.HTTP_404_NOT_FOUND)
+    cancelled = service.cancel_generation(chat_id)
+    if _wants_json(request):
+        return JSONResponse({"ok": True, "cancelled": cancelled})
     return _redirect(request, f"/chat/{chat_id}/")
 
 

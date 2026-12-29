@@ -349,6 +349,38 @@
 
 .ai-send-form .btn {
   flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.ai-send-form textarea:disabled {
+  opacity: 0.6;
+}
+
+/* Send-button spinner while a reply is generating (fetch, no navigation). */
+.ai-spinner {
+  width: 1rem;
+  height: 1rem;
+  flex: 0 0 auto;
+  border: 0.15rem solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: ai-spin 0.8s linear infinite;
+}
+
+@keyframes ai-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ai-message-pending .ai-message-body {
+  color: var(--text-soft);
+}
+
+.ai-message-optimistic {
+  opacity: 0.85;
 }
 
 /* Right sidebar: chat list reuses .sub-level-nav (dropdown-menus.css). */

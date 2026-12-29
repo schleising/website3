@@ -47,6 +47,7 @@
     </form>
   </dialog>
   {% if error %}<p class="ai-error" role="alert">{{ error }}</p>{% endif %}
+  <p class="ai-error" id="ai-send-error" role="alert" hidden></p>
   <div class="ai-messages" id="ai-messages">
     {% for message in messages %}
     <article class="ai-message ai-message-{{ message.role }}">
@@ -59,11 +60,14 @@
     </article>
     {% endfor %}
   </div>
-  <form class="ai-send-form" method="post" action="{{ ai_base_path }}/chat/{{ chat.chat_id }}/send">
+  <form class="ai-send-form" method="post" action="{{ ai_base_path }}/chat/{{ chat.chat_id }}/send"
+        data-send-url="{{ ai_base_path }}/chat/{{ chat.chat_id }}/send"
+        data-cancel-url="{{ ai_base_path }}/chat/{{ chat.chat_id }}/cancel">
     <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token|default('') }}">
     <label class="sr-only" for="ai-content">Message</label>
     <textarea id="ai-content" name="content" rows="3" maxlength="4000" required placeholder="Ask something…" class="form-control"></textarea>
-    <button class="btn btn-primary" type="submit">Send</button>
+    <button class="btn btn-outline-secondary" id="ai-cancel-btn" type="button" hidden>Cancel</button>
+    <button class="btn btn-primary" id="ai-send-btn" type="submit"><span class="ai-spinner" id="ai-send-spinner" aria-hidden="true" hidden></span><span id="ai-send-label">Send</span></button>
   </form>
 </section>
 {% endblock %}

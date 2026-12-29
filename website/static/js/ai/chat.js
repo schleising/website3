@@ -80,21 +80,196 @@
       }
     });
   }
-  let submitting = false;
-  form?.addEventListener('submit', (event) => {
-    // Guard against double submits (button clicks + Enter key). Only the
-    // button may be disabled here: the form data set is built after the
-    // submit event, and disabled controls are excluded - disabling the
-    // textarea would silently drop `content` from the POST.
-    if (submitting) {
-      event.preventDefault();
+  // Send via fetch, not a full-page POST: a navigation would spin the
+  // browser's loading indicator and lose the optimistic bubble below.
+  // The user bubble is appended immediately; the composer locks (spinner
+  // on Send, disabled textarea) until the reply arrives, and Cancel stops
+  // the server-side generation so the UI never locks out.
+  const sendButton = form?.querySelector('#ai-send-btn');
+  const sendLabel = form?.querySelector('#ai-send-label');
+  const sendSpinner = form?.querySelector('#ai-send-spinner');
+  const cancelButton = form?.querySelector('#ai-cancel-btn');
+  const sendError = document.getElementById('ai-send-error');
+  let sending = false;
+  let abortController = null;
+  let cancelling = false;
+
+  function appendUserBubble(text) {
+    const article = document.createElement('article');
+    article.className = 'ai-message ai-message-user ai-message-optimistic';
+    const role = document.createElement('p');
+    role.className = 'ai-message-role';
+    role.textContent = 'You';
+    const body = document.createElement('p');
+    body.className = 'ai-message-body';
+    body.textContent = text;
+    article.append(role, body);
+    messages?.append(article);
+    scrollToLastMessage();
+    return article;
+  }
+
+  function appendPendingBubble() {
+    const article = document.createElement('article');
+    article.className = 'ai-message ai-message-assistant ai-message-pending';
+    const role = document.createElement('p');
+    role.className = 'ai-message-role';
+    role.textContent = 'Assistant';
+    const body = document.createElement('p');
+    body.className = 'ai-message-body';
+    body.textContent = 'Thinking…';
+    article.append(role, body);
+    messages?.append(article);
+    scrollToLastMessage();
+    return article;
+  }
+
+  function appendAssistantBubble(assistant) {
+    const article = document.createElement('article');
+    article.className = 'ai-message ai-message-assistant';
+    const role = document.createElement('p');
+    role.className = 'ai-message-role';
+    role.textContent = 'Assistant';
+    if (assistant?.model) {
+      const model = document.createElement('span');
+      model.className = 'ai-model';
+      model.textContent = ` ${assistant.model}`;
+      role.append(model);
+    }
+    const body = document.createElement('div');
+    body.className = 'ai-message-body ai-markdown';
+    // Server-rendered markdown (same pipeline as the template's |safe).
+    body.innerHTML = assistant?.content_html || '';
+    article.append(role, body);
+    messages?.append(article);
+    scrollToLastMessage();
+  }
+
+  function showSendError(message) {
+    if (!sendError) {
       return;
     }
-    submitting = true;
-    const button = form.querySelector('button[type="submit"]');
-    if (button) {
-      button.disabled = true;
-      button.textContent = 'Sending…';
+    sendError.textContent = message;
+    sendError.hidden = false;
+  }
+
+  function setSendingState(active) {
+    if (textarea) {
+      textarea.disabled = active;
     }
-  });
+    if (sendButton) {
+      sendButton.disabled = active;
+    }
+    if (sendLabel) {
+      sendLabel.textContent = active ? 'Thinking…' : 'Send';
+    }
+    if (sendSpinner) {
+      sendSpinner.hidden = !active;
+    }
+    if (cancelButton) {
+      cancelButton.hidden = !active;
+      cancelButton.disabled = false;
+    }
+    cancelling = false;
+  }
+
+  function csrfFormData(content) {
+    const data = new FormData();
+    data.append('csrf_token', form.querySelector('input[name="csrf_token"]')?.value || '');
+    if (content !== undefined) {
+      data.append('content', content);
+    }
+    return data;
+  }
+  if (form && textarea && sendButton) {
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (sending) {
+        return;
+      }
+      const content = textarea.value;
+      if (content.trim() === '') {
+        return;
+      }
+      sending = true;
+      cancelling = false;
+      if (sendError) {
+        sendError.hidden = true;
+      }
+      // Optimistic: show the message now, not when the reply comes back.
+      const userBubble = appendUserBubble(content);
+      const pendingBubble = appendPendingBubble();
+      textarea.value = '';
+      setSendingState(true);
+      abortController = new AbortController();
+      let data = null;
+      try {
+        const response = await fetch(form.dataset.sendUrl || form.action, {
+          method: 'POST',
+          headers: { Accept: 'application/json' },
+          body: csrfFormData(content),
+          signal: abortController.signal,
+          credentials: 'same-origin',
+        });
+        try {
+          data = await response.json();
+        } catch {
+          data = null;
+        }
+        if (data?.ok) {
+          pendingBubble?.remove();
+          appendAssistantBubble(data.assistant);
+        } else if (data?.cancelled) {
+          pendingBubble?.remove();
+        } else {
+          pendingBubble?.remove();
+          // The server flags whether the user message was persisted
+          // (upstream failures keep it; validation/rate-limit don't).
+          if (data && data.user_persisted === false) {
+            userBubble.remove();
+          }
+          if (data?.error) {
+            showSendError(data.error);
+          }
+        }
+      } catch (error) {
+        pendingBubble?.remove();
+        if (error?.name === 'AbortError') {
+          // Cancelled via the Cancel button (server already stopped).
+          return;
+        }
+        // Network failure: the send may or may not have reached the
+        // server; reload so the rendered state matches the store.
+        window.location.reload();
+        return;
+      } finally {
+        abortController = null;
+        sending = false;
+        setSendingState(false);
+        textarea.focus();
+      }
+    });
+
+    cancelButton?.addEventListener('click', async () => {
+      if (!sending || cancelling) {
+        return;
+      }
+      cancelling = true;
+      cancelButton.disabled = true;
+      try {
+        // Stop the server-side generation first, then abort the fetch
+        // so the UI unlocks immediately.
+        await fetch(form.dataset.cancelUrl || '', {
+          method: 'POST',
+          headers: { Accept: 'application/json' },
+          body: csrfFormData(),
+          credentials: 'same-origin',
+        });
+      } catch {
+        // Fall through to aborting the fetch anyway.
+      }
+      abortController?.abort();
+    });
+  }
+
 })();

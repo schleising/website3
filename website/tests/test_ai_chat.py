@@ -262,6 +262,33 @@ class AiServiceTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ai_service.ChatServiceError):
             await ai_service.send_message("alice", "chat-1", "   ")
 
+    async def test_cancel_generation_stops_reply_but_keeps_user_message(self) -> None:
+        import asyncio
+
+        started = asyncio.Event()
+
+        async def slow_complete(messages: list[dict[str, Any]], **_kwargs: Any) -> str:
+            started.set()
+            await asyncio.Event().wait()  # hangs until the task is cancelled
+            return "never"
+
+        ai_client.complete_chat_completion = slow_complete
+        task = asyncio.create_task(ai_service.send_message("alice", "chat-1", "Hi"))
+        await asyncio.wait_for(started.wait(), timeout=2)
+        self.assertTrue(ai_service.cancel_generation("chat-1"))
+        with self.assertRaises(asyncio.CancelledError):
+            await task
+        # User message persisted, no assistant reply, slot freed.
+        self.assertEqual([m.role for m in self.fake.chat.messages], ["user"])
+        self.assertFalse(ai_service.cancel_generation("chat-1"))
+
+        async def quick_complete(messages: list[dict[str, Any]], **_kwargs: Any) -> str:
+            return "reply"
+
+        ai_client.complete_chat_completion = quick_complete
+        chat = await ai_service.send_message("alice", "chat-1", "Again")
+        self.assertEqual([m.role for m in chat.messages], ["user", "user", "assistant"])
+
 
 
 class AiRouterTests(unittest.TestCase):
@@ -310,6 +337,53 @@ class AiRouterTests(unittest.TestCase):
         self.assertEqual(response.status_code, 303)
         self.assertEqual(response.headers["location"], "/chat/chat-1/")
         self.assertEqual(self.client.get("/ai/chat/chat-1/").status_code, 200)
+
+    def test_json_send_returns_assistant_without_redirect(self) -> None:
+        response = self.client.post(
+            "/ai/chat/chat-1/send",
+            data={"content": "Hi"},
+            headers={"Accept": "application/json"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertTrue(payload["ok"])
+        self.assertEqual(payload["assistant"]["model"], "test-model")
+        self.assertIn("stubbed reply", payload["assistant"]["content_html"])
+        self.assertEqual([m.role for m in self.fake.chat.messages], ["user", "assistant"])
+
+    def test_json_send_error_reports_user_not_persisted(self) -> None:
+        response = self.client.post(
+            "/ai/chat/chat-1/send",
+            data={"content": "   "},
+            headers={"Accept": "application/json"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 400)
+        payload = response.json()
+        self.assertFalse(payload["ok"])
+        self.assertFalse(payload["user_persisted"])
+        self.assertEqual(self.fake.chat.messages, [])
+
+    def test_cancel_endpoint_json_and_404_for_foreign_chat(self) -> None:
+        response = self.client.post(
+            "/ai/chat/chat-1/cancel",
+            headers={"Accept": "application/json"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"ok": True, "cancelled": False})
+        self.assertEqual(
+            self.client.post("/ai/chat/nope/cancel", follow_redirects=False).status_code, 404
+        )
+
+    def test_chat_page_has_fetch_send_controls(self) -> None:
+        response = self.client.get("/ai/chat/chat-1/")
+        self.assertIn('id="ai-cancel-btn"', response.text)
+        self.assertIn('id="ai-send-spinner"', response.text)
+        self.assertIn('data-send-url="/chat/chat-1/send"', response.text)
+        self.assertIn('data-cancel-url="/chat/chat-1/cancel"', response.text)
+        self.assertIn('id="ai-send-error"', response.text)
 
     def test_send_missing_content_bounces_with_error_not_422(self) -> None:
         for kwargs in ({}, {"data": {"other": "x"}}, {"data": {"content": "   "}}):

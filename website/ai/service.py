@@ -5,6 +5,7 @@ import logging
 import re
 from collections import defaultdict, deque
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from . import client as ai_client
 from . import store
@@ -30,7 +31,9 @@ _SYSTEM_PROMPT = (
 )
 _background_semaphore = asyncio.Semaphore(1)
 _background_tasks: set[asyncio.Task] = set()
-_in_flight: set[str] = set()
+# chat_id -> asyncio.Task running send_message for it. Held so the
+# /cancel endpoint can cancel an in-flight generation from another request.
+_in_flight_tasks: dict[str, asyncio.Task[Any]] = {}
 _request_log: dict[str, deque[datetime]] = defaultdict(deque)
 
 
@@ -55,8 +58,23 @@ class ModelUnavailableError(ChatServiceError):
 
 
 def reset_service_state() -> None:
-    _in_flight.clear()
+    _in_flight_tasks.clear()
     _request_log.clear()
+
+
+def cancel_generation(chat_id: str) -> bool:
+    """Cancel the in-flight generation for a chat, if any.
+
+    Cancelling the task propagates CancelledError into the upstream
+    httpx await, so the model call stops instead of finishing in the
+    background. The user message already appended stays persisted.
+    Returns True when a task was actually cancelled.
+    """
+    task = _in_flight_tasks.get(chat_id)
+    if task is None or task.done() or task is asyncio.current_task():
+        return False
+    task.cancel()
+    return True
 
 
 def _check_rate_limit(username: str) -> None:
@@ -170,12 +188,14 @@ async def send_message(username: str, chat_id: str, content: str) -> ChatDocumen
     if len(text) > MAX_MESSAGE_CHARS:
         raise ChatServiceError("Message is too long.")
     _check_rate_limit(username)
-    if chat_id in _in_flight:
+    if chat_id in _in_flight_tasks:
         raise InFlightError("A reply is already being generated for this chat.")
     chat = await store.get_owned_chat(chat_id, username)
     if chat is None:
         raise ChatNotFoundError("Chat not found.")
-    _in_flight.add(chat_id)
+    current_task = asyncio.current_task()
+    if current_task is not None:
+        _in_flight_tasks[chat_id] = current_task
     try:
         user_message = ChatMessage(role="user", content=text, created_at=datetime.now(tz=UTC))
         if not await store.append_message(chat_id, username, user_message):
@@ -205,5 +225,9 @@ async def send_message(username: str, chat_id: str, content: str) -> ChatDocumen
         _schedule_background(_maybe_update_profile(chat))
         return chat
     finally:
-        _in_flight.discard(chat_id)
+        # CancelledError (via cancel_generation) also lands here: the user
+        # message stays, no assistant message is appended, and the slot
+        # frees up so the composer is not locked out.
+        if _in_flight_tasks.get(chat_id) is current_task:
+            _in_flight_tasks.pop(chat_id, None)
 
