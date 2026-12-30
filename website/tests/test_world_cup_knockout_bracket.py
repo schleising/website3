@@ -10,7 +10,7 @@ from website.football.models import Match, TableItem, Team
 from website.football.world_cup_utils import (
     WC_2026_KNOCKOUT_BRACKET_ORDER,
     WC_2026_KNOCKOUT_FIXTURES,
-    _fixture_number_from_winner_match_label,
+    _fixture_number_from_winner_match_label,  # pyright: ignore[reportPrivateUsage]
     apply_knockout_feeder_teams,
     bracket_team_label,
     order_knockout_round_by_fixture_feeders,

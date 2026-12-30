@@ -7,8 +7,8 @@ from typing import Any
 
 from website.football.models import Match, TableItem, Team
 from website.football.world_cup_db import (
-    _apply_current_edition_qualification_labels,
-    _apply_guaranteed_qualification_labels,
+    _apply_current_edition_qualification_labels,  # pyright: ignore[reportPrivateUsage]
+    _apply_guaranteed_qualification_labels,  # pyright: ignore[reportPrivateUsage]
 )
 from website.football.world_cup_utils import sort_group_table_rows
 

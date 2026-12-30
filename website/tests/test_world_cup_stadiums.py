@@ -8,7 +8,7 @@ from typing import Any
 
 from website.football.models import Match, Team
 from website.football.world_cup_utils import (
-    _load_stadium_lookup,
+    _load_stadium_lookup,  # pyright: ignore[reportPrivateUsage]
     world_cup_match_stadium_venue,
     world_cup_match_venue_label,
 )

@@ -8,9 +8,9 @@ from typing import Any
 
 from website.football.models import Match, Team
 from website.football.world_cup_utils import (
-    _load_knockout_tv_kickoff_lookup,
-    _load_knockout_tv_lookup,
-    _normalise_tv_team_name,
+    _load_knockout_tv_kickoff_lookup,  # pyright: ignore[reportPrivateUsage]
+    _load_knockout_tv_lookup,  # pyright: ignore[reportPrivateUsage]
+    _normalise_tv_team_name,  # pyright: ignore[reportPrivateUsage]
     world_cup_knockout_tv_logo_label,
     world_cup_knockout_tv_logo_url,
     world_cup_knockout_tv_logos,

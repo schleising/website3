@@ -5,10 +5,10 @@ from datetime import UTC
 
 from website.football.models import Match, TableItem, Team
 from website.football.world_cup_db import (
-    _apply_current_edition_qualification_labels,
-    _apply_guaranteed_qualification_labels,
-    _is_guaranteed_best_third_placed,
-    _ThirdPlaceStats,
+    _apply_current_edition_qualification_labels,  # pyright: ignore[reportPrivateUsage]
+    _apply_guaranteed_qualification_labels,  # pyright: ignore[reportPrivateUsage]
+    _is_guaranteed_best_third_placed,  # pyright: ignore[reportPrivateUsage]
+    _ThirdPlaceStats,  # pyright: ignore[reportPrivateUsage]
 )
 
 

@@ -182,13 +182,13 @@ class FeedDbHelperTests(unittest.TestCase):
     def test_invalidate_category_counts_cache_clears_user_entry(self) -> None:
         from website.feeds import feed_db
 
-        feed_db._category_counts_cache["test-user"] = (
+        feed_db._category_counts_cache["test-user"] = (  # pyright: ignore[reportPrivateUsage]
             feed_db.utc_now(),
-            feed_db._CategoryCountSnapshot({"category": 1}, 0, 0),
+            feed_db._CategoryCountSnapshot({"category": 1}, 0, 0),  # pyright: ignore[reportPrivateUsage]
         )
 
         feed_db.invalidate_category_counts_cache("test-user")
-        self.assertNotIn("test-user", feed_db._category_counts_cache)
+        self.assertNotIn("test-user", feed_db._category_counts_cache)  # pyright: ignore[reportPrivateUsage]
 
     def test_category_counts_cache_reuses_entry_until_invalidated(self) -> None:
         import asyncio
@@ -216,9 +216,9 @@ class FeedDbHelperTests(unittest.TestCase):
             saved_count=0,
             categories=[],
         )
-        feed_db._category_counts_cache["test-user"] = (
+        feed_db._category_counts_cache["test-user"] = (  # pyright: ignore[reportPrivateUsage]
             feed_db.utc_now(),
-            feed_db._CategoryCountSnapshot({str(category_id): 4}, 3, 1),
+            feed_db._CategoryCountSnapshot({str(category_id): 4}, 3, 1),  # pyright: ignore[reportPrivateUsage]
         )
 
         async def scenario() -> None:
@@ -251,7 +251,7 @@ class FeedDbHelperTests(unittest.TestCase):
         try:
             asyncio.run(scenario())
         finally:
-            _ = feed_db._category_counts_cache.pop("test-user", None)
+            _ = feed_db._category_counts_cache.pop("test-user", None)  # pyright: ignore[reportPrivateUsage]
 
 
 class ArticleNavigationLinkTests(unittest.TestCase):

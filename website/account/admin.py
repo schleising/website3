@@ -323,7 +323,7 @@ def _clear_existing_token_variants(response: Response) -> None:
     response.delete_cookie(key="token", path="/", domain=".schleising.net")
 
 
-def _set_login_cookie(
+def set_login_cookie(
     response: Response,
     user: User,
     request: Request,
@@ -365,7 +365,7 @@ def get_login_response(
 ) -> RedirectResponse:
     target_url = _resolve_target_url(url)
     response = RedirectResponse(target_url, status_code=status.HTTP_303_SEE_OTHER)
-    _set_login_cookie(response, user, request, extra_claims=extra_claims)
+    set_login_cookie(response, user, request, extra_claims=extra_claims)
 
     # Return the response
     return response
@@ -381,7 +381,7 @@ def get_login_json_response(
             "redirect_url": target_url,
         }
     )
-    _set_login_cookie(response, user, request, extra_claims=extra_claims)
+    set_login_cookie(response, user, request, extra_claims=extra_claims)
 
     # Return the response
     return response

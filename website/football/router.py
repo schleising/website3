@@ -26,9 +26,9 @@ from fastapi import (
 
 from ..account.csrf import validate_csrf
 from .chatbot_history_api import (
-    _require_football_history_api_key,
     football_history_api_router,
     query_football_history,
+    require_football_history_api_key,
 )
 from .chatbot_history_models import (
     FootballHistoryAction,
@@ -228,7 +228,7 @@ def _request_public_path_with_query(request: Request) -> str:
     return f"{path}?{query}" if query else path
 
 
-def _build_football_mode_context(request: Request) -> dict[str, str | bool]:
+def build_football_mode_context(request: Request) -> dict[str, str | bool]:
     is_web_app = _is_football_web_app_request(request)
     football_base_path = "" if is_web_app else "/football"
     football_root_path = "/" if is_web_app else "/football/"
@@ -241,7 +241,7 @@ def _build_football_mode_context(request: Request) -> dict[str, str | bool]:
     }
 
 
-def _build_football_auth_links(request: Request) -> dict[str, str]:
+def build_football_auth_links(request: Request) -> dict[str, str]:
     if _is_football_web_app_request(request):
         scheme = _request_scheme(request)
         host = _request_host(request)
@@ -595,7 +595,7 @@ async def _build_football_season_context(
     *,
     season_switch_path: str | None = None,
 ) -> dict[str, Any]:
-    mode_context = _build_football_mode_context(request)
+    mode_context = build_football_mode_context(request)
     football_root_path = str(mode_context["football_root_path"])
     table_root_url = f"{football_root_path}table/"
 
@@ -652,12 +652,12 @@ async def _build_football_season_context(
     }
 
 
-async def _get_current_season_key() -> str:
+async def get_current_season_key() -> str:
     available_season_keys = await get_available_season_keys()
     return infer_current_season_key(available_season_keys)
 
 
-async def _get_current_season_teams(current_season_key: str) -> list[Team]:
+async def get_current_season_teams(current_season_key: str) -> list[Team]:
     current_table = await get_table_db_for_season(current_season_key)
     team_by_id: dict[int, Team] = {}
 
@@ -670,7 +670,7 @@ async def _get_current_season_teams(current_season_key: str) -> list[Team]:
     return sorted(team_by_id.values(), key=lambda team: team.display_name.casefold())
 
 
-def _request_username(request: Request) -> str:
+def request_username(request: Request) -> str:
     user = getattr(request.state, "user", None)
     username = getattr(user, "username", None)
 
@@ -680,8 +680,8 @@ def _request_username(request: Request) -> str:
     return "Anonymous User"
 
 
-def _require_logged_in_username(request: Request) -> str:
-    username = _request_username(request)
+def require_logged_in_username(request: Request) -> str:
+    username = request_username(request)
     if username == "Anonymous User":
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -698,7 +698,7 @@ def _normalise_client_id_query_value(client_id: str | None) -> str | None:
     return candidate if candidate != "" else None
 
 
-def _assert_subscription_owner(
+def assert_subscription_owner(
     existing_subscription: PushSubscriptionDocument | None,
     username: str,
 ) -> None:
@@ -767,7 +767,7 @@ async def get_all_season_matches(
     request: Request,
     season: str | None = Query(default=None),
 ):
-    football_root_path = str(_build_football_mode_context(request)["football_root_path"])
+    football_root_path = str(build_football_mode_context(request)["football_root_path"])
     season_context = await _build_football_season_context(
         request,
         season,
@@ -810,7 +810,7 @@ async def get_months_matches(
     month: int = Path(ge=1, le=12),
     season: str | None = Query(default=None),
 ):
-    football_root_path = str(_build_football_mode_context(request)["football_root_path"])
+    football_root_path = str(build_football_mode_context(request)["football_root_path"])
     season_context = await _build_football_season_context(
         request,
         season,
@@ -855,7 +855,7 @@ async def get_teams_matches(
     team_id: int,
     season: str | None = Query(default=None),
 ):
-    football_root_path = str(_build_football_mode_context(request)["football_root_path"])
+    football_root_path = str(build_football_mode_context(request)["football_root_path"])
     season_context = await _build_football_season_context(
         request,
         season,
@@ -906,9 +906,9 @@ async def get_subscriptions_page(request: Request):
     season_context = await _build_football_season_context(
         request, None, show_selector=False
     )
-    auth_links = _build_football_auth_links(request)
+    auth_links = build_football_auth_links(request)
     current_season_key = season_context["current_season_key"]
-    teams = await _get_current_season_teams(current_season_key)
+    teams = await get_current_season_teams(current_season_key)
 
     return TEMPLATES.TemplateResponse(
         request,
@@ -920,7 +920,7 @@ async def get_subscriptions_page(request: Request):
             "enable_live_updates": False,
             "matches": [],
             "teams": teams,
-            "can_manage_subscriptions": _request_username(request) != "Anonymous User",
+            "can_manage_subscriptions": request_username(request) != "Anonymous User",
             **auth_links,
             **season_context,
         },
@@ -1239,7 +1239,7 @@ async def get_stats_page(
             query_errors.append(str(exc))
         else:
             try:
-                await _require_football_history_api_key(
+                await require_football_history_api_key(
                     authorization=f"Bearer {history_api_key}"
                 )
             except HTTPException as exc:
@@ -1661,7 +1661,7 @@ async def websocket_table_endpoint(websocket: WebSocket):
     response_model=SubscriptionPreferencesResponse,
 )
 async def get_subscription_preferences(request: Request, payload: SubscriptionLookupRequest):
-    username = _request_username(request)
+    username = request_username(request)
     is_logged_in = username != "Anonymous User"
     subscription_doc = await get_push_subscription(
         payload.subscription,
@@ -1739,7 +1739,7 @@ async def get_subscription_preferences(request: Request, payload: SubscriptionLo
     response_model=SubscriptionPreferencesResponse,
 )
 async def get_current_user_subscription_preferences(request: Request):
-    username = _request_username(request)
+    username = request_username(request)
     client_id = _normalise_client_id_query_value(request.query_params.get("client_id"))
 
     if username == "Anonymous User":
@@ -1796,18 +1796,18 @@ async def update_subscription_preferences(
         merge_subscription_team_ids,
     )
 
-    current_season_key = await _get_current_season_key()
-    current_teams = await _get_current_season_teams(current_season_key)
+    current_season_key = await get_current_season_key()
+    current_teams = await get_current_season_teams(current_season_key)
     pl_valid_ids = {team.id for team in current_teams if team.id is not None}
     wc_valid_ids = await get_wc_subscribable_team_ids()
 
-    username = _require_logged_in_username(request)
+    username = require_logged_in_username(request)
     existing_subscription = await get_push_subscription(
         payload.subscription,
         username=username,
         client_id=payload.client_id,
     )
-    _assert_subscription_owner(existing_subscription, username)
+    assert_subscription_owner(existing_subscription, username)
 
     existing_team_ids = (
         existing_subscription.team_ids if existing_subscription is not None else []
@@ -1860,13 +1860,13 @@ async def remove_subscription_preferences(
     payload: SubscriptionDeleteRequest,
     _: None = Depends(validate_csrf),
 ):
-    username = _require_logged_in_username(request)
+    username = require_logged_in_username(request)
     existing_subscription = await get_push_subscription(
         payload.subscription,
         username=username,
         client_id=payload.client_id,
     )
-    _assert_subscription_owner(existing_subscription, username)
+    assert_subscription_owner(existing_subscription, username)
 
     ok = await delete_push_subscription(
         payload.subscription,
@@ -1894,19 +1894,19 @@ async def subscribe(
     payload: SubscriptionLookupRequest,
     _: None = Depends(validate_csrf),
 ):
-    current_season_key = await _get_current_season_key()
-    current_teams = await _get_current_season_teams(current_season_key)
+    current_season_key = await get_current_season_key()
+    current_teams = await get_current_season_teams(current_season_key)
     selected_team_ids = sorted(
         team.id for team in current_teams if isinstance(team.id, int)
     )
-    username = _require_logged_in_username(request)
+    username = require_logged_in_username(request)
 
     existing_subscription = await get_push_subscription(
         payload.subscription,
         username=username,
         client_id=payload.client_id,
     )
-    _assert_subscription_owner(existing_subscription, username)
+    assert_subscription_owner(existing_subscription, username)
 
     subscription_doc = PushSubscriptionDocument(
         subscription=payload.subscription,
@@ -1944,13 +1944,13 @@ async def unsubscribe(
     payload: SubscriptionLookupRequest,
     _: None = Depends(validate_csrf),
 ):
-    username = _require_logged_in_username(request)
+    username = require_logged_in_username(request)
     existing_subscription = await get_push_subscription(
         payload.subscription,
         username=username,
         client_id=payload.client_id,
     )
-    _assert_subscription_owner(existing_subscription, username)
+    assert_subscription_owner(existing_subscription, username)
 
     ok = await delete_push_subscription(
         payload.subscription,

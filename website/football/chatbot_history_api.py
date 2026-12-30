@@ -684,7 +684,7 @@ async def _build_head_to_head_data(
     return [summary_row, *grouped_data]
 
 
-async def _require_football_history_api_key(
+async def require_football_history_api_key(
     authorization: str | None = Header(default=None),
 ) -> None:
     if football_api_keys is None:
@@ -754,7 +754,7 @@ async def _require_football_history_api_key(
 @football_history_api_router.post("/query/", response_model=FootballHistoryResponseEnvelope)
 async def query_football_history(
     payload: FootballHistoryRequestEnvelope,
-    _: None = Depends(_require_football_history_api_key),
+    _: None = Depends(require_football_history_api_key),
 ) -> FootballHistoryResponseEnvelope:
     start_time = perf_counter()
 

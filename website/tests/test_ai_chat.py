@@ -370,7 +370,7 @@ class AiServiceTests(unittest.IsolatedAsyncioTestCase):
         self._seed_messages(self.fake.chat, 18)
         self.fake.chat.summary = "PREVIOUS SUMMARY"
         self.fake.chat.summarized_until_message_count = 6
-        await ai_service._maybe_summarize_chat(copy.deepcopy(self.fake.chat))
+        await ai_service._maybe_summarize_chat(copy.deepcopy(self.fake.chat))  # pyright: ignore[reportPrivateUsage]
         prompt = self.seen["messages"][-1]["content"]
         # Previous summary is merged in, only the unsummarized batch is sent.
         self.assertIn("PREVIOUS SUMMARY", prompt)
@@ -383,7 +383,7 @@ class AiServiceTests(unittest.IsolatedAsyncioTestCase):
     async def test_summarize_chat_below_threshold_is_noop(self) -> None:
         # 5 messages: only 1 beyond the 4 kept verbatim, below the batch of 2.
         self._seed_messages(self.fake.chat, 5)
-        await ai_service._maybe_summarize_chat(copy.deepcopy(self.fake.chat))
+        await ai_service._maybe_summarize_chat(copy.deepcopy(self.fake.chat))  # pyright: ignore[reportPrivateUsage]
         self.assertEqual(self.seen.get("call_count", 0), 0)
         self.assertEqual(self.fake.chat.summary, "")
         self.assertEqual(self.fake.chat.summarized_until_message_count, 0)
@@ -391,7 +391,7 @@ class AiServiceTests(unittest.IsolatedAsyncioTestCase):
     async def test_summarize_chat_folds_on_first_batch(self) -> None:
         # 6 messages: the first 2 beyond the verbatim tail are folded in.
         self._seed_messages(self.fake.chat, 6)
-        await ai_service._maybe_summarize_chat(copy.deepcopy(self.fake.chat))
+        await ai_service._maybe_summarize_chat(copy.deepcopy(self.fake.chat))  # pyright: ignore[reportPrivateUsage]
         self.assertEqual(self.fake.chat.summarized_until_message_count, 2)
         prompt = self.seen["messages"][-1]["content"]
         self.assertIn("msg0", prompt)
@@ -410,7 +410,7 @@ class AiServiceTests(unittest.IsolatedAsyncioTestCase):
         self.fake.profiles["alice"] = ai_models.UserProfile(
             _id="alice", profile_text="OLD PROFILE TEXT", chat_message_counts={"chat-1": 2}
         )
-        await ai_service._maybe_update_profile(copy.deepcopy(self.fake.chat))
+        await ai_service._maybe_update_profile(copy.deepcopy(self.fake.chat))  # pyright: ignore[reportPrivateUsage]
         prompt = self.seen["messages"][-1]["content"]
         self.assertIn("OLD PROFILE TEXT", prompt)
         self.assertIn("CHAT ONE SUMMARY", prompt)
@@ -425,7 +425,7 @@ class AiServiceTests(unittest.IsolatedAsyncioTestCase):
         self.fake.profiles["alice"] = ai_models.UserProfile(
             _id="alice", profile_text="OLD PROFILE TEXT", chat_message_counts={"chat-1": 4}
         )
-        await ai_service._maybe_update_profile(copy.deepcopy(self.fake.chat))
+        await ai_service._maybe_update_profile(copy.deepcopy(self.fake.chat))  # pyright: ignore[reportPrivateUsage]
         self.assertEqual(self.seen.get("call_count", 0), 0)
         self.assertEqual(self.fake.profiles["alice"].profile_text, "OLD PROFILE TEXT")
 
@@ -434,7 +434,7 @@ class AiServiceTests(unittest.IsolatedAsyncioTestCase):
         self.fake.profiles["alice"] = ai_models.UserProfile(
             _id="alice", profile_text="OLD PROFILE TEXT", chat_message_counts={"chat-1": 4}
         )
-        await ai_service._maybe_update_profile(copy.deepcopy(self.fake.chat))
+        await ai_service._maybe_update_profile(copy.deepcopy(self.fake.chat))  # pyright: ignore[reportPrivateUsage]
         self.assertEqual(self.seen.get("call_count", 0), 1)
         # The prompt asks for a longer, Markdown-formatted profile.
         system_prompt = self.seen["messages"][0]["content"]
@@ -449,7 +449,7 @@ class AiServiceTests(unittest.IsolatedAsyncioTestCase):
         other = ai_models.ChatDocument(_id="chat-2", owner="alice", title="Garden chat")
         self._seed_messages(other, 2)
         self.fake.extra_chats["chat-2"] = other
-        await ai_service._maybe_update_profile(copy.deepcopy(other))
+        await ai_service._maybe_update_profile(copy.deepcopy(other))  # pyright: ignore[reportPrivateUsage]
         self.assertEqual(self.seen.get("call_count", 0), 1)
         self.assertEqual(self.fake.profiles["alice"].chat_message_counts, {"chat-2": 2})
 

@@ -59,7 +59,6 @@ from .access_tokens import (
     verify_access_token,
 )
 from .admin import (
-    _set_login_cookie,
     authenticate_user,
     get_login_json_response,
     get_login_response,
@@ -67,6 +66,7 @@ from .admin import (
     get_user_in_db,
     is_user_passkey_enrolled,
     is_user_passkey_migration_required,
+    set_login_cookie,
 )
 from .csrf import is_same_origin_request, validate_csrf
 from .emailer import send_email
@@ -2427,7 +2427,7 @@ async def playwright_exchange(request: Request) -> Response:
         status_code=status.HTTP_204_NO_CONTENT,
         headers={"Cache-Control": "no-store"},
     )
-    _set_login_cookie(
+    set_login_cookie(
         response,
         user,
         request,

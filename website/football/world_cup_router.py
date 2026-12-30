@@ -127,9 +127,9 @@ async def _build_world_cup_context(
 ) -> dict[str, Any]:
     # Lazy import: .router imports this module at its bottom, so a top-level
     # import here would be circular.
-    from .router import _build_football_mode_context
+    from .router import build_football_mode_context
 
-    mode_context = _build_football_mode_context(request)
+    mode_context = build_football_mode_context(request)
     football_root_path = str(mode_context["football_root_path"])
     world_cup_root = f"{football_root_path}world-cup/"
 
@@ -722,12 +722,12 @@ async def get_world_cup_subscriptions_page(
     logging.debug("/football/world-cup/subscriptions/: %s", request)
     # Lazy import: .router imports this module at its bottom, so a top-level
     # import here would be circular.
-    from .router import _build_football_auth_links, _request_username
+    from .router import build_football_auth_links, request_username
 
     context = await _build_world_cup_context(request, edition, show_edition_selector=False)
     selected_edition = context["selected_edition"]
     teams = await retrieve_distinct_teams(selected_edition)
-    auth_links = _build_football_auth_links(request)
+    auth_links = build_football_auth_links(request)
     football_root = str(context["football_root_path"])
 
     return TEMPLATES.TemplateResponse(
@@ -740,7 +740,7 @@ async def get_world_cup_subscriptions_page(
             "enable_live_updates": False,
             "matches": [],
             "teams": teams,
-            "can_manage_subscriptions": _request_username(request)
+            "can_manage_subscriptions": request_username(request)
             != "Anonymous User",
             "subscription_save_url": (
                 f"{football_root}world-cup/subscription/preferences/"
@@ -768,23 +768,23 @@ async def update_world_cup_subscription_preferences(
     # imports here would be circular.
     from .football_db import get_push_subscription, upsert_push_subscription
     from .router import (
-        _assert_subscription_owner,
-        _get_current_season_key,
-        _get_current_season_teams,
-        _require_logged_in_username,
+        assert_subscription_owner,
+        get_current_season_key,
+        get_current_season_teams,
+        require_logged_in_username,
     )
 
     wc_valid_ids = await get_wc_subscribable_team_ids()
-    current_teams = await _get_current_season_teams(await _get_current_season_key())
+    current_teams = await get_current_season_teams(await get_current_season_key())
     pl_valid_ids = {team.id for team in current_teams if team.id is not None}
 
-    username = _require_logged_in_username(request)
+    username = require_logged_in_username(request)
     existing_subscription = await get_push_subscription(
         payload.subscription,
         username=username,
         client_id=payload.client_id,
     )
-    _assert_subscription_owner(existing_subscription, username)
+    assert_subscription_owner(existing_subscription, username)
 
     existing_team_ids = (
         existing_subscription.team_ids if existing_subscription is not None else []

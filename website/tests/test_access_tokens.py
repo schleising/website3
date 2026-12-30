@@ -447,7 +447,7 @@ def _exchange_body(token: str) -> bytes:
 
 
 def _cookie_jwt(response: Response) -> str:
-    # _set_login_cookie first clears the old cookie (Max-Age=0, empty value),
+    # set_login_cookie first clears the old cookie (Max-Age=0, empty value),
     # then sets the real one — pick the non-empty one.
     for name, value in response.raw_headers:
         if name.lower() == b"set-cookie" and value.startswith(b"token="):
