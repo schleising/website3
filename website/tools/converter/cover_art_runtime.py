@@ -15,6 +15,7 @@ import asyncio
 import logging
 import os
 from pathlib import Path
+from typing import Any
 
 from media_cover_art import (
     PLACEHOLDER_ART_URL,
@@ -89,7 +90,7 @@ def get_cover_art_client() -> CoverArtClient:
     keys_file = _first_existing_keys_file()
     settings = CoverArtSettings.from_env(keys_file=keys_file)
 
-    overrides: dict[str, object] = {}
+    overrides: dict[str, Any] = {}
     mongo_uri = _mongo_uri_from_db_server_file()
     if mongo_uri is not None:
         overrides["mongo_uri"] = mongo_uri

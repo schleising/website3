@@ -35,7 +35,7 @@ def _install_database_stub() -> None:
         def get_collection(self, _name, **_kwargs):
             return None
 
-    module.Database = _DummyDatabase
+    module.__dict__["Database"] = _DummyDatabase
     sys.modules["website.database.database"] = module
 
 

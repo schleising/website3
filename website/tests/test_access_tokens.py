@@ -5,6 +5,7 @@ import json
 import unittest
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
+from typing import Any, TypedDict, Unpack
 from unittest.mock import AsyncMock, patch
 from urllib.parse import unquote
 
@@ -43,8 +44,35 @@ from website.utils.system_notifications_access import (
 from website.utils.user_management_access import request_can_manage_users
 
 
-def _make_user(username="alice", **overrides):
-    values = {
+class _UserFieldOverrides(TypedDict, total=False):
+    first_name: str
+    last_name: str
+    disabled: bool
+    can_use_tools: bool
+    can_use_overseerr: bool
+    ai_available: bool
+    token_expiry: int | None
+    user_handle_b64url: str | None
+
+
+class _AccessTokenFieldOverrides(TypedDict, total=False):
+    token_id: str
+    username: str
+    issued_by: str
+    name: str
+    scopes: list[str]
+    secret_hash: str
+    created_at: datetime
+    expires_at: datetime
+    last_used_at: datetime | None
+    use_count: int
+    revoked_at: datetime | None
+
+
+def _make_user(
+    username: str = "alice", **overrides: Unpack[_UserFieldOverrides]
+) -> User:
+    values: dict[str, Any] = {
         "username": username,
         "first_name": "Alice",
         "last_name": "Test",
@@ -576,8 +604,10 @@ class PerRequestTokenEnforcementTests(unittest.TestCase):
         data.update(claims)
         return admin.create_access_token(data=data, expires_delta=timedelta(hours=1))
 
-    def _token_model(self, **overrides):
-        values = {
+    def _token_model(
+        self, **overrides: Unpack[_AccessTokenFieldOverrides]
+    ) -> AccessToken:
+        values: dict[str, Any] = {
             "token_id": "9f2ac41d",
             "username": "alice",
             "issued_by": "steve",

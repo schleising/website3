@@ -1,4 +1,6 @@
 import logging
+from collections.abc import Callable
+from typing import Any
 
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
@@ -78,33 +80,27 @@ from .world_cup_utils import (
 
 world_cup_router = APIRouter()
 TEMPLATES = Jinja2Templates("/app/templates")
-TEMPLATES.env.filters["knockout_winner_side"] = knockout_winner_side
-TEMPLATES.env.filters["knockout_match_has_confirmed_teams"] = (
-    knockout_match_has_confirmed_teams
-)
-TEMPLATES.env.filters["world_cup_display_score"] = world_cup_display_score
-TEMPLATES.env.filters["world_cup_match_status_display"] = world_cup_match_status_display
-TEMPLATES.env.filters["world_cup_knockout_tv_station"] = world_cup_knockout_tv_station
-TEMPLATES.env.filters["world_cup_knockout_tv_logo_url"] = world_cup_knockout_tv_logo_url
-TEMPLATES.env.filters["world_cup_knockout_tv_logo_label"] = world_cup_knockout_tv_logo_label
-TEMPLATES.env.filters["world_cup_knockout_tv_logos"] = world_cup_knockout_tv_logos
-TEMPLATES.env.filters["world_cup_match_venue_label"] = world_cup_match_venue_label
-TEMPLATES.env.filters["world_cup_score_annotation"] = world_cup_score_annotation
-TEMPLATES.env.filters["edition_uses_goal_average"] = edition_uses_goal_average
-TEMPLATES.env.filters["edition_hides_goal_difference_column"] = (
-    edition_hides_goal_difference_column
-)
-TEMPLATES.env.filters["format_goal_average"] = format_goal_average
-TEMPLATES.env.filters["standings_rules_visitor_lines"] = standings_rules_visitor_lines
-TEMPLATES.env.filters["world_cup_all_matches_bg_label"] = world_cup_all_matches_bg_label
-TEMPLATES.env.filters["kickoff_utc_iso"] = kickoff_utc_iso
-TEMPLATES.env.filters["match_status_pill_class"] = match_status_pill_class
-
-
-def _football_context_helpers():
-    from .router import _build_football_mode_context
-
-    return _build_football_mode_context
+# Jinja's typeshed stubs type env.filters as a union of the built-in filter
+# signatures, which rejects custom callables; alias it as a plain filter map
+# (same underlying dict, so registrations still land on the environment).
+_filters: dict[str, Callable[..., Any]] = TEMPLATES.env.filters
+_filters["knockout_winner_side"] = knockout_winner_side
+_filters["knockout_match_has_confirmed_teams"] = knockout_match_has_confirmed_teams
+_filters["world_cup_display_score"] = world_cup_display_score
+_filters["world_cup_match_status_display"] = world_cup_match_status_display
+_filters["world_cup_knockout_tv_station"] = world_cup_knockout_tv_station
+_filters["world_cup_knockout_tv_logo_url"] = world_cup_knockout_tv_logo_url
+_filters["world_cup_knockout_tv_logo_label"] = world_cup_knockout_tv_logo_label
+_filters["world_cup_knockout_tv_logos"] = world_cup_knockout_tv_logos
+_filters["world_cup_match_venue_label"] = world_cup_match_venue_label
+_filters["world_cup_score_annotation"] = world_cup_score_annotation
+_filters["edition_uses_goal_average"] = edition_uses_goal_average
+_filters["edition_hides_goal_difference_column"] = edition_hides_goal_difference_column
+_filters["format_goal_average"] = format_goal_average
+_filters["standings_rules_visitor_lines"] = standings_rules_visitor_lines
+_filters["world_cup_all_matches_bg_label"] = world_cup_all_matches_bg_label
+_filters["kickoff_utc_iso"] = kickoff_utc_iso
+_filters["match_status_pill_class"] = match_status_pill_class
 
 
 def _redirect_to_world_cup_overview(context: dict) -> RedirectResponse:
@@ -128,7 +124,11 @@ async def _build_world_cup_context(
     *,
     show_edition_selector: bool = True,
 ) -> dict:
-    mode_context = _football_context_helpers()(request)
+    # Lazy import: .router imports this module at its bottom, so a top-level
+    # import here would be circular.
+    from .router import _build_football_mode_context
+
+    mode_context = _build_football_mode_context(request)
     football_root_path = str(mode_context["football_root_path"])
     world_cup_root = f"{football_root_path}world-cup/"
 
@@ -195,27 +195,7 @@ async def _build_world_cup_context(
     return context
 
 
-def _subscription_router_helpers():
-    from .football_db import get_push_subscription, upsert_push_subscription
-    from .router import (
-        _assert_subscription_owner,
-        _build_football_auth_links,
-        _get_current_season_key,
-        _get_current_season_teams,
-        _request_username,
-        _require_logged_in_username,
-    )
 
-    return {
-        "get_push_subscription": get_push_subscription,
-        "upsert_push_subscription": upsert_push_subscription,
-        "_assert_subscription_owner": _assert_subscription_owner,
-        "_build_football_auth_links": _build_football_auth_links,
-        "_get_current_season_teams": _get_current_season_teams,
-        "_get_current_season_key": _get_current_season_key,
-        "_require_logged_in_username": _require_logged_in_username,
-        "_request_username": _request_username,
-    }
 
 
 def _build_matchday_groups(matches: list) -> list[dict]:
@@ -739,11 +719,14 @@ async def get_world_cup_subscriptions_page(
     edition: str | None = Query(default=None, pattern=r"^\d{4}$"),
 ):
     logging.debug("/football/world-cup/subscriptions/: %s", request)
-    helpers = _subscription_router_helpers()
+    # Lazy import: .router imports this module at its bottom, so a top-level
+    # import here would be circular.
+    from .router import _build_football_auth_links, _request_username
+
     context = await _build_world_cup_context(request, edition, show_edition_selector=False)
     selected_edition = context["selected_edition"]
     teams = await retrieve_distinct_teams(selected_edition)
-    auth_links = helpers["_build_football_auth_links"](request)
+    auth_links = _build_football_auth_links(request)
     football_root = str(context["football_root_path"])
 
     return TEMPLATES.TemplateResponse(
@@ -756,7 +739,7 @@ async def get_world_cup_subscriptions_page(
             "enable_live_updates": False,
             "matches": [],
             "teams": teams,
-            "can_manage_subscriptions": helpers["_request_username"](request)
+            "can_manage_subscriptions": _request_username(request)
             != "Anonymous User",
             "subscription_save_url": (
                 f"{football_root}world-cup/subscription/preferences/"
@@ -780,20 +763,27 @@ async def update_world_cup_subscription_preferences(
     payload: SubscriptionPreferencesUpdateRequest,
     _: None = Depends(validate_csrf),
 ):
-    helpers = _subscription_router_helpers()
-    wc_valid_ids = await get_wc_subscribable_team_ids()
-    current_teams = await helpers["_get_current_season_teams"](
-        await helpers["_get_current_season_key"]()
+    # Lazy imports: .router imports this module at its bottom, so top-level
+    # imports here would be circular.
+    from .football_db import get_push_subscription, upsert_push_subscription
+    from .router import (
+        _assert_subscription_owner,
+        _get_current_season_key,
+        _get_current_season_teams,
+        _require_logged_in_username,
     )
+
+    wc_valid_ids = await get_wc_subscribable_team_ids()
+    current_teams = await _get_current_season_teams(await _get_current_season_key())
     pl_valid_ids = {team.id for team in current_teams if team.id is not None}
 
-    username = helpers["_require_logged_in_username"](request)
-    existing_subscription = await helpers["get_push_subscription"](
+    username = _require_logged_in_username(request)
+    existing_subscription = await get_push_subscription(
         payload.subscription,
         username=username,
         client_id=payload.client_id,
     )
-    helpers["_assert_subscription_owner"](existing_subscription, username)
+    _assert_subscription_owner(existing_subscription, username)
 
     existing_team_ids = (
         existing_subscription.team_ids if existing_subscription is not None else []
@@ -817,7 +807,7 @@ async def update_world_cup_subscription_preferences(
         username=username,
         client_id=payload.client_id,
     )
-    ok = await helpers["upsert_push_subscription"](subscription_doc)
+    ok = await upsert_push_subscription(subscription_doc)
 
     if not ok:
         raise HTTPException(

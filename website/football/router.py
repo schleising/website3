@@ -2,8 +2,10 @@ import asyncio
 import json
 import logging
 from calendar import month_name, monthrange
+from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path as FilePath
+from typing import Any
 from urllib.parse import quote, urlencode
 from zoneinfo import ZoneInfo
 
@@ -98,8 +100,12 @@ from .world_cup_db import (
 from .world_cup_utils import WC_CURRENT_EDITION
 
 TEMPLATES = Jinja2Templates("/app/templates")
-TEMPLATES.env.filters["kickoff_utc_iso"] = kickoff_utc_iso
-TEMPLATES.env.filters["match_status_pill_class"] = match_status_pill_class
+# Jinja's typeshed stubs type env.filters as a union of the built-in filter
+# signatures, which rejects custom callables; alias it as a plain filter map
+# (same underlying dict, so registrations still land on the environment).
+_filters: dict[str, Callable[..., Any]] = TEMPLATES.env.filters
+_filters["kickoff_utc_iso"] = kickoff_utc_iso
+_filters["match_status_pill_class"] = match_status_pill_class
 
 football_router = APIRouter(prefix="/football")
 football_router.include_router(football_history_api_router, prefix="/api/history")

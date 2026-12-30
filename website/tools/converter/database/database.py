@@ -139,7 +139,7 @@ def _sum_statistics_rows(rows: list[dict[str, Any]]) -> dict[str, int]:
         "tv_in_progress",
         "conversion_errors",
     )
-    totals = dict.fromkeys(keys, 0)
+    totals: dict[str, int] = dict.fromkeys(keys, 0)
     for row in rows:
         for key in keys:
             value = row.get(key, 0)

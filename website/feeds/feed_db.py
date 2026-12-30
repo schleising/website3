@@ -5,7 +5,7 @@ import re
 import xml.etree.ElementTree as ET
 from datetime import UTC, datetime, timedelta
 from html import unescape
-from typing import Any, Literal, NamedTuple, cast
+from typing import Any, Literal, NamedTuple, TypedDict, cast
 from urllib.parse import urljoin, urlparse, urlunparse
 
 import aiohttp
@@ -3894,6 +3894,18 @@ async def get_sidebar_meta_for_reader(user_id: str) -> FeedSidebarMetaResponse:
     )
 
 
+class _GetArticleListKwargs(TypedDict):
+    user_id: str
+    category_filter: str
+    status_filter: str
+    feed_filter: str | None
+    search_query: str | None
+    require_search_query: bool
+    preloaded_categories: list[FeedCategoryDocument] | None
+    preloaded_subscriptions: list[dict[str, Any]] | None
+    preloaded_read_state_ids: set[ObjectId] | None
+
+
 async def get_reader_live_sync(
     user_id: str,
     payload: FeedReaderSyncRequest,
@@ -3920,7 +3932,7 @@ async def get_reader_live_sync(
         visible_feed_ids_by_group=visible_feed_ids_by_group,
     )
 
-    article_list_kwargs = {
+    article_list_kwargs: _GetArticleListKwargs = {
         "user_id": user_id,
         "category_filter": payload.category,
         "status_filter": payload.status_filter,

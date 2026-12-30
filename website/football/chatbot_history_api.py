@@ -570,7 +570,7 @@ async def _build_head_to_head_data(
     if len(rows) == 0:
         return []
 
-    summary_row = {
+    summary_row: dict[str, object] = {
         "record_type": "summary",
         "team_a": team_a_name,
         "team_b": team_b_name,
