@@ -25,6 +25,7 @@
 - **Bring down when done:** `docker compose -f docker-compose-test.yaml down` (do not leave the stack running after a task unless Steve says to keep it up).
 - **Site URL:** `http://127.0.0.1:8010` (loopback only; use `127.0.0.1`, not `localhost` hostnames — secure cookies work there as a potentially-trustworthy origin). **Subdomains are NOT reachable from the local stack — never add `*.schleising.net` entries to `/etc/hosts`** (that breaks Steve's own use of the live tools). Always test subdomain webapps via their path-prefixed route on `127.0.0.1:8010` instead: e.g. `http://127.0.0.1:8010/ai/…` for `chat.schleising.net`, `http://127.0.0.1:8010/feeds/…` for `feeds.schleising.net`, likewise `/football/…`, `/units/…`, `/cryptics/…`, and `/tools/astronomy/…`, `/tools/monitor/…`, etc. Do not use `curl -H 'Host: <subdomain>'` workarounds in Playwright either — the browser always goes through the `127.0.0.1:8010` path form. (External-app hosts such as `overseerr`, `pihole`, `plex` are reverse proxies to other services, not path-routed — don't attempt to test them locally.)
 - **Config:** `test/nginx/nginx-test.conf` (22 server blocks; static files are served by nginx from `website/static` — FastAPI has no `StaticFiles` mount). Validate edits with `nginx -t` (via a throwaway `nginx:1.27-alpine` container mounting the file) and `docker compose -f docker-compose-test.yaml config`, then restart the `nginx` service.
+- **Python edits need a `fastapi` restart; template/static edits do not:** uvicorn runs without `--reload` (see `docker-compose-test.yaml`), so after editing any Python file run `docker compose -f docker-compose-test.yaml restart fastapi` and wait for `(healthy)` before re-probing. Jinja templates *are* picked up on refresh — Starlette's `Jinja2Templates` uses Jinja2's default `auto_reload=True` — and static files under `website/static` are bind-mounted and served live by nginx, so neither needs a restart.
 - **Unit tests:** `docker compose -f docker-compose-test.yaml --profile tests run --rm feed-tests` (runs both `website/tests` and `backend/src/tests` against the test MongoDB).
 - **Smoke checks:** homepage returns `200` at `http://127.0.0.1:8010/`; check `docker compose -f docker-compose-test.yaml logs fastapi` / `nginx` on failure. Note the local nginx forwards `Host` via `$http_host` (port preserved) — do not "simplify" it back to `$host`, which breaks CSRF origin checks on `:8010`.
 
@@ -60,7 +61,20 @@
   - When taking screenshots for verification, store them in a dedicated folder inside the project (e.g., `Screenshots/<change_identifier>`.
   - Use descriptive filenames (e.g., `homepage-after-nav-update.png`).
   - Do not leave temporary test screenshots scattered in the root directory.
-- **Playwright MCP screenshots land inside the Docker container** and are not reachable from the Mac host — prefer `browser_snapshot` / computed-style checks over screenshots for verification.
+- **Playwright MCP screenshots land inside the Docker container** and are not reachable from the Mac host — prefer `browser_snapshot` / computed-style checks over screenshots for verification. When a screenshot *is* needed, `docker cp` it out explicitly (host files do not update automatically) and `stat` it afterwards to confirm a fresh copy:
+  ```sh
+  docker cp "playwright-mcp:/home/node/Screenshots/<path>.png" '<host path>'
+  stat -f '%Sm %z' -t '%H:%M:%S' '<host path>'
+  ```
+  A byte-identical size to the previous capture means the page rendered exactly as before — treat it as a red flag (stale cache, see below), not as confirmation.
+- **Proving a JS/CSS edit actually reached the page:** nginx serves JS/CSS with `expires 1d`, so after any browser use the browser reuses the cached file for the old `?v…` URL. A `?v` bump forces a fresh fetch. Confirm via the live DOM, not by fetching:
+  ```js
+  const s = document.querySelector('script[src*="super-sprint.js"]');
+  s ? s.getAttribute('src') : 'NOT FOUND' // expect the new ?v…
+  ```
+  `fetch(..., {cache: 'no-store'})` and CDP `Network.setCacheDisabled` only prove the file on disk is new — they do **not** prove the loaded page ran it. Same for screenshot byte size: if it didn't change after a `?v` bump, the page is still running the old code.
+- **Console "errors" are mostly auth noise:** the 400 on `/account/webauthn/authenticate/begin/` and 409s on `/account/playwright/exchange/` (already-authenticated) are expected. Only uncaught JS errors or failed JS/CSS loads count as real failures.
+- **Unauthenticated `curl` can't verify templates:** auth-gated pages 302 to the login page, so grepping a `curl` response for the `?v…` asset version returns nothing. Verify asset versions through the authenticated browser DOM instead.
 
 ## Navigation Highlighting (JS owns the final state)
 - `highlightCurrentSidebarLinks()` in `website/static/js/base.js` runs on load, **removes every server-rendered `is-current` / `aria-current`**, then re-picks exactly ONE best link per sidebar container by longest path match (exact match > prefix match). Server-side Jinja highlighting alone is therefore not sufficient — a highlight that flashes briefly and then disappears means the link's `href` does not match the current URL under the JS scoring.
@@ -78,7 +92,8 @@
 
 ## Verification Fallbacks (when the browser can't reach a page)
 - AI test-token sessions are blocked from `/account/users/*`, `/account/tokens/*`, and system-notification management by design (see above), so those pages cannot be browser-verified with the Playwright flow. Verify them offline instead: render the template with Jinja2 using a stub `request`/`user`, assert on the markup, and check computed styles / JS scoring with a local throwaway preview server.
-- Keep such verification scripts in `/tmp` and delete them when done; do not leave render/preview artefacts in the repo.
+- Keep such verification scripts in `/tmp` and delete them when done; do not leave render/preview artefacts in the repo. Create them with the file-editing tool, not a heredoc — long heredocs have been mangled by shell integration.
+- **Port pure math offline before browser round-trips:** geometry, selection and scoring logic (fillet tangents, closest-point tests, start/grid picking) is far faster to debug as a small Python replica in `/tmp` run against the real inputs than by re-capturing screenshots. (Related trap: moving a polygon vertex does *not* move the road edge 1:1 — a fillet arc stops `r·tan(sweep/2)` short of the vertex, so widening a road needs vertices pushed out *and* a smaller radius; and a crude proximity threshold, e.g. `2 × road half-width`, false-positives near a bridge's end fillets — require the closest approach to be well inside both segments.)
 
 ## Front-End: HTML / CSS / JS Conventions
 
