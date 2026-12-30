@@ -75,6 +75,9 @@ services:
       - ./website/static/images/football/crests/wc:/crests/wc:rw
     environment:
       - PYTHONUNBUFFERED=1
+      # Local test stack only: never poll football/feeds/DNS APIs here,
+      # so browser/unit testing does not burn shared rate limits.
+      - BACKEND_PERIODIC_UPDATES_ENABLED=false
       - FEEDS_FETCH_INTERVAL_SECONDS=900
       - FEEDS_RETRY_AFTER_FAILURE_SECONDS=900
       - FEEDS_FAILURE_MODE=none
@@ -121,6 +124,9 @@ services:
       - ./test/config/website_db_server.txt:/website/database/db_server.txt:ro
     environment:
       - PYTHONUNBUFFERED=1
+      # Keep periodic update loops off during tests unless a test opts
+      # back in explicitly via BACKEND_PERIODIC_UPDATES_ENABLED=true.
+      - BACKEND_PERIODIC_UPDATES_ENABLED=false
     command: ["sh", "-c", "python -m unittest discover -s /app/tests && PYTHONPATH=/backend-src python -m unittest discover -s /backend-src/tests"]
     profiles: ["tests"]
 
