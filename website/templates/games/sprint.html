@@ -7,8 +7,8 @@
   <meta name="description" content="Super Sprint: a top-down oval racer. Drive with the cursor keys against three computer rivals, or watch a four-car AI demo.">
   <link rel="canonical" href="https://www.schleising.net/games/sprint/">
   <link rel="icon" type="image/svg+xml" sizes="any" href="/icons/favicon.svg?v1.5.1" />
-  <link rel="stylesheet" href="/css/games/super-sprint.css?v1.0.1">
-  <script defer src="/js/games/super-sprint.js?v1.0.4"></script>
+  <link rel="stylesheet" href="/css/games/super-sprint.css?v1.0.2">
+  <script defer src="/js/games/super-sprint.js?v1.0.14"></script>
 </head>
 <body>
   <canvas id="sprint-canvas" aria-label="Super Sprint race track"></canvas>
@@ -31,6 +31,10 @@
       <div class="sprint-mode-picker" role="group" aria-label="Race mode">
         <button type="button" id="sprint-mode-race" class="sprint-mode-button" aria-pressed="true">Race — you + 3 rivals</button>
         <button type="button" id="sprint-mode-demo" class="sprint-mode-button" aria-pressed="false">Demo — 4 AI cars</button>
+      </div>
+      <div class="sprint-track-picker">
+        <label for="sprint-track-select">Track</label>
+        <select id="sprint-track-select"></select>
       </div>
       <button type="button" id="sprint-start" class="sprint-start-button">Start race</button>
       <p class="sprint-note">Starting goes full screen. Press <strong>Esc</strong> or <strong>P</strong> to pause / exit. Best played on a desktop with a keyboard.</p>

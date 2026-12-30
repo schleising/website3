@@ -1,21 +1,14 @@
-/* Super Sprint: a top-down oval racer in the spirit of the arcade classic.
-   Pure client-side canvas game. Four cars, three laps, one oval track.
+/* Super Sprint: a top-down racer in the spirit of the arcade classic.
+   Pure client-side canvas game. Four cars, three laps, four circuits.
    The player drives with the cursor keys; the other cars are computer
-   controlled. In demo mode all four cars are computer controlled. */
+   controlled. In demo mode all four cars are computer controlled.
+   One circuit crosses over itself: one straight is built as a bridge
+   deck, drawn above the ground-level road beneath it. */
 (function () {
     "use strict";
 
     var WORLD_W = 1600;
     var WORLD_H = 1000;
-    var TRACK_CX = 800;
-    var TRACK_CY = 500;
-    /* Indianapolis-style oval: two long straights, two short straights and
-       four quarter-circle corners. Corner centres sit LONG_HALF / SHORT_HALF
-       in from the middle, so the long straights are 2 * LONG_HALF long, the
-       short straights 2 * SHORT_HALF, and each corner has radius CORNER_R. */
-    var LONG_HALF = 430;
-    var SHORT_HALF = 190;
-    var CORNER_R = 150;
     var ROAD_HALF_WIDTH = 72;
     var KERB_WIDTH = 12;
     var SAMPLE_COUNT = 720;
@@ -42,27 +35,95 @@
     var resultsSummary = document.getElementById("sprint-results-summary");
     var resultsList = document.getElementById("sprint-results-list");
 
-    /* Precompute the centreline as a polyline so cars can be located by
-       nearest sample, which also gives lap progress for free. The oval is
-       walked clockwise starting on the right-hand straight (sample 0, heading
-       south), through the bottom-right, bottom-left, top-left and top-right
-       corners. Corners are flagged so kerbs can be painted on them. */
-    var cornerArc = (Math.PI / 2) * CORNER_R;
-    var trackSegments = [
-        { kind: "straight", x: TRACK_CX + LONG_HALF + CORNER_R, y: TRACK_CY, angle: Math.PI / 2, length: SHORT_HALF },
-        { kind: "corner", cx: TRACK_CX + LONG_HALF, cy: TRACK_CY + SHORT_HALF, theta: 0, length: cornerArc },
-        { kind: "straight", x: TRACK_CX + LONG_HALF, y: TRACK_CY + SHORT_HALF + CORNER_R, angle: Math.PI, length: 2 * LONG_HALF },
-        { kind: "corner", cx: TRACK_CX - LONG_HALF, cy: TRACK_CY + SHORT_HALF, theta: Math.PI / 2, length: cornerArc },
-        { kind: "straight", x: TRACK_CX - LONG_HALF - CORNER_R, y: TRACK_CY + SHORT_HALF, angle: -Math.PI / 2, length: 2 * SHORT_HALF },
-        { kind: "corner", cx: TRACK_CX - LONG_HALF, cy: TRACK_CY - SHORT_HALF, theta: Math.PI, length: cornerArc },
-        { kind: "straight", x: TRACK_CX - LONG_HALF, y: TRACK_CY - SHORT_HALF - CORNER_R, angle: 0, length: 2 * LONG_HALF },
-        { kind: "corner", cx: TRACK_CX + LONG_HALF, cy: TRACK_CY - SHORT_HALF, theta: Math.PI * 1.5, length: cornerArc },
-        { kind: "straight", x: TRACK_CX + LONG_HALF + CORNER_R, y: TRACK_CY - SHORT_HALF, angle: Math.PI / 2, length: SHORT_HALF }
+    /* Circuits are authored as closed polygons of [x, y, cornerRadius]
+       vertices. Every vertex is filleted into a circular corner, so a
+       circuit is just a list of straights and corners of any radius and
+       turn direction, and it always closes. bridgeEdges lists the polygon
+       edges whose straight is built as an elevated bridge deck. */
+    var TRACKS = [
+        { id: "indy", name: "Indy Oval", bridgeEdges: [],
+          vertices: [[1380, 160, 150], [220, 160, 150], [220, 840, 150], [1380, 840, 150]] },
+        { id: "club", name: "Club Circuit", bridgeEdges: [],
+          vertices: [[1290, 150, 130], [1290, 770, 150], [330, 770, 130],
+                     [330, 420, 90], [620, 420, 90], [620, 150, 90]] },
+        { id: "coastal", name: "Coastal", bridgeEdges: [],
+          vertices: [[330, 160, 140], [330, 840, 120], [640, 840, 100],
+                     [640, 380, 100], [950, 380, 100], [950, 840, 120],
+                     [1260, 840, 140], [1260, 160, 130]] },
+        { id: "figure-eight", name: "Figure Eight (bridge)", bridgeEdges: [0],
+          vertices: [[120, 160, 60], [1480, 840, 60], [120, 840, 60], [1480, 160, 60]] }
     ];
+    var currentTrack = TRACKS[0];
+    var pendingTrackId = null;
+    var trackSegments = [];
     var trackLength = 0;
-    for (var s = 0; s < trackSegments.length; s++) {
-        trackSegments[s].start = trackLength;
-        trackLength += trackSegments[s].length;
+    var samples = [];
+    /* Start / finish sits three quarters of the way along the longest
+       ground-level straight that runs clear of any bridge deck, so the
+       grid never starts on a corner or hidden under a deck.
+       startDistance is in track-distance units, startIndex the nearest
+       sample. */
+    var startDistance = 0;
+    var startIndex = 0;
+
+    /* Fillet each polygon vertex into a circular corner, then alternate
+       straight / corner segments. A corner stores its centre, the angle
+       of its first point and a sign (+1 for a right-hand turn, -1 for a
+       left-hand turn), so pointAtDistance can walk either turn direction. */
+    function buildTrackSegments(def) {
+        var n = def.vertices.length;
+        var edges = [];
+        for (var i = 0; i < n; i++) {
+            var a = def.vertices[i];
+            var b = def.vertices[(i + 1) % n];
+            var edgeDx = b[0] - a[0];
+            var edgeDy = b[1] - a[1];
+            var edgeLength = Math.hypot(edgeDx, edgeDy);
+            edges.push({ ux: edgeDx / edgeLength, uy: edgeDy / edgeLength });
+        }
+        var fillets = [];
+        for (var v = 0; v < n; v++) {
+            var u = edges[(v - 1 + n) % n];
+            var w = edges[v];
+            var sweep = Math.atan2(u.ux * w.uy - u.uy * w.ux, u.ux * w.ux + u.uy * w.uy);
+            var radius = def.vertices[v][2];
+            var tangent = radius * Math.tan(Math.abs(sweep) / 2);
+            var startX = def.vertices[v][0] - u.ux * tangent;
+            var startY = def.vertices[v][1] - u.uy * tangent;
+            var sign = sweep >= 0 ? 1 : -1;
+            var heading = Math.atan2(u.uy, u.ux);
+            var normalX = -Math.sin(heading);
+            var normalY = Math.cos(heading);
+            var cx = startX + sign * normalX * radius;
+            var cy = startY + sign * normalY * radius;
+            fillets.push({
+                startX: startX, startY: startY,
+                endX: def.vertices[v][0] + w.ux * tangent,
+                endY: def.vertices[v][1] + w.uy * tangent,
+                cx: cx, cy: cy,
+                phi: Math.atan2(startY - cy, startX - cx),
+                sign: sign, r: radius,
+                length: radius * Math.abs(sweep)
+            });
+        }
+        var built = [];
+        for (var j = 0; j < n; j++) {
+            var prev = fillets[(j - 1 + n) % n];
+            var cur = fillets[j];
+            var straightDx = cur.startX - prev.endX;
+            var straightDy = cur.startY - prev.endY;
+            built.push({
+                kind: "straight", x: prev.endX, y: prev.endY,
+                angle: Math.atan2(straightDy, straightDx),
+                length: Math.hypot(straightDx, straightDy),
+                elevated: def.bridgeEdges.indexOf((j - 1 + n) % n) !== -1
+            });
+            built.push({
+                kind: "corner", cx: cur.cx, cy: cur.cy, phi: cur.phi,
+                sign: cur.sign, r: cur.r, length: cur.length, elevated: false
+            });
+        }
+        return built;
     }
 
     function pointAtDistance(distance) {
@@ -75,25 +136,107 @@
                     return {
                         x: seg.x + Math.cos(seg.angle) * local,
                         y: seg.y + Math.sin(seg.angle) * local,
-                        angle: seg.angle,
-                        corner: false
+                        angle: seg.angle, corner: false, elevated: seg.elevated
                     };
                 }
-                var theta = seg.theta + local / CORNER_R;
+                var phi = seg.phi + seg.sign * local / seg.r;
                 return {
-                    x: seg.cx + CORNER_R * Math.cos(theta),
-                    y: seg.cy + CORNER_R * Math.sin(theta),
-                    angle: theta + Math.PI / 2,
-                    corner: true
+                    x: seg.cx + seg.r * Math.cos(phi),
+                    y: seg.cy + seg.r * Math.sin(phi),
+                    angle: phi + seg.sign * Math.PI / 2, corner: true, elevated: seg.elevated
                 };
             }
         }
         return pointAtDistance(0);
     }
 
-    var samples = [];
-    for (var i = 0; i < SAMPLE_COUNT; i++) {
-        samples.push(pointAtDistance((i / SAMPLE_COUNT) * trackLength));
+    /* Closest points between two straights' centrelines, as the
+       distance plus the parameters s and t (0..1) along each segment
+       (Ericson's segment-segment closest point). */
+    function closestSegmentParams(a, b) {
+        function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+        function dot(x1, y1, x2, y2) { return x1 * x2 + y1 * y2; }
+        var ax = a.x, ay = a.y;
+        var bx = a.x + Math.cos(a.angle) * a.length, by = a.y + Math.sin(a.angle) * a.length;
+        var cx = b.x, cy = b.y;
+        var dx = b.x + Math.cos(b.angle) * b.length, dy = b.y + Math.sin(b.angle) * b.length;
+        var d1x = bx - ax, d1y = by - ay;
+        var d2x = dx - cx, d2y = dy - cy;
+        var rx = ax - cx, ry = ay - cy;
+        var aLen = dot(d1x, d1y, d1x, d1y);
+        var eLen = dot(d2x, d2y, d2x, d2y);
+        var f = dot(d2x, d2y, rx, ry);
+        var s, t;
+        if (aLen <= 1e-12 && eLen <= 1e-12) {
+            return { distance: Math.hypot(rx, ry), s: 0, t: 0 };
+        }
+        if (aLen <= 1e-12) {
+            s = 0; t = clamp01(f / eLen);
+        } else {
+            var c = dot(d1x, d1y, rx, ry);
+            if (eLen <= 1e-12) {
+                t = 0; s = clamp01(-c / aLen);
+            } else {
+                var bCross = dot(d1x, d1y, d2x, d2y);
+                var denom = aLen * eLen - bCross * bCross;
+                s = denom > 1e-12 ? clamp01((bCross * f - c * eLen) / denom) : 0;
+                t = (bCross * s + f) / eLen;
+                if (t < 0) { t = 0; s = clamp01(-c / aLen); }
+                else if (t > 1) { t = 1; s = clamp01((bCross - c) / aLen); }
+            }
+        }
+        return {
+            distance: Math.hypot(ax + s * d1x - (cx + t * d2x), ay + s * d1y - (cy + t * d2y)),
+            s: s, t: t
+        };
+    }
+
+    /* True when a ground-level straight runs beneath a bridge deck, so
+       grid cars placed on it would be hidden under the deck. Only a
+       closest approach well inside both segments counts: straights
+       that merely run past the deck's end fillets come close near an
+       endpoint, not underneath the deck. */
+    function passesUnderBridge(seg) {
+        for (var i = 0; i < trackSegments.length; i++) {
+            var other = trackSegments[i];
+            if (other.kind !== "straight" || !other.elevated) { continue; }
+            var closest = closestSegmentParams(seg, other);
+            if (closest.distance < 2 * ROAD_HALF_WIDTH &&
+                closest.s > 0.05 && closest.s < 0.95 &&
+                closest.t > 0.05 && closest.t < 0.95) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /* Rebuild every piece of track-dependent state: centreline, samples
+       and the pre-rendered grass / furniture canvases. Called at startup
+       and whenever the player picks a different circuit. */
+    function buildTrack(def) {
+        currentTrack = def;
+        trackSegments = buildTrackSegments(def);
+        trackLength = 0;
+        for (var s = 0; s < trackSegments.length; s++) {
+            trackSegments[s].start = trackLength;
+            trackLength += trackSegments[s].length;
+        }
+        samples = [];
+        for (var i = 0; i < SAMPLE_COUNT; i++) {
+            samples.push(pointAtDistance((i / SAMPLE_COUNT) * trackLength));
+        }
+        var longestStraight = null;
+        for (var k = 0; k < trackSegments.length; k++) {
+            var seg = trackSegments[k];
+            if (seg.kind === "straight" && !seg.elevated && !passesUnderBridge(seg) &&
+                (!longestStraight || seg.length > longestStraight.length)) {
+                longestStraight = seg;
+            }
+        }
+        startDistance = longestStraight ? longestStraight.start + longestStraight.length * 0.75 : 0;
+        startIndex = Math.round((startDistance / trackLength) * SAMPLE_COUNT) % SAMPLE_COUNT;
+        grassCanvas = makeGrassBackground();
+        furnitureCanvas = makeFurnitureCanvas();
     }
 
     var view = { scale: 1, offsetX: 0, offsetY: 0, dpr: 1, cssWidth: 0, cssHeight: 0 };
@@ -135,6 +278,26 @@
         return { index: bestIndex, distance: Math.sqrt(bestDistance) };
     }
 
+    /* Locate a car near its previous sample. Searching only a window
+       around the last known index keeps lap progress continuous and, on
+       bridge circuits, stops a car at the crossing being snapped to the
+       road underneath it. */
+    function nearestSampleNear(x, y, centreIndex) {
+        var bestIndex = centreIndex;
+        var bestDistance = Infinity;
+        for (var offset = -48; offset <= 48; offset++) {
+            var index = ((centreIndex + offset) % SAMPLE_COUNT + SAMPLE_COUNT) % SAMPLE_COUNT;
+            var dx = samples[index].x - x;
+            var dy = samples[index].y - y;
+            var distance = dx * dx + dy * dy;
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                bestIndex = index;
+            }
+        }
+        return { index: bestIndex, distance: Math.sqrt(bestDistance) };
+    }
+
     function sampleAt(index) {
         return samples[((index % SAMPLE_COUNT) + SAMPLE_COUNT) % SAMPLE_COUNT];
     }
@@ -159,10 +322,12 @@
     }
 
     /* Track furniture, pre-rendered once onto a transparent offscreen
-       canvas and drawn between the grass and the road: a pit building and
-       grandstand on the straights, trees inside and outside the oval, an
-       infield lake and a small clubhouse. Deterministic so the circuit
-       looks the same on every load. */
+       canvas and drawn between the grass and the road. Built from the
+       current circuit's centreline so it works for every layout: trees
+       scattered clear of the run-off apron, a lake only where the middle
+       of the world is far from the road, and a pit building plus
+       grandstand auto-placed along the longest straight when there is
+       room. Deterministic so a circuit looks the same on every load. */
     function makeFurnitureCanvas() {
         var offscreen = document.createElement("canvas");
         offscreen.width = WORLD_W;
@@ -184,78 +349,124 @@
                 g.fill();
             }
         }
-        /* Infield trees: keep them clear of the run-off apron and the lake. */
+        /* Trees anywhere in the world that is clear of the run-off apron,
+           on both sides of every circuit. */
         var attempts = 0;
         var placed = 0;
-        while (placed < 60 && attempts < 600) {
+        while (placed < 150 && attempts < 2400) {
             attempts++;
-            var x = 340 + next() * 920;
-            var y = 280 + next() * 440;
-            if (nearestSample(x, y).distance < ROAD_HALF_WIDTH + 62) { continue; }
-            if (((x - 800) / 150) * ((x - 800) / 150) + ((y - 500) / 90) * ((y - 500) / 90) < 1) { continue; }
-            drawTree(x, y, 13 + next() * 9);
+            var tx = 26 + next() * (WORLD_W - 52);
+            var ty = 26 + next() * (WORLD_H - 52);
+            if (nearestSample(tx, ty).distance < ROAD_HALF_WIDTH + 48) { continue; }
+            drawTree(tx, ty, 12 + next() * 9);
             placed++;
         }
-        /* Trees outside the oval, along the left and right edges. */
-        for (var side = 0; side < 2; side++) {
-            for (var n = 0; n < 22; n++) {
-                var tx = side === 0 ? 18 + next() * 92 : WORLD_W - 18 - next() * 92;
-                var ty = 170 + next() * 660;
-                drawTree(tx, ty, 12 + next() * 8);
+        /* A lake in the middle of the world, but only on circuits that
+           leave room for one. */
+        if (nearestSample(800, 500).distance > ROAD_HALF_WIDTH + 170) {
+            g.fillStyle = "#3f7fb8";
+            g.beginPath();
+            g.ellipse(800, 500, 120, 62, 0, 0, Math.PI * 2);
+            g.fill();
+            g.fillStyle = "rgba(255,255,255,0.25)";
+            g.beginPath();
+            g.ellipse(770, 482, 55, 18, -0.3, 0, Math.PI * 2);
+            g.fill();
+        }
+        /* Buildings are drawn in a frame centred on the building, x along
+           the straight and y along its normal (positive away from the
+           road for the side being built). */
+        function drawPitBuilding(cx, cy, angle, len, flip) {
+            var f = flip ? -1 : 1;
+            g.save();
+            g.translate(cx, cy);
+            g.rotate(angle);
+            g.fillStyle = "#2f4a66";
+            g.fillRect(-len / 2 - 4, 27 * f - 10, len + 8, 10);
+            g.fillStyle = "#d8dee6";
+            g.fillRect(-len / 2, -21, len, 42);
+            g.fillStyle = "#f4f8fc";
+            for (var w = 0; w * 37 < len - 30; w++) { g.fillRect(-len / 2 + 18 + w * 37, -11 * f - 1, 22, 12); }
+            g.fillStyle = "#5a6675";
+            for (var d = 0; d * 55 < len - 40; d++) { g.fillRect(-len / 2 + 18 + d * 55, 9 * f - 3, 38, 12); }
+            g.fillStyle = "#d0342c";
+            g.fillRect(-30, 24 * f - 10, 60, 10);
+            g.fillStyle = "#ffffff";
+            g.font = "bold 8px sans-serif";
+            g.textAlign = "center";
+            g.textBaseline = "middle";
+            g.fillText("PIT", 0, 18 * f);
+            g.restore();
+        }
+        function drawGrandstand(cx, cy, angle, len, flip) {
+            var f = flip ? -1 : 1;
+            var seatColors = ["#c8d4e0", "#aebfd2", "#93aac2"];
+            var specColors = ["#d0342c", "#e8b62a", "#2f6fd0", "#f4f8fc", "#2f9e5f", "#e67f22"];
+            g.save();
+            g.translate(cx, cy);
+            g.rotate(angle);
+            for (var tier = 0; tier < 3; tier++) {
+                var tierY = (-24 + tier * 12) * f;
+                g.fillStyle = seatColors[tier];
+                g.fillRect(-len / 2, tierY, len, 12);
+                for (var px = -len / 2 + 12; px < len / 2 - 10; px += 9) {
+                    g.fillStyle = specColors[Math.floor(next() * specColors.length)];
+                    g.fillRect(px, tierY + 3, 4, 6);
+                }
+            }
+            g.fillStyle = "#33475e";
+            g.fillRect(-len / 2 - 4, 32 * f - 8, len + 8, 8);
+            g.restore();
+        }
+        /* Set a pit building and a grandstand along long ground-level
+           straights, longest first. A side is used only when the whole
+           building rectangle stays clear of the world edge and of every
+           part of the circuit (other straights pass close on some
+           layouts). */
+        var candidates = [];
+        for (var si = 0; si < trackSegments.length; si++) {
+            var candidate = trackSegments[si];
+            if (candidate.kind === "straight" && !candidate.elevated &&
+                candidate.length >= 340) {
+                candidates.push(candidate);
             }
         }
-        /* Infield lake. */
-        g.fillStyle = "#3f7fb8";
-        g.beginPath();
-        g.ellipse(800, 500, 120, 62, 0, 0, Math.PI * 2);
-        g.fill();
-        g.fillStyle = "rgba(255,255,255,0.25)";
-        g.beginPath();
-        g.ellipse(770, 482, 55, 18, -0.3, 0, Math.PI * 2);
-        g.fill();
-        /* Infield clubhouse. */
-        g.fillStyle = "#e8e2d4";
-        g.fillRect(340, 478, 84, 44);
-        g.fillStyle = "#8a4b2a";
-        g.beginPath();
-        g.moveTo(334, 478);
-        g.lineTo(382, 448);
-        g.lineTo(430, 478);
-        g.closePath();
-        g.fill();
-        g.fillStyle = "#33475e";
-        g.fillRect(352, 492, 14, 16);
-        g.fillRect(392, 492, 14, 16);
-        /* Pit building along the top straight. */
-        g.fillStyle = "#d8dee6";
-        g.fillRect(460, 14, 680, 40);
-        g.fillStyle = "#2f4a66";
-        g.fillRect(452, 8, 696, 12);
-        g.fillStyle = "#f4f8fc";
-        for (var w = 0; w < 18; w++) { g.fillRect(478 + w * 37, 26, 22, 12); }
-        g.fillStyle = "#5a6675";
-        for (var d = 0; d < 12; d++) { g.fillRect(478 + d * 55, 42, 38, 12); }
-        g.fillStyle = "#d0342c";
-        g.fillRect(770, 22, 60, 10);
-        g.fillStyle = "#ffffff";
-        g.font = "bold 8px sans-serif";
-        g.textAlign = "center";
-        g.fillText("PIT", 800, 30);
-        /* Main grandstand along the bottom straight: stepped seating with
-           spectators under a roof. */
-        var seatColors = ["#c8d4e0", "#aebfd2", "#93aac2"];
-        var specColors = ["#d0342c", "#e8b62a", "#2f6fd0", "#f4f8fc", "#2f9e5f", "#e67f22"];
-        for (var tier = 0; tier < 3; tier++) {
-            var ty2 = 950 + tier * 12;
-            g.fillStyle = seatColors[tier];
-            g.fillRect(480, ty2, 640, 12);
-            for (var px = 492; px < 1112; px += 9) {
-                g.fillStyle = specColors[Math.floor(next() * specColors.length)];
-                g.fillRect(px, ty2 + 3, 4, 6);
+        candidates.sort(function (a, b) { return b.length - a.length; });
+        var pitPlaced = false;
+        var standPlaced = false;
+        for (var ci = 0; ci < candidates.length && !(pitPlaced && standPlaced); ci++) {
+            var straight = candidates[ci];
+            var buildLen = Math.min(straight.length - 90, 640);
+            var dirX = Math.cos(straight.angle);
+            var dirY = Math.sin(straight.angle);
+            var normX = Math.cos(straight.angle + Math.PI / 2);
+            var normY = Math.sin(straight.angle + Math.PI / 2);
+            for (var side = 0; side < 2 && !(pitPlaced && standPlaced); side++) {
+                if (side === 0 && pitPlaced) { continue; }
+                if (side === 1 && standPlaced) { continue; }
+                var sign = side === 0 ? 1 : -1;
+                var bx = straight.x + dirX * (45 + buildLen / 2) + normX * sign * 122;
+                var by = straight.y + dirY * (45 + buildLen / 2) + normY * sign * 122;
+                var fits = true;
+                for (var probe = 0; probe < 8; probe++) {
+                    var ax = (probe % 4 === 0 || probe % 4 === 3 ? -1 : 1) * (buildLen / 2 + 6);
+                    var ay = (probe < 4 ? -1 : 1) * 32;
+                    if (probe === 1) { ax = 0; }
+                    if (probe === 5) { ax = 0; }
+                    if (probe === 2) { ay = 0; }
+                    if (probe === 6) { ay = 0; }
+                    var px = bx + dirX * ax + normX * ay;
+                    var py = by + dirY * ax + normY * ay;
+                    if (px < 8 || px > WORLD_W - 8 || py < 8 || py > WORLD_H - 8 ||
+                        nearestSample(px, py).distance < ROAD_HALF_WIDTH + KERB_WIDTH + 2) {
+                        fits = false;
+                    }
+                }
+                if (!fits) { continue; }
+                if (side === 0) { drawPitBuilding(bx, by, straight.angle, buildLen, sign < 0); pitPlaced = true; }
+                else { drawGrandstand(bx, by, straight.angle, buildLen, sign < 0); standPlaced = true; }
             }
         }
-        g.fillStyle = "#33475e";
-        g.fillRect(472, 938, 656, 10);
         return offscreen;
     }
 
@@ -298,7 +509,7 @@
             { back: 32, lateral: 24 }
         ];
         for (var i = 0; i < CAR_DEFS.length; i++) {
-            var spot = sampleAt(-slots[i].back);
+            var spot = sampleAt(startIndex - slots[i].back);
             var position = offsetFromCentre(spot, slots[i].lateral);
             cars.push({
                 def: CAR_DEFS[i],
@@ -307,7 +518,7 @@
                 y: position.y,
                 heading: spot.angle,
                 speed: 0,
-                sampleIndex: SAMPLE_COUNT - slots[i].back,
+                sampleIndex: ((startIndex - slots[i].back) % SAMPLE_COUNT + SAMPLE_COUNT) % SAMPLE_COUNT,
                 lap: 1,
                 finished: false,
                 finishTime: 0,
@@ -361,7 +572,7 @@
         } else {
             car.speed = Math.max(0, car.speed - car.speed * 0.35 * dt - 18 * dt);
         }
-        var located = nearestSample(car.x, car.y);
+        var located = nearestSampleNear(car.x, car.y, car.sampleIndex);
         car.onTrack = located.distance <= ROAD_HALF_WIDTH + 4;
         var limit = car.onTrack ? car.def.maxSpeed : GRASS_MAX_SPEED;
         if (car.speed > limit) {
@@ -373,9 +584,11 @@
         car.x += Math.cos(car.heading) * car.speed * dt;
         car.y += Math.sin(car.heading) * car.speed * dt;
 
-        var found = nearestSample(car.x, car.y);
+        var found = nearestSampleNear(car.x, car.y, car.sampleIndex);
+        var prevFromStart = (car.sampleIndex - startIndex + SAMPLE_COUNT) % SAMPLE_COUNT;
+        var newFromStart = (found.index - startIndex + SAMPLE_COUNT) % SAMPLE_COUNT;
         if (found.distance <= ROAD_HALF_WIDTH + 4 &&
-            car.sampleIndex > SAMPLE_COUNT - 40 && found.index < 40 && !car.finished &&
+            prevFromStart > SAMPLE_COUNT - 40 && newFromStart < 40 && !car.finished &&
             now - car.lastCrossAt > 3) {
             car.lastCrossAt = now;
             car.lapStartedAt = now;
@@ -433,18 +646,65 @@
         var rest = seconds - minutes * 60;
         return minutes + ":" + (rest < 10 ? "0" : "") + rest.toFixed(1);
     }
-    function traceCentreline() {
+    /* Stroke each contiguous run of samples with the given elevation
+       flag as its own path, so the ground road and the bridge deck can
+       be drawn in separate passes with ground cars in between. */
+    function traceRuns(elevated) {
         ctx.beginPath();
-        ctx.moveTo(samples[0].x, samples[0].y);
-        for (var i = 1; i <= SAMPLE_COUNT; i++) {
+        var inRun = false;
+        for (var i = 0; i <= SAMPLE_COUNT; i++) {
             var s = sampleAt(i);
-            ctx.lineTo(s.x, s.y);
+            if (s.elevated !== elevated) {
+                inRun = false;
+                continue;
+            }
+            if (!inRun) {
+                ctx.moveTo(s.x, s.y);
+                inRun = true;
+            } else {
+                ctx.lineTo(s.x, s.y);
+            }
         }
-        ctx.closePath();
+    }
+
+    function traceEdgeRun(elevated, offset) {
+        ctx.beginPath();
+        var inRun = false;
+        for (var i = 0; i <= SAMPLE_COUNT; i++) {
+            var s = sampleAt(i);
+            if (s.elevated !== elevated) {
+                inRun = false;
+                continue;
+            }
+            var nx = Math.cos(s.angle + Math.PI / 2);
+            var ny = Math.sin(s.angle + Math.PI / 2);
+            if (!inRun) {
+                ctx.moveTo(s.x + nx * offset, s.y + ny * offset);
+                inRun = true;
+            } else {
+                ctx.lineTo(s.x + nx * offset, s.y + ny * offset);
+            }
+        }
+    }
+
+    /* First and last samples of each elevated run, for the support piers. */
+    function elevatedRuns() {
+        var runs = [];
+        var current = null;
+        for (var i = 0; i <= SAMPLE_COUNT; i++) {
+            var s = sampleAt(i);
+            if (s.elevated) {
+                if (!current) { current = { first: s, last: s }; runs.push(current); }
+                else { current.last = s; }
+            } else {
+                current = null;
+            }
+        }
+        return runs;
     }
 
     function drawStartLine() {
-        var start = samples[0];
+        var start = sampleAt(startIndex);
         ctx.save();
         ctx.translate(start.x, start.y);
         ctx.rotate(start.angle);
@@ -458,23 +718,23 @@
         ctx.restore();
     }
 
-    /* Red/white rumble strips flanking each corner: one on the outside of
-       the corner and one at the apex. The track runs clockwise, so the apex
-       side is the right-hand side of the heading. Blocks alternate colour
-       every few samples for the classic striped look. */
-    function drawCornerKerbs() {
+    /* Rumble strips flanking each corner, one on each side. Ground
+       corners get red/white; bridge corners get yellow/black. Blocks
+       alternate colour every few samples for the striped look. */
+    function drawCornerKerbs(elevated) {
         var offset = ROAD_HALF_WIDTH + KERB_WIDTH / 2;
         ctx.lineWidth = KERB_WIDTH;
         ctx.lineCap = "butt";
         for (var i = 0; i < SAMPLE_COUNT; i++) {
             var a = samples[i];
             var b = sampleAt(i + 1);
+            if (a.elevated !== elevated || b.elevated !== elevated) { continue; }
             if (!a.corner && !b.corner) { continue; }
             var angle = (a.angle + b.angle) / 2;
             var rightX = -Math.sin(angle);
             var rightY = Math.cos(angle);
             var block = Math.floor(i / 11) % 2 === 0;
-            var color = block ? "#d0342c" : "#f4f8fc";
+            var color = elevated ? (block ? "#e8b62a" : "#182338") : (block ? "#d0342c" : "#f4f8fc");
             for (var side = -1; side <= 1; side += 2) {
                 ctx.strokeStyle = color;
                 ctx.beginPath();
@@ -485,44 +745,79 @@
         }
     }
 
-    function traceEdge(offset) {
-        ctx.beginPath();
-        for (var i = 0; i <= SAMPLE_COUNT; i++) {
-            var s = sampleAt(i);
-            var nx = Math.cos(s.angle + Math.PI / 2);
-            var ny = Math.sin(s.angle + Math.PI / 2);
-            if (i === 0) { ctx.moveTo(s.x + nx * offset, s.y + ny * offset); }
-            else { ctx.lineTo(s.x + nx * offset, s.y + ny * offset); }
-        }
-        ctx.closePath();
-    }
-
-    function drawTrack() {
+    function drawGroundTrack() {
         ctx.drawImage(grassCanvas, 0, 0);
         ctx.drawImage(furnitureCanvas, 0, 0);
-        /* Gravel run-off apron around the whole circuit, under the kerbs. */
-        traceCentreline();
+        /* Gravel run-off apron around the ground-level circuit, under
+           the kerbs. The bridge deck has no apron of its own. */
+        traceRuns(false);
         ctx.strokeStyle = "#b3a68f";
         ctx.lineWidth = ROAD_HALF_WIDTH * 2 + 26;
         ctx.lineJoin = "round";
         ctx.stroke();
-        drawCornerKerbs();
-        traceCentreline();
+        drawCornerKerbs(false);
+        traceRuns(false);
         ctx.strokeStyle = "#2f333a";
         ctx.lineWidth = ROAD_HALF_WIDTH * 2;
         ctx.stroke();
-        traceEdge(ROAD_HALF_WIDTH - 3);
+        traceEdgeRun(false, ROAD_HALF_WIDTH - 3);
         ctx.strokeStyle = "#f4f8fc";
         ctx.lineWidth = 3;
         ctx.stroke();
-        traceEdge(-(ROAD_HALF_WIDTH - 3));
+        traceEdgeRun(false, -(ROAD_HALF_WIDTH - 3));
         ctx.stroke();
         drawStartLine();
         drawStartGantry();
     }
 
+    /* The bridge: support piers, a soft shadow, a lighter concrete deck,
+       edge lines, kerbs and parapets. Drawn after the ground cars so the
+       deck passes over them, and the bridge cars are drawn after it. */
+    function drawBridge() {
+        var runs = elevatedRuns();
+        if (runs.length === 0) { return; }
+        for (var r = 0; r < runs.length; r++) {
+            var ends = [runs[r].first, runs[r].last];
+            for (var e = 0; e < ends.length; e++) {
+                var s = ends[e];
+                var nx = Math.cos(s.angle + Math.PI / 2);
+                var ny = Math.sin(s.angle + Math.PI / 2);
+                for (var side = -1; side <= 1; side += 2) {
+                    ctx.fillStyle = "#4a5058";
+                    ctx.fillRect(s.x + nx * (ROAD_HALF_WIDTH - 6) * side - 5,
+                                 s.y + ny * (ROAD_HALF_WIDTH - 6) * side + 4, 10, 26);
+                }
+            }
+        }
+        ctx.save();
+        ctx.translate(5, 9);
+        traceRuns(true);
+        ctx.strokeStyle = "rgba(0,0,0,0.35)";
+        ctx.lineWidth = ROAD_HALF_WIDTH * 2;
+        ctx.lineJoin = "round";
+        ctx.stroke();
+        ctx.restore();
+        traceRuns(true);
+        ctx.strokeStyle = "#454b54";
+        ctx.lineWidth = ROAD_HALF_WIDTH * 2;
+        ctx.stroke();
+        drawCornerKerbs(true);
+        traceEdgeRun(true, ROAD_HALF_WIDTH - 3);
+        ctx.strokeStyle = "#f4f8fc";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        traceEdgeRun(true, -(ROAD_HALF_WIDTH - 3));
+        ctx.stroke();
+        traceEdgeRun(true, ROAD_HALF_WIDTH + 7);
+        ctx.strokeStyle = "#8a95a3";
+        ctx.lineWidth = 6;
+        ctx.stroke();
+        traceEdgeRun(true, -(ROAD_HALF_WIDTH + 7));
+        ctx.stroke();
+    }
+
     function drawStartGantry() {
-        var s = samples[0];
+        var s = sampleAt(startIndex);
         var half = ROAD_HALF_WIDTH + 9;
         ctx.save();
         ctx.translate(s.x, s.y);
@@ -536,6 +831,9 @@
         ctx.font = "bold 11px sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
+        /* Heading west would mirror the text, so flip it back; the
+           gantry bar is symmetric, so a half turn changes nothing. */
+        if (Math.cos(s.angle) < 0) { ctx.rotate(Math.PI); }
         ctx.fillText("START / FINISH", 0, 1);
         ctx.restore();
     }
@@ -579,10 +877,14 @@
         ctx.fillStyle = "#1e3a24";
         ctx.fillRect(-view.offsetX / view.scale, -view.offsetY / view.scale,
             view.cssWidth / view.scale, view.cssHeight / view.scale);
-        drawTrack();
+        drawGroundTrack();
         var ordered = cars.slice().sort(function (a, b) { return a.index - b.index; });
         for (var i = 0; i < ordered.length; i++) {
-            drawCar(ordered[i]);
+            if (!sampleAt(ordered[i].sampleIndex).elevated) { drawCar(ordered[i]); }
+        }
+        drawBridge();
+        for (var j = 0; j < ordered.length; j++) {
+            if (sampleAt(ordered[j].sampleIndex).elevated) { drawCar(ordered[j]); }
         }
     }
 
@@ -621,7 +923,19 @@
         }
     }
 
+    function trackById(id) {
+        for (var i = 0; i < TRACKS.length; i++) {
+            if (TRACKS[i].id === id) { return TRACKS[i]; }
+        }
+        return null;
+    }
+
     function startRace() {
+        if (pendingTrackId) {
+            var pending = trackById(pendingTrackId);
+            pendingTrackId = null;
+            if (pending && pending !== currentTrack) { buildTrack(pending); }
+        }
         resetCars();
         raceTime = 0;
         standingsTimer = 0;
@@ -763,8 +1077,26 @@
     document.getElementById("sprint-restart").addEventListener("click", startRace);
     document.getElementById("sprint-race-again").addEventListener("click", startRace);
 
-    grassCanvas = makeGrassBackground();
-    furnitureCanvas = makeFurnitureCanvas();
+    var trackSelect = document.getElementById("sprint-track-select");
+    for (var ti = 0; ti < TRACKS.length; ti++) {
+        var option = document.createElement("option");
+        option.value = TRACKS[ti].id;
+        option.textContent = TRACKS[ti].name;
+        trackSelect.appendChild(option);
+    }
+    var initialTrack = trackById(new URLSearchParams(window.location.search).get("track")) || TRACKS[0];
+    trackSelect.value = initialTrack.id;
+    trackSelect.addEventListener("change", function () {
+        var picked = trackById(trackSelect.value);
+        if (!picked) { return; }
+        if (gameState === "racing" || gameState === "countdown") {
+            pendingTrackId = picked.id;
+        } else if (picked !== currentTrack) {
+            buildTrack(picked);
+            resetCars();
+        }
+    });
+    buildTrack(initialTrack);
     setMode(mode);
     resetCars();
     resize();

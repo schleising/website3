@@ -156,6 +156,30 @@ body:fullscreen {
     color: #ffffff;
 }
 
+.sprint-track-picker {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    margin-bottom: 1.25rem;
+}
+
+.sprint-track-picker label {
+    font-weight: 700;
+}
+
+.sprint-track-picker select {
+    padding: 0.5rem 0.75rem;
+    font: inherit;
+    color: #f4f8fc;
+    background: #2a5b90;
+    border: 0.125rem solid #6ea3d8;
+    border-radius: 0.5rem;
+    cursor: pointer;
+}
+
+
 .sprint-start-button {
     display: block;
     margin: 0 auto 1.25rem;
