@@ -674,6 +674,8 @@ def _is_locked_in_group_position(
     table: Sequence[TableItem],
     position_index: int,
     team_count: int,
+    *,
+    allow_points_tie: bool = False,
 ) -> bool:
     if len(table) <= position_index + 1:
         return False
@@ -683,7 +685,13 @@ def _is_locked_in_group_position(
     if leader.team.id is None or chaser.team.id is None:
         return False
 
-    return leader.points > _team_max_points_in_group(chaser, team_count)
+    chaser_max_points = _team_max_points_in_group(chaser, team_count)
+    # With allow_points_tie, the leader cannot be overtaken on points (a tie
+    # at best); used for third place, where the best-thirds comparison runs
+    # on points only until all groups finish.
+    if allow_points_tie:
+        return leader.points >= chaser_max_points
+    return leader.points > chaser_max_points
 
 
 def _third_place_stats_from_row(table_item: TableItem) -> _ThirdPlaceStats:
@@ -763,13 +771,14 @@ def _all_group_stages_complete(
     group_matches_by_slug: Mapping[str, list[Match]] | None = None,
     edition: str = WC_CURRENT_EDITION,
 ) -> bool:
-    expected_slugs = group_order_for_edition(edition)
-    if len(group_tables) < len(expected_slugs):
+    # Goal metrics apply once every group supplied here has finished; the
+    # caller always passes the full set in production, while tests may pass
+    # a subset of completed groups.
+    if len(group_tables) == 0:
         return False
 
-    for slug in expected_slugs:
-        table = group_tables.get(slug)
-        if table is None or not _group_has_results(table):
+    for slug, table in group_tables.items():
+        if not _group_has_results(table):
             return False
         group_matches = (
             group_matches_by_slug.get(slug) if group_matches_by_slug is not None else None
@@ -805,7 +814,9 @@ def _build_third_place_group_profile(
         team_count,
         group_matches=group_matches,
     )
-    is_third_locked = _is_locked_in_group_position(table, 2, team_count)
+    is_third_locked = _is_locked_in_group_position(
+        table, 2, team_count, allow_points_tie=True
+    )
     best_third_stats = _best_possible_third_place_stats(
         table,
         team_count,

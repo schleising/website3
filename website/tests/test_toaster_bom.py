@@ -19,8 +19,8 @@ class ToasterFilesTests(unittest.TestCase):
     def test_index_is_standalone_and_uses_relative_assets(self) -> None:
         html = (TOASTER_DIR / "index.html").read_text(encoding="utf-8")
         self.assertIn("Tree Viewer", html)
-        self.assertIn('src="./app.js"', html)
-        self.assertIn('href="./styles.css"', html)
+        self.assertRegex(html, r'src="\./app\.js(?:\?v[^"]*)?"')
+        self.assertRegex(html, r'href="\./styles\.css(?:\?v[^"]*)?"')
         self.assertIn("noindex", html)
         self.assertNotIn('href="/"', html)
         self.assertNotIn("home-card", html)

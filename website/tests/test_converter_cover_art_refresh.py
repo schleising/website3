@@ -2,7 +2,13 @@
 
 from __future__ import annotations
 
+import sys
 import unittest
+from pathlib import Path
+
+WEBSITE_ROOT = Path(__file__).resolve().parents[1]
+if str(WEBSITE_ROOT) not in sys.path:
+    sys.path.insert(0, str(WEBSITE_ROOT))
 
 from tools.converter.cover_art_runtime import source_path_matching_cover_art
 
