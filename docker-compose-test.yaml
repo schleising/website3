@@ -99,7 +99,9 @@ services:
       start_period: 10s
 
   feed-tests:
-    build: fastapi
+    build:
+      context: .
+      dockerfile: test/feed-tests/Dockerfile
     depends_on:
       mongodb:
         condition: service_healthy
@@ -111,6 +113,10 @@ services:
       # package must also exist at /website.
       - ./website:/website:ro
       - ./backend/src:/backend-src:ro
+      # Backend code opens 'src/database/db_server.txt' relative to cwd
+      # (as in the backend service, which mounts ./backend/src:/src), so
+      # expose it at /src too; /backend-src remains the PYTHONPATH target.
+      - ./backend/src:/src:ro
       - ./test/config/website_db_server.txt:/app/database/db_server.txt:ro
       - ./test/config/website_db_server.txt:/website/database/db_server.txt:ro
     environment:
