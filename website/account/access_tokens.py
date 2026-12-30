@@ -115,8 +115,6 @@ def hash_token_secret(secret: str) -> str:
 def parse_access_token(full_token: str) -> tuple[str, str] | None:
     """Split a presented token into ``(token_id, secret)`` or return None."""
 
-    if not isinstance(full_token, str):
-        return None
     match = ACCESS_TOKEN_PATTERN.match(full_token.strip())
     if match is None:
         return None

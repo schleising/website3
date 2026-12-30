@@ -267,15 +267,6 @@ def _season_for_edition(edition: str) -> Season:
     )
 
 
-def _raw_fixture_key(raw_match: dict[str, Any]) -> frozenset[str]:
-    return frozenset(
-        {
-            str(raw_match.get("team1", "")).strip().casefold(),
-            str(raw_match.get("team2", "")).strip().casefold(),
-        }
-    )
-
-
 def _normalize_knockout_replays(raw_matches: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Keep both drawn ties and replays; tag replay legs for display and knockout views."""
     normalized: list[dict[str, Any]] = []

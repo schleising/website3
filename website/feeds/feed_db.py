@@ -3469,7 +3469,7 @@ async def import_opml(
         if category_created:
             created_category_names.add(category_doc.name)
 
-        subscription_doc, created_subscription = await create_or_update_subscription(
+        _, created_subscription = await create_or_update_subscription(
             user_id=user_id,
             normalized_url=normalized_url,
             source_title=title,
@@ -4502,7 +4502,7 @@ async def get_feed_stats(user_id: str, window_days: int = 30) -> FeedStatsRespon
 
         feed_row = FeedStatsRow(
             scope_id=str(feed_id),
-            name=resolve_source_display_title(source_doc) if isinstance(source_doc, dict) else "Feed",
+            name=resolve_source_display_title(source_doc),
             category_id=str(category_id) if isinstance(category_id, ObjectId) else None,
             category_name=category_doc.name if category_doc is not None else None,
             articles_total=articles_total,

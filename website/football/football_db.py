@@ -33,8 +33,8 @@ FORM_RESULT_CLASS = {
     "L": "form-loss",
 }
 FIRST_PREMIER_LEAGUE_SEASON_START_YEAR = 1992
-TEAM_CACHE: list[Team] = []
-TEAM_CACHE_INITIALISED = False
+_team_cache: list[Team] = []
+_team_cache_initialised = False
 SUBSCRIPTION_DOCUMENT_SORT = [("updated_at", DESCENDING), ("created_at", DESCENDING)]
 _SEASON_KEYS_CACHE_TTL_SECONDS = 300.0
 _H2H_MATCH_CACHE_TTL_SECONDS = 180.0
@@ -348,19 +348,19 @@ async def _load_all_teams_from_matches() -> list[Team]:
 
 
 async def initialise_teams_cache() -> None:
-    global TEAM_CACHE_INITIALISED, TEAM_CACHE
+    global _team_cache_initialised, _team_cache
 
-    if TEAM_CACHE_INITIALISED:
+    if _team_cache_initialised:
         return
 
-    TEAM_CACHE = await _load_all_teams_from_tables()
+    _team_cache = await _load_all_teams_from_tables()
 
-    if len(TEAM_CACHE) == 0:
+    if len(_team_cache) == 0:
         logging.warning("Team cache table preload returned no teams, falling back to match collections")
-        TEAM_CACHE = await _load_all_teams_from_matches()
+        _team_cache = await _load_all_teams_from_matches()
 
-    TEAM_CACHE_INITIALISED = True
-    logging.info(f"Football team cache initialised with {len(TEAM_CACHE)} teams")
+    _team_cache_initialised = True
+    logging.info(f"Football team cache initialised with {len(_team_cache)} teams")
 
 
 async def retreive_matches(
@@ -470,11 +470,11 @@ async def retreive_head_to_head_matches_by_id(
 
 
 async def retreive_all_teams() -> list[Team]:
-    if not TEAM_CACHE_INITIALISED:
+    if not _team_cache_initialised:
         await initialise_teams_cache()
 
     # Return a shallow copy to avoid accidental caller mutation of cache state.
-    return TEAM_CACHE.copy()
+    return _team_cache.copy()
 
 
 async def retreive_team_primary_colours(team_ids: list[int]) -> dict[int, str]:

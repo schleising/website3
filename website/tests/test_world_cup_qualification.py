@@ -437,7 +437,7 @@ class WorldCupBestThirdQualificationTests(unittest.TestCase):
         self.assertEqual(locked_third[2].position_label, "Q")
 
     def test_third_place_comparison_ignores_goal_difference_until_enabled(self) -> None:
-        from website.football.world_cup_db import _third_place_stats_are_better
+        from website.football.world_cup_db import third_place_stats_are_better
 
         rival = _ThirdPlaceStats(points=4, goal_difference=5, goals_for=3, team_name="Rival")
         candidate = _ThirdPlaceStats(
@@ -445,14 +445,14 @@ class WorldCupBestThirdQualificationTests(unittest.TestCase):
         )
 
         self.assertFalse(
-            _third_place_stats_are_better(
+            third_place_stats_are_better(
                 rival,
                 candidate,
                 use_goal_metrics=False,
             )
         )
         self.assertTrue(
-            _third_place_stats_are_better(
+            third_place_stats_are_better(
                 rival,
                 candidate,
                 use_goal_metrics=True,

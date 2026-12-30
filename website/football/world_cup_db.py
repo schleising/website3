@@ -698,7 +698,7 @@ def _third_place_stats_from_row(table_item: TableItem) -> _ThirdPlaceStats:
     )
 
 
-def _third_place_stats_are_better(
+def third_place_stats_are_better(
     left: _ThirdPlaceStats,
     right: _ThirdPlaceStats,
     *,

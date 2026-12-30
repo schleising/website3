@@ -1460,7 +1460,7 @@ def team_is_confirmed(team: Team) -> bool:
     if team.id is None:
         return False
 
-    if not isinstance(team.id, int) or team.id <= 0:
+    if team.id <= 0:
         return False
 
     display_name = team.display_name.strip().casefold()

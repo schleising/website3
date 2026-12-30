@@ -952,12 +952,9 @@ class DatabaseTools:
         )
 
         # Convert the list of FileData objects to a list of file paths
-        if db_file is not None:
-            file_data_list = [FileData.model_validate(data) async for data in db_file]
+        file_data_list = [FileData.model_validate(data) async for data in db_file]
 
-            return sorted(file_data_list, key=lambda file_data: file_data.backend_name)
-
-        return None
+        return sorted(file_data_list, key=lambda file_data: file_data.backend_name)
 
     async def get_statistics(self) -> StatisticsMessage:
         """Return library totals, recomputed at most every 30 seconds.

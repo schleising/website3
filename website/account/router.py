@@ -223,22 +223,6 @@ def _prune_signup_attempts(now_ts: float, attempts: deque[float]) -> None:
         attempts.popleft()
 
 
-def _is_signup_rate_limited(request: Request) -> bool:
-    now_ts = time()
-    ip = _client_ip(request)
-    attempts = signup_attempts_by_ip.setdefault(ip, deque())
-    _prune_signup_attempts(now_ts, attempts)
-    return len(attempts) >= SIGNUP_MAX_ATTEMPTS_PER_WINDOW
-
-
-def _record_signup_attempt(request: Request) -> None:
-    now_ts = time()
-    ip = _client_ip(request)
-    attempts = signup_attempts_by_ip.setdefault(ip, deque())
-    _prune_signup_attempts(now_ts, attempts)
-    attempts.append(now_ts)
-
-
 def _is_bot_like_create_submission(website: str, form_loaded_at: str) -> bool:
     # Honeypot should stay empty for human users.
     if website.strip() != "":
@@ -2092,7 +2076,7 @@ async def access_denied_page(
 @account_router.get("/protected", response_model=None)
 @account_router.get("/protected/", response_model=None)
 async def protected(request: Request):
-    user: User = request.state.user
+    user: User | None = request.state.user
     if user is not None:
         # User has no admin flag; user management access (can_use_tools)
         # is the closest existing "admin" concept.

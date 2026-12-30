@@ -48,7 +48,7 @@ def _cached_successful_hostname_resolution(
     resolved_addresses: list[ipaddress.IPv4Address | ipaddress.IPv6Address] = []
 
     for _family, _socktype, _proto, _canonname, sockaddr in address_info:
-        if not isinstance(sockaddr, tuple) or len(sockaddr) == 0:
+        if len(sockaddr) == 0:
             continue
 
         host_value = str(sockaddr[0]).strip()
@@ -223,7 +223,7 @@ def parse_opml_entries(opml_bytes: bytes) -> tuple[list[tuple[str, str, str]], l
     def matches_tag(element: ET.Element, local_name: str) -> bool:
         """Return True when an element tag matches a local name, with namespace support."""
 
-        if not isinstance(element.tag, str):
+        if not hasattr(element.tag, "rsplit"):
             return False
 
         return element.tag.rsplit("}", 1)[-1].lower() == local_name.lower()

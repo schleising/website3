@@ -241,7 +241,7 @@ class AccessTokenGenerationTests(unittest.TestCase):
         self.assertIsNone(parse_access_token(""))
 
     def test_stored_document_contains_only_hash(self) -> None:
-        full_token, token_id, secret = generate_access_token()
+        _, token_id, secret = generate_access_token()
         secret_hash = hash_token_secret(secret)
         self.assertNotEqual(secret_hash, secret)
         self.assertTrue(

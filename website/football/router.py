@@ -584,17 +584,6 @@ def _build_all_matches_jump_targets(
     return (current_anchor, month_targets)
 
 
-def _has_today_matches(matches: list) -> bool:
-    today_date = datetime.now(tz=LONDON_TZ).date()
-
-    for match in matches:
-        match_datetime = match.local_date if match.local_date is not None else match.utc_date
-        if match_datetime.date() == today_date:
-            return True
-
-    return False
-
-
 async def _build_football_season_context(
     request: Request,
     requested_season_key: str | None,
@@ -1369,12 +1358,6 @@ async def get_stats_page(
                     query_errors.append(f"{dataset_label}: {query_result}")
                     continue
 
-                if not isinstance(query_result, FootballHistoryResponseEnvelope):
-                    query_errors.append(
-                        f"{dataset_label}: History API returned an unexpected response."
-                    )
-                    continue
-
                 envelopes[dataset_label] = query_result
 
             aggregate_envelope = envelopes.get("Aggregate stats")
@@ -1419,11 +1402,7 @@ async def get_stats_page(
                 if h2h_metadata is not None:
                     h2h_query_ms = h2h_metadata.query_execution_time_ms
 
-                if (
-                    len(h2h_rows) > 0
-                    and isinstance(h2h_rows[0], dict)
-                    and h2h_rows[0].get("record_type") == "summary"
-                ):
+                if len(h2h_rows) > 0 and h2h_rows[0].get("record_type") == "summary":
                     h2h_summary = h2h_rows[0]
                     h2h_result_rows = _format_history_match_rows(h2h_rows[1:])
                 else:

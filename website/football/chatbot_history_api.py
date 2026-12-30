@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 from datetime import UTC, datetime
 from time import perf_counter
+from typing import assert_never
 
 import bcrypt
 
@@ -790,7 +791,7 @@ async def query_football_history(
             case "get_aggregate_stats":
                 data, data_disclaimer = await _build_aggregate_stats_data(payload, season_keys)
             case _:
-                raise ValueError("Unsupported action.")
+                assert_never(payload.request.action.value)
 
         elapsed_ms = int((perf_counter() - start_time) * 1000)
 
