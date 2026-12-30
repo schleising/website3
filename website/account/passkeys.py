@@ -86,8 +86,7 @@ def registration_options_as_dict(
     exclude_credential_ids: list[str],
 ) -> dict[str, Any]:
     exclude_credentials = [
-        PublicKeyCredentialDescriptor(id=b64url_to_bytes(credential_id))
-        for credential_id in exclude_credential_ids
+        PublicKeyCredentialDescriptor(id=b64url_to_bytes(credential_id)) for credential_id in exclude_credential_ids
     ]
 
     options = generate_registration_options(
@@ -114,8 +113,7 @@ def authentication_options_as_dict(
     credential_ids: list[str],
 ) -> dict[str, Any]:
     allow_credentials = [
-        PublicKeyCredentialDescriptor(id=b64url_to_bytes(credential_id))
-        for credential_id in credential_ids
+        PublicKeyCredentialDescriptor(id=b64url_to_bytes(credential_id)) for credential_id in credential_ids
     ]
 
     options = generate_authentication_options(

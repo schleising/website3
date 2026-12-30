@@ -10,18 +10,12 @@ from ..database.database import Database
 mongodb = Database()
 mongodb.set_database("feeds_database")
 
-feed_sources_collection: AsyncIOMotorCollection[dict[str, Any]] | None = mongodb.get_collection(
-    "feed_sources"
-)
-feed_articles_collection: AsyncIOMotorCollection[dict[str, Any]] | None = mongodb.get_collection(
-    "feed_articles"
-)
+feed_sources_collection: AsyncIOMotorCollection[dict[str, Any]] | None = mongodb.get_collection("feed_sources")
+feed_articles_collection: AsyncIOMotorCollection[dict[str, Any]] | None = mongodb.get_collection("feed_articles")
 user_feed_subscriptions_collection: AsyncIOMotorCollection[dict[str, Any]] | None = mongodb.get_collection(
     "user_feed_subscriptions"
 )
-feed_categories_collection: AsyncIOMotorCollection[dict[str, Any]] | None = mongodb.get_collection(
-    "feed_categories"
-)
+feed_categories_collection: AsyncIOMotorCollection[dict[str, Any]] | None = mongodb.get_collection("feed_categories")
 user_article_states_collection: AsyncIOMotorCollection[dict[str, Any]] | None = mongodb.get_collection(
     "user_article_states"
 )

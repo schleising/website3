@@ -37,9 +37,7 @@ def _copy_collection(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(
-        description="Seed local test Mongo with World Cup data copied from macmini2."
-    )
+    parser = argparse.ArgumentParser(description="Seed local test Mongo with World Cup data copied from macmini2.")
     parser.add_argument(
         "--source-host",
         default=DEFAULT_SOURCE_HOST,

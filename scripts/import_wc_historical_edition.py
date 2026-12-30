@@ -65,11 +65,7 @@ def import_edition(
     drop_existing: bool,
 ) -> tuple[int, int]:
     matches_collection = database[f"wc_matches_{edition}"]
-    standings_collection = (
-        database[f"wc_standings_{edition}"]
-        if edition_has_group_stage(edition)
-        else None
-    )
+    standings_collection = database[f"wc_standings_{edition}"] if edition_has_group_stage(edition) else None
     return write_edition_to_mongo(
         edition,
         matches_collection=matches_collection,
@@ -79,12 +75,8 @@ def import_edition(
 
 
 def main() -> int:
-    historical_editions = [
-        edition for edition in WC_OPENFOOTBALL_EDITIONS if edition != LIVE_EDITION
-    ]
-    parser = argparse.ArgumentParser(
-        description="Import historical World Cup editions from openfootball."
-    )
+    historical_editions = [edition for edition in WC_OPENFOOTBALL_EDITIONS if edition != LIVE_EDITION]
+    parser = argparse.ArgumentParser(description="Import historical World Cup editions from openfootball.")
     parser.add_argument(
         "edition",
         nargs="?",
@@ -117,11 +109,7 @@ def main() -> int:
     if args.edition is None:
         parser.error("edition is required (year or 'all')")
 
-    mongo_uri = (
-        args.mongo_uri
-        if args.mongo_uri is not None
-        else f"mongodb://{args.host}:27017"
-    )
+    mongo_uri = args.mongo_uri if args.mongo_uri is not None else f"mongodb://{args.host}:27017"
 
     client = MongoClient(mongo_uri, serverSelectionTimeoutMS=10_000)
     client.admin.command("ping")
@@ -149,9 +137,7 @@ def main() -> int:
 
         summary = f"Imported {match_count} matches into {collection_name}"
         if standings_count > 0:
-            summary += (
-                f" and {standings_count} group standings into wc_standings_{edition}"
-            )
+            summary += f" and {standings_count} group standings into wc_standings_{edition}"
         print(summary)
 
     if len(failures) > 0:

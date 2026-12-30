@@ -46,9 +46,7 @@ converter_router = APIRouter(prefix="/converter")
 @converter_router.get("/", response_class=HTMLResponse)
 async def converter(request: Request):
     logging.info("Converter page requested")
-    return TEMPLATES.TemplateResponse(
-        request, "tools/converter/converter.html", {"request": request}
-    )
+    return TEMPLATES.TemplateResponse(request, "tools/converter/converter.html", {"request": request})
 
 
 @converter_router.get("/art/{cache_key:path}", response_model=None)
@@ -104,25 +102,16 @@ def _text_field(payload: Mapping[str, Any], key: str) -> str:
 
 
 def _cover_art_refresh_target_ok(cache_key: str, filename: str) -> bool:
-    if (
-        cache_key == ""
-        or filename == ""
-        or len(cache_key) > 300
-        or len(filename) > 512
-    ):
+    if cache_key == "" or filename == "" or len(cache_key) > 300 or len(filename) > 512:
         return False
     if any(token in cache_key for token in ("..", "/", "\\", "\x00")):
         return False
     if any(character.isspace() for character in cache_key):
         return False
-    return not (
-        any(token in filename for token in ("/", "\\", "\x00")) or filename in {".", ".."}
-    )
+    return not (any(token in filename for token in ("/", "\\", "\x00")) or filename in {".", ".."})
 
 
-async def _cover_art_refresh_result(
-    cache_key: str, filename: str
-) -> CoverArtUpdatedData:
+async def _cover_art_refresh_result(cache_key: str, filename: str) -> CoverArtUpdatedData:
     """Look up the stored path and force a new poster resolve."""
     art_logger = logging.getLogger("converter.cover_art")
     if not _cover_art_refresh_target_ok(cache_key, filename):
@@ -133,13 +122,9 @@ async def _cover_art_refresh_result(
             error="Invalid cover art refresh request.",
         )
 
-    source_path = await database_tools.find_source_path_for_cover_art(
-        cache_key, filename
-    )
+    source_path = await database_tools.find_source_path_for_cover_art(cache_key, filename)
     if source_path is None:
-        art_logger.info(
-            "Cover art refresh missed key=%s file=%s", cache_key, filename
-        )
+        art_logger.info("Cover art refresh missed key=%s file=%s", cache_key, filename)
         return CoverArtUpdatedData(
             filename=filename,
             cover_art_key=cache_key,
@@ -237,9 +222,7 @@ async def converter_websocket(websocket: WebSocket):
                     logging.debug("Ping received")
 
                     # Get the current conversion status
-                    current_conversion_status_db_list = (
-                        await database_tools.get_converting_files()
-                    )
+                    current_conversion_status_db_list = await database_tools.get_converting_files()
 
                     if current_conversion_status_db_list is not None:
                         # Create a ConvertingFilesMessage list
@@ -248,29 +231,22 @@ async def converter_websocket(websocket: WebSocket):
                         art_fields = await resolve_art_for_display_many(
                             [
                                 current_conversion_status_db.filename
-                                for current_conversion_status_db
-                                in current_conversion_status_db_list
+                                for current_conversion_status_db in current_conversion_status_db_list
                             ]
                         )
 
-                        for index, current_conversion_status_db in enumerate(
-                            current_conversion_status_db_list
-                        ):
+                        for index, current_conversion_status_db in enumerate(current_conversion_status_db_list):
                             art = art_fields[index]
                             active_start_time = (
                                 current_conversion_status_db.start_copy_time
                                 if current_conversion_status_db.copying
-                                and current_conversion_status_db.start_copy_time
-                                is not None
+                                and current_conversion_status_db.start_copy_time is not None
                                 else current_conversion_status_db.start_conversion_time
                             )
 
                             # Get the time since the conversion started
                             if active_start_time is not None:
-                                time_since_start = (
-                                    datetime.now().astimezone(UTC)
-                                    - active_start_time
-                                )
+                                time_since_start = datetime.now().astimezone(UTC) - active_start_time
                             else:
                                 time_since_start = timedelta(seconds=0)
 
@@ -284,11 +260,9 @@ async def converter_websocket(websocket: WebSocket):
                             )
 
                             # Create a ConvertingFileMessage from the database object
-                            estimated_percentage_saved = (
-                                await database_tools.get_estimated_percentage_saved_for_file(
-                                    current_conversion_status_db,
-                                    prediction_context,
-                                )
+                            estimated_percentage_saved = await database_tools.get_estimated_percentage_saved_for_file(
+                                current_conversion_status_db,
+                                prediction_context,
                             )
 
                             current_conversion_status = ConvertingFileData(
@@ -308,9 +282,7 @@ async def converter_websocket(websocket: WebSocket):
                             )
 
                             # Add the ConvertingFileMessage to the list
-                            current_conversion_status_list.append(
-                                current_conversion_status
-                            )
+                            current_conversion_status_list.append(current_conversion_status)
 
                         # Create a ConvertingFilesMessage from the list
                         current_conversion_status = ConvertingFilesMessage(
@@ -339,9 +311,7 @@ async def converter_websocket(websocket: WebSocket):
 
                     if files_view == MessageTypes.FILES_TO_CONVERT:
                         files_to_convert = await database_tools.get_files_to_convert()
-                        files_to_convert_message = FilesToConvertMessage(
-                            files_to_convert=files_to_convert
-                        )
+                        files_to_convert_message = FilesToConvertMessage(files_to_convert=files_to_convert)
 
                         if files_to_convert_message != last_files_to_convert_message:
                             message = Message(
@@ -357,9 +327,7 @@ async def converter_websocket(websocket: WebSocket):
                         converted_files = await database_tools.get_converted_files()
 
                         # Create a ConvertedFilesMessage from the database objects
-                        files_converted_message = ConvertedFilesMessage(
-                            converted_files=converted_files
-                        )
+                        files_converted_message = ConvertedFilesMessage(converted_files=converted_files)
 
                         # If the files converted message has changed send an update
                         if files_converted_message != last_converted_files_message:
@@ -384,9 +352,7 @@ async def converter_websocket(websocket: WebSocket):
                     # If the statistics have changed send an update
                     if statistics != last_statistics_message:
                         # Create a Message from the StatisticsMessage
-                        message = Message(
-                            messageType=MessageTypes.STATISTICS, messageBody=statistics
-                        )
+                        message = Message(messageType=MessageTypes.STATISTICS, messageBody=statistics)
 
                         # Log the statistics
                         logging.debug(f"Statistics: {message}")
@@ -430,7 +396,7 @@ async def converter_websocket(websocket: WebSocket):
 
                 case _:
                     # Log an error
-                    logging.error(f'Unknown message type: {msg["messageType"]}')
+                    logging.error(f"Unknown message type: {msg['messageType']}")
 
     except WebSocketDisconnect:
         # Log the disconnection

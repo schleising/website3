@@ -88,7 +88,6 @@ class AccessTokenPublic(BaseModel):
     revoked: bool = False
 
 
-
 def token_fingerprint(token_id: str) -> str:
     """Non-secret display form of a token, e.g. ``wst_9f2ac41d…``."""
 
@@ -155,13 +154,9 @@ def check_scopes_against_user(scopes: list[str] | None, target_user: User) -> li
     unknown = [scope for scope in submitted if scope not in ALL_SCOPES]
     if unknown:
         raise ValueError(f"Unknown scope(s): {', '.join(unknown)}.")
-    missing_rights = [
-        scope for scope in submitted if not _user_has_scope_right(target_user, scope)
-    ]
+    missing_rights = [scope for scope in submitted if not _user_has_scope_right(target_user, scope)]
     if missing_rights:
-        raise ValueError(
-            f"Target user does not have access for scope(s): {', '.join(missing_rights)}."
-        )
+        raise ValueError(f"Target user does not have access for scope(s): {', '.join(missing_rights)}.")
     return submitted
 
 
@@ -169,9 +164,7 @@ def effective_session_scopes(scopes: list[str] | None, user: Any | None) -> list
     """Intersect stored token scopes with the user's live rights."""
 
     stored = set(scopes or [])
-    return [
-        scope for scope in ALL_SCOPES if scope in stored and _user_has_scope_right(user, scope)
-    ]
+    return [scope for scope in ALL_SCOPES if scope in stored and _user_has_scope_right(user, scope)]
 
 
 async def ensure_access_token_indexes() -> None:
@@ -189,9 +182,7 @@ async def ensure_access_token_indexes() -> None:
             [("username", ASCENDING), ("created_at", DESCENDING)],
             name="access_tokens_username_created",
         )
-        await access_token_collection.create_index(
-            [("expires_at", ASCENDING)], name="access_tokens_expires_at"
-        )
+        await access_token_collection.create_index([("expires_at", ASCENDING)], name="access_tokens_expires_at")
         _access_token_indexes_ready = True
     except Exception:
         logger.exception("Failed to create access token indexes")
@@ -210,14 +201,10 @@ def _token_from_document(document: dict[str, Any] | None) -> AccessToken | None:
 async def get_access_token_by_id(token_id: str) -> AccessToken | None:
     if access_token_collection is None:
         return None
-    return _token_from_document(
-        await access_token_collection.find_one({"token_id": token_id})
-    )
+    return _token_from_document(await access_token_collection.find_one({"token_id": token_id}))
 
 
-async def verify_access_token(
-    full_token: str, now: datetime | None = None
-) -> AccessToken | None:
+async def verify_access_token(full_token: str, now: datetime | None = None) -> AccessToken | None:
     """Return the token only if it is well-formed, unrevoked, unexpired and
     the presented secret matches the stored bcrypt hash."""
 
@@ -228,9 +215,7 @@ async def verify_access_token(
 
     if access_token_collection is None:
         return None
-    document = await access_token_collection.find_one(
-        {"token_id": token_id, "revoked_at": None}
-    )
+    document = await access_token_collection.find_one({"token_id": token_id, "revoked_at": None})
     token = _token_from_document(document)
     if token is None:
         return None
@@ -238,9 +223,7 @@ async def verify_access_token(
         return None
 
     # bcrypt is CPU-bound: keep it off the event loop.
-    matches = await asyncio.to_thread(
-        bcrypt.checkpw, secret.encode("utf-8"), token.secret_hash.encode("utf-8")
-    )
+    matches = await asyncio.to_thread(bcrypt.checkpw, secret.encode("utf-8"), token.secret_hash.encode("utf-8"))
     return token if matches else None
 
 
@@ -249,11 +232,8 @@ async def list_tokens_for_user(username: str, issued_by: str) -> list[AccessToke
 
     if access_token_collection is None:
         return []
-    cursor = (
-        access_token_collection.find(
-            {"$or": [{"username": username}, {"issued_by": issued_by}]}
-        )
-        .sort("created_at", DESCENDING)
+    cursor = access_token_collection.find({"$or": [{"username": username}, {"issued_by": issued_by}]}).sort(
+        "created_at", DESCENDING
     )
     tokens: list[AccessToken] = []
     async for document in cursor:
@@ -310,9 +290,7 @@ async def delete_access_token(token_id: str) -> bool:
     """
     if access_token_collection is None:
         return False
-    result = await access_token_collection.delete_one(
-        {"token_id": token_id, "revoked_at": {"$ne": None}}
-    )
+    result = await access_token_collection.delete_one({"token_id": token_id, "revoked_at": {"$ne": None}})
     return result.deleted_count > 0
 
 
@@ -370,18 +348,14 @@ def _prune_exchange_failures(now_ts: float, attempts: deque[float]) -> None:
 
 def is_exchange_rate_limited(request: Request) -> bool:
     now_ts = time()
-    attempts = exchange_failures_by_ip.setdefault(
-        client_ip_for_request(request), deque()
-    )
+    attempts = exchange_failures_by_ip.setdefault(client_ip_for_request(request), deque())
     _prune_exchange_failures(now_ts, attempts)
     return len(attempts) >= EXCHANGE_MAX_FAILURES_PER_WINDOW
 
 
 def record_exchange_failure(request: Request) -> None:
     now_ts = time()
-    attempts = exchange_failures_by_ip.setdefault(
-        client_ip_for_request(request), deque()
-    )
+    attempts = exchange_failures_by_ip.setdefault(client_ip_for_request(request), deque())
     _prune_exchange_failures(now_ts, attempts)
     attempts.append(now_ts)
 

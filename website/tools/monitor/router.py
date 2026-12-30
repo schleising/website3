@@ -97,9 +97,7 @@ async def get_data() -> SensorDataPoints:
     return SensorDataPoints(data=[])
 
 
-async def _timeseries_for_device(
-    device_name: str, since: datetime, *, newer_than: bool
-) -> TimeseriesData:
+async def _timeseries_for_device(device_name: str, since: datetime, *, newer_than: bool) -> TimeseriesData:
     assert sensor_data_collection is not None
     collection = sensor_data_collection
 
@@ -136,9 +134,7 @@ async def _load_heating_series(since: datetime) -> HeatingSeries | None:
     if heating_changes_collection is None:
         return None
 
-    cursor = heating_changes_collection.find({"timestamp": {"$gte": since}}).sort(
-        [("timestamp", 1)]
-    )
+    cursor = heating_changes_collection.find({"timestamp": {"$gte": since}}).sort([("timestamp", 1)])
     window = [HeatingChange.model_validate(item) async for item in cursor]
     names = {row.device_name for row in window}
     if len(names) > 1:
@@ -156,15 +152,11 @@ async def _load_heating_series(since: datetime) -> HeatingSeries | None:
         if prior_doc is not None:
             prior = HeatingChange.model_validate(prior_doc)
     else:
-        newest_doc = await heating_changes_collection.find_one(
-            sort=[("timestamp", -1)]
-        )
+        newest_doc = await heating_changes_collection.find_one(sort=[("timestamp", -1)])
         if newest_doc is None:
             return None
         steady_newest = HeatingChange.model_validate(newest_doc)
-        other_doc = await heating_changes_collection.find_one(
-            {"device_name": {"$ne": steady_newest.device_name}}
-        )
+        other_doc = await heating_changes_collection.find_one({"device_name": {"$ne": steady_newest.device_name}})
         steady_has_other_device = other_doc is not None
 
     selected = select_heating_changes(
@@ -205,9 +197,7 @@ async def timeseries(after: datetime | None = None) -> TimeseriesDataResponse:
 
     # Get the device names, excluding ignored devices
     device_names: list[str] = [
-        name
-        for name in await sensor_data_collection.distinct("device_name")
-        if name not in IGNORED_DEVICES
+        name for name in await sensor_data_collection.distinct("device_name") if name not in IGNORED_DEVICES
     ]
 
     logging.debug(f"Device names: {device_names}")
@@ -227,12 +217,7 @@ async def timeseries(after: datetime | None = None) -> TimeseriesDataResponse:
             since = requested
             newer_than = True
     timeseries_data = list(
-        await asyncio.gather(
-            *[
-                _timeseries_for_device(name, since, newer_than=newer_than)
-                for name in device_names
-            ]
-        )
+        await asyncio.gather(*[_timeseries_for_device(name, since, newer_than=newer_than) for name in device_names])
     )
     heating = await _load_heating_series(window_start)
 

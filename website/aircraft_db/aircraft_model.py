@@ -34,8 +34,10 @@ class AircraftModel(BaseModel):
     typecode: str
     vdl: str
 
+
 class TailNumberLookup(BaseModel):
     tail_no: str
+
 
 class TailNumbersResponse(BaseModel):
     tail_numbers: list[str] = Field(default_factory=list)

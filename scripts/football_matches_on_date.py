@@ -32,9 +32,7 @@ WC_TOURNAMENT_TZ = ZoneInfo("America/Los_Angeles")
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(
-        description="Show all Premier League or World Cup matches on a given date."
-    )
+    parser = argparse.ArgumentParser(description="Show all Premier League or World Cup matches on a given date.")
     parser.add_argument(
         "date",
         help="Calendar date to query (YYYY-MM-DD). WC uses the tournament timezone (America/Los_Angeles); PL uses UTC.",
@@ -104,9 +102,7 @@ def build_url(competition: str, match_day: date, season: str) -> str:
         date_from, date_to = pl_api_dates(match_day)
         return f"{PL_MATCHES_URL}?dateFrom={date_from}&dateTo={date_to}"
     date_from, date_to = wc_api_dates(match_day)
-    return (
-        f"{WC_MATCHES_URL}?dateFrom={date_from}&dateTo={date_to}&season={season}"
-    )
+    return f"{WC_MATCHES_URL}?dateFrom={date_from}&dateTo={date_to}&season={season}"
 
 
 def fetch_matches(
@@ -144,12 +140,7 @@ def fetch_matches(
 
 
 def team_label(team: dict) -> str:
-    return (
-        team.get("shortName")
-        or team.get("name")
-        or team.get("tla")
-        or "?"
-    )
+    return team.get("shortName") or team.get("name") or team.get("tla") or "?"
 
 
 def format_score(match: dict) -> str:
@@ -211,9 +202,7 @@ def print_matches(competition: str, match_day: date, matches: list[dict]) -> Non
     )
 
     print()
-    print(
-        f"{'Kickoff (UTC)':<17}  {'Home':<22} {'Score':^5}  {'Away':<22} {'Status':<12} Stage"
-    )
+    print(f"{'Kickoff (UTC)':<17}  {'Home':<22} {'Score':^5}  {'Away':<22} {'Status':<12} Stage")
     print("-" * 95)
 
     for match in sorted_matches:

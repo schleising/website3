@@ -12,7 +12,7 @@ from . import blog_collection
 async def get_blog_list() -> list[MarkdownDataFromDb]:
     # Check we have connected to the database
     if blog_collection is not None:
-        # Get all blog entries
+        # Get all blog entries
         blog_cursor = blog_collection.find({})
 
         # Convert the list to a list of Markdown Data from DB objects
@@ -26,26 +26,31 @@ async def get_blog_list() -> list[MarkdownDataFromDb]:
 
     return blog_list
 
+
 async def get_blog_by_id(id: str) -> MarkdownDataFromDb | None:
     # Check we are connected to the database
     if blog_collection is not None:
         # Get the blog
-        item_db = await blog_collection.find_one({'_id': ObjectId(id)})
+        item_db = await blog_collection.find_one({"_id": ObjectId(id)})
 
         # Return the blog, converted to a Markdown Data from DB object
         return MarkdownDataFromDb.model_validate(item_db) if item_db is not None else None
 
     return None
 
+
 def get_blog_html(current_blog: MarkdownDataFromDb | None) -> str | None:
     # Check we got a blog
     if current_blog is not None:
         # Convert the markdown text to formatted text
-        blog_html = markdown(current_blog.text, extensions=[
-            'markdown.extensions.admonition',
-            'pymdownx.extra',
-            MermaidExtension(),
-        ])
+        blog_html = markdown(
+            current_blog.text,
+            extensions=[
+                "markdown.extensions.admonition",
+                "pymdownx.extra",
+                MermaidExtension(),
+            ],
+        )
         blog_html = sanitize_html(blog_html)
         blog_html = disable_mermaid_autorun_markup(blog_html)
     else:
@@ -55,11 +60,12 @@ def get_blog_html(current_blog: MarkdownDataFromDb | None) -> str | None:
     # Return the HTML
     return blog_html
 
+
 async def get_blog_author(current_blog: MarkdownDataFromDb | None) -> tuple[str, str]:
     # Check we have a connection to the database
     if user_collection is not None and current_blog is not None:
         # Get the user from the database
-        user_db = await user_collection.find_one({'username': current_blog.username})
+        user_db = await user_collection.find_one({"username": current_blog.username})
 
         # Convert the user to a User object
         user = User.model_validate(user_db) if user_db is not None else None
@@ -68,5 +74,5 @@ async def get_blog_author(current_blog: MarkdownDataFromDb | None) -> tuple[str,
         if user is not None:
             return user.first_name, user.last_name
 
-    # Return empty strings
-    return '', ''
+    # Return empty strings
+    return "", ""

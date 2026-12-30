@@ -40,9 +40,7 @@ from .world_cup_utils import (
     standings_label_to_slug,
 )
 
-OPENFOOTBALL_BASE_URL = (
-    "https://raw.githubusercontent.com/openfootball/worldcup.json/master"
-)
+OPENFOOTBALL_BASE_URL = "https://raw.githubusercontent.com/openfootball/worldcup.json/master"
 WC_AREA = Area(id=2267, name="World", code="INT", flag=None)
 WC_COMPETITION = Competition(
     id=2000,
@@ -178,16 +176,8 @@ def _parse_score(score_payload: dict[str, Any] | None) -> Score:
         away_pens=away_pens,
     )
 
-    extra_time = (
-        FullTime(home=home_et, away=away_et)
-        if home_et is not None and away_et is not None
-        else None
-    )
-    penalties = (
-        FullTime(home=home_pens, away=away_pens)
-        if home_pens is not None and away_pens is not None
-        else None
-    )
+    extra_time = FullTime(home=home_et, away=away_et) if home_et is not None and away_et is not None else None
+    penalties = FullTime(home=home_pens, away=away_pens) if home_pens is not None and away_pens is not None else None
 
     return Score(
         winner=winner,
@@ -317,9 +307,7 @@ def openfootball_matches_to_models(edition: str) -> list[Match]:
         home_name = str(raw_match.get("team1", "")).strip()
         away_name = str(raw_match.get("team2", "")).strip()
         score = _parse_score(raw_match.get("score"))
-        has_result = (
-            score.full_time.home is not None and score.full_time.away is not None
-        )
+        has_result = score.full_time.home is not None and score.full_time.away is not None
         knockout_replay = bool(raw_match.get("knockoutReplay")) and stage not in {
             WC_GROUP_STAGE,
             WC_GROUP_PLAYOFF,
@@ -461,10 +449,7 @@ def write_edition_to_mongo(
         if standings_collection is not None:
             standings_collection.drop()
 
-    match_operations = [
-        UpdateOne({"id": match.id}, {"$set": match.model_dump()}, upsert=True)
-        for match in matches
-    ]
+    match_operations = [UpdateOne({"id": match.id}, {"$set": match.model_dump()}, upsert=True) for match in matches]
     if len(match_operations) > 0:
         matches_collection.bulk_write(match_operations)
 

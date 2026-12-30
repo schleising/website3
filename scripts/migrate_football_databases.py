@@ -125,8 +125,7 @@ def _copy_indexes(source: Collection, target: Collection) -> int:
         except Exception as error:  # noqa: BLE001 - keep migration moving
             # Equivalent index may already exist under another name.
             print(
-                f"    warning: could not recreate index {name!r} "
-                f"on {target.full_name}: {error}",
+                f"    warning: could not recreate index {name!r} on {target.full_name}: {error}",
                 flush=True,
             )
     return copied
@@ -145,10 +144,7 @@ def _copy_collection(
     source_count = source.estimated_document_count()
 
     if not execute:
-        log(
-            f"  [dry-run] would copy {collection_name}: "
-            f"{source_count} docs → {target_db.name}.{collection_name}"
-        )
+        log(f"  [dry-run] would copy {collection_name}: {source_count} docs → {target_db.name}.{collection_name}")
         return source_count, 0
 
     target_exists = collection_name in target_db.list_collection_names()
@@ -188,10 +184,7 @@ def _copy_collection(
         f"(source={source_exact}, target={target_count}, indexes={index_count})"
     )
     if target_count != source_exact:
-        raise RuntimeError(
-            f"Count mismatch for {collection_name}: "
-            f"source={source_exact} target={target_count}"
-        )
+        raise RuntimeError(f"Count mismatch for {collection_name}: source={source_exact} target={target_count}")
     return source_exact, copied
 
 
@@ -213,8 +206,7 @@ def _drop_source_collections(
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=(
-            "Copy PL/WC collections from web_database into pl_database and "
-            "wc_database on the same MongoDB host."
+            "Copy PL/WC collections from web_database into pl_database and wc_database on the same MongoDB host."
         )
     )
     parser.add_argument(

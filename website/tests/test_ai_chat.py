@@ -93,9 +93,7 @@ class _FakeStore:
     async def list_chats_for_user(self, owner: str) -> list[ai_models.ChatDocument]:
         if owner != "alice":
             return []
-        return [
-            copy.deepcopy(c) for c in [self.chat, *self.extra_chats.values()] if c.deleted_at is None
-        ]
+        return [copy.deepcopy(c) for c in [self.chat, *self.extra_chats.values()] if c.deleted_at is None]
 
     async def get_owned_chat(self, chat_id: str, owner: str) -> ai_models.ChatDocument | None:
         chat = self._lookup(chat_id, owner)
@@ -217,9 +215,18 @@ class AiContextTests(unittest.TestCase):
 
 
 _STORE_METHODS = (
-    "list_chats_for_user", "get_owned_chat", "create_chat", "append_message",
-    "update_chat", "trash_chat", "list_deleted_chats_for_user", "restore_chat",
-    "delete_chat", "purge_expired_deleted_chats", "get_profile", "upsert_profile",
+    "list_chats_for_user",
+    "get_owned_chat",
+    "create_chat",
+    "append_message",
+    "update_chat",
+    "trash_chat",
+    "list_deleted_chats_for_user",
+    "restore_chat",
+    "delete_chat",
+    "purge_expired_deleted_chats",
+    "get_profile",
+    "upsert_profile",
 )
 
 
@@ -291,9 +298,7 @@ class AiServiceTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_stream_message_yields_deltas_and_persists_joined_reply(self) -> None:
         deltas: list[str] = []
-        chat = await ai_service.stream_message(
-            "alice", "chat-1", "Hi there", on_delta=deltas.append
-        )
+        chat = await ai_service.stream_message("alice", "chat-1", "Hi there", on_delta=deltas.append)
         self.assertEqual(deltas, ["**hello** ", "world"])
         self.assertEqual([m.role for m in chat.messages], ["user", "assistant"])
         self.assertEqual(chat.messages[1].content, "**hello** world")
@@ -310,9 +315,7 @@ class AiServiceTests(unittest.IsolatedAsyncioTestCase):
         ai_client.stream_chat_completion = failing_stream
         deltas: list[str] = []
         with self.assertRaises(ai_service.ModelUnavailableError):
-            await ai_service.stream_message(
-                "alice", "chat-1", "Hi", on_delta=deltas.append
-            )
+            await ai_service.stream_message("alice", "chat-1", "Hi", on_delta=deltas.append)
         self.assertEqual(deltas, ["partial"])
         # User message persisted, partial reply discarded.
         self.assertEqual([m.role for m in self.fake.chat.messages], ["user"])
@@ -356,8 +359,6 @@ class AiServiceTests(unittest.IsolatedAsyncioTestCase):
         ai_client.complete_chat_completion = quick_complete
         chat = await ai_service.send_message("alice", "chat-1", "Again")
         self.assertEqual([m.role for m in chat.messages], ["user", "user", "assistant"])
-
-
 
     @staticmethod
     def _seed_messages(chat: ai_models.ChatDocument, count: int, prefix: str = "msg") -> None:
@@ -454,7 +455,6 @@ class AiServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.fake.profiles["alice"].chat_message_counts, {"chat-2": 2})
 
 
-
 class AiRouterTests(unittest.TestCase):
     def setUp(self) -> None:
         self.fake = _FakeStore()
@@ -522,9 +522,7 @@ class AiRouterTests(unittest.TestCase):
         self.fake.chat.last_model = "test-model"
         self.fake.chat.pinned = True
         self.fake.chat.updated_at = datetime(2026, 12, 29, 10, 30, tzinfo=UTC)
-        self.fake.chat.messages = [
-            ai_models.ChatMessage(role="user", content=f"msg{i}") for i in range(3)
-        ]
+        self.fake.chat.messages = [ai_models.ChatMessage(role="user", content=f"msg{i}") for i in range(3)]
         self.fake.extra_chats["chat-2"] = ai_models.ChatDocument(
             _id="chat-2",
             owner="alice",
@@ -551,12 +549,10 @@ class AiRouterTests(unittest.TestCase):
     def test_fenced_code_blocks_are_syntax_highlighted(self) -> None:
         # Regression: without Pygments installed, pymdownx.highlight
         # silently degrades to plain <code> with no token spans.
-        rendered = render_assistant_markdown(
-            "```python\ndef foo(x):\n    return 'hi' + str(x)\n```"
-        )
+        rendered = render_assistant_markdown("```python\ndef foo(x):\n    return 'hi' + str(x)\n```")
         self.assertIn('<div class="highlight">', rendered)
         self.assertIn('<span class="k">def</span>', rendered)
-        self.assertIn('<span class="s1">\'hi\'</span>', rendered)
+        self.assertIn("<span class=\"s1\">'hi'</span>", rendered)
 
     def test_foreign_chat_is_404(self) -> None:
         self.assertEqual(self.client.get("/ai/chat/nope/").status_code, 404)
@@ -644,9 +640,7 @@ class AiRouterTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"ok": True, "cancelled": False})
-        self.assertEqual(
-            self.client.post("/ai/chat/nope/cancel", follow_redirects=False).status_code, 404
-        )
+        self.assertEqual(self.client.post("/ai/chat/nope/cancel", follow_redirects=False).status_code, 404)
 
     def test_chat_page_has_fetch_send_controls(self) -> None:
         response = self.client.get("/ai/chat/chat-1/")
@@ -708,10 +702,10 @@ class AiRouterTests(unittest.TestCase):
         # fires the first submit button, so Cancel must not lead.
         self.assertLess(response.text.index("Save title"), response.text.index("data-rename-cancel"))
         # New chat is no longer a right-sidebar form.
-        self.assertNotIn('ai-sidebar-new-chat', response.text)
-        self.assertNotIn('+ New chat', response.text)
+        self.assertNotIn("ai-sidebar-new-chat", response.text)
+        self.assertNotIn("+ New chat", response.text)
         # The old bottom rename/delete block is gone.
-        self.assertNotIn('ai-chat-actions', response.text)
+        self.assertNotIn("ai-chat-actions", response.text)
 
     def test_delete_moves_to_bin_then_restore(self) -> None:
         binned = self.client.post("/ai/chat/chat-1/delete", follow_redirects=False)
@@ -744,9 +738,7 @@ class AiRouterTests(unittest.TestCase):
         self.assertNotIn('action="/bin/chat-1/delete"', self.client.get("/ai/bin/").text)
 
     def test_rename_via_dialog_form(self) -> None:
-        response = self.client.post(
-            "/ai/chat/chat-1/rename", data={"title": "  My   chat "}, follow_redirects=False
-        )
+        response = self.client.post("/ai/chat/chat-1/rename", data={"title": "  My   chat "}, follow_redirects=False)
         self.assertEqual(response.status_code, 303)
         self.assertEqual(response.headers["location"], "/chat/chat-1/")
         self.assertEqual(self.fake.chat.title, "My chat")
@@ -780,4 +772,3 @@ class AiRouterTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-

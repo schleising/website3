@@ -50,9 +50,7 @@ async def ensure_ai_indexes() -> None:
         await chats_collection.create_index(
             [("owner", ASCENDING), ("updated_at", DESCENDING)], name="ai_chats_owner_updated"
         )
-        await chats_collection.create_index(
-            [("owner", ASCENDING), ("title", ASCENDING)], name="ai_chats_owner_title"
-        )
+        await chats_collection.create_index([("owner", ASCENDING), ("title", ASCENDING)], name="ai_chats_owner_title")
         await chats_collection.create_index(
             [("owner", ASCENDING), ("created_at", ASCENDING)], name="ai_chats_owner_created"
         )
@@ -72,11 +70,7 @@ def _now() -> datetime:
 async def list_chats_for_user(owner: str) -> list[ChatDocument]:
     if chats_collection is None:
         return []
-    cursor = (
-        chats_collection.find({"owner": owner, **_LIVE_FILTER})
-        .sort("updated_at", DESCENDING)
-        .limit(100)
-    )
+    cursor = chats_collection.find({"owner": owner, **_LIVE_FILTER}).sort("updated_at", DESCENDING).limit(100)
     chats: list[ChatDocument] = []
     async for document in cursor:
         try:
@@ -144,11 +138,7 @@ async def list_deleted_chats_for_user(owner: str) -> list[ChatDocument]:
     if chats_collection is None:
         return []
     await purge_expired_deleted_chats(owner)
-    cursor = (
-        chats_collection.find({"owner": owner, **_DELETED_FILTER})
-        .sort("deleted_at", DESCENDING)
-        .limit(100)
-    )
+    cursor = chats_collection.find({"owner": owner, **_DELETED_FILTER}).sort("deleted_at", DESCENDING).limit(100)
     chats: list[ChatDocument] = []
     async for document in cursor:
         try:
@@ -213,9 +203,7 @@ async def get_profile(owner: str) -> UserProfile | None:
         return None
 
 
-async def upsert_profile(
-    owner: str, *, profile_text: str, chat_message_counts: dict[str, int]
-) -> bool:
+async def upsert_profile(owner: str, *, profile_text: str, chat_message_counts: dict[str, int]) -> bool:
     if user_profiles_collection is None:
         return False
     result = await user_profiles_collection.update_one(

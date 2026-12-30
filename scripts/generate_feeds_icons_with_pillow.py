@@ -176,8 +176,7 @@ def _print_results(results: list[DiffResult]) -> None:
     for result in results:
         status = "OK" if result.max_channel_diff <= 2 else "DIFF"
         print(
-            f"  {status:4} {result.label:24} "
-            f"max_diff={result.max_channel_diff:3d} mean_abs={result.mean_abs_diff:.4f}"
+            f"  {status:4} {result.label:24} max_diff={result.max_channel_diff:3d} mean_abs={result.mean_abs_diff:.4f}"
         )
 
 

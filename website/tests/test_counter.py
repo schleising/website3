@@ -19,9 +19,7 @@ def _set_anonymous_user(request: Request) -> None:
 def _build_client() -> TestClient:
     # Render against the repo-local templates directory so the test runs
     # both locally and in the container, where /app/templates exists.
-    counter_router_module.TEMPLATES = Jinja2Templates(
-        str(Path(__file__).resolve().parents[1] / "templates")
-    )
+    counter_router_module.TEMPLATES = Jinja2Templates(str(Path(__file__).resolve().parents[1] / "templates"))
     app = FastAPI(dependencies=[Depends(_set_anonymous_user)])
     app.include_router(counter_router_module.counter_router)
     return TestClient(app)

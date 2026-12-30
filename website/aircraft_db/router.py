@@ -17,9 +17,7 @@ aircraft_router = APIRouter(prefix="/aircraft")
 
 @aircraft_router.get("/", response_class=HTMLResponse)
 async def get_aircraft_page(request: Request):
-    return TEMPLATES.TemplateResponse(
-        request, r"aircraft_db/aircraft_template.html", {"request": request}
-    )
+    return TEMPLATES.TemplateResponse(request, r"aircraft_db/aircraft_template.html", {"request": request})
 
 
 @aircraft_router.get("/tail_no/{tail_no}", response_model=AircraftModel | None)
@@ -56,9 +54,7 @@ async def websocket_endpoint(websocket: WebSocket):
 
             if irca_collection is not None:
                 # Get the first ten tail number matches
-                results = irca_collection.find({"registration": tail_no_regex}).limit(
-                    10
-                )
+                results = irca_collection.find({"registration": tail_no_regex}).limit(10)
 
                 async for result in results:
                     # Parse the result into an Aircraft Model

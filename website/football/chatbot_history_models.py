@@ -68,9 +68,7 @@ class FootballHistoryFilters(BaseModel):
             start_date, end_date = end_date, start_date
 
         start_utc = datetime(start_date.year, start_date.month, start_date.day, tzinfo=UTC)
-        exclusive_end = datetime(end_date.year, end_date.month, end_date.day, tzinfo=UTC) + timedelta(
-            days=1
-        )
+        exclusive_end = datetime(end_date.year, end_date.month, end_date.day, tzinfo=UTC) + timedelta(days=1)
         return start_utc, exclusive_end
 
 

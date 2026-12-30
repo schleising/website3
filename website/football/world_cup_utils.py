@@ -77,10 +77,10 @@ def next_wc_tournament_midnight_utc(*, now: datetime | None = None) -> datetime:
         tzinfo=WC_TOURNAMENT_TZ,
     ) + timedelta(days=1)
     return next_midnight_local.astimezone(UTC)
+
+
 WC_CREST_UNKNOWN_URL = "/images/football/crests/unknown_team.svg"
-WC_CREST_STATIC_DIR = (
-    Path(__file__).resolve().parents[1] / "static" / "images" / "football" / "crests" / "wc"
-)
+WC_CREST_STATIC_DIR = Path(__file__).resolve().parents[1] / "static" / "images" / "football" / "crests" / "wc"
 WC_FLAG_CACHE_VERSION_PATH = _WC_DATA_DIR / "wc_flag_cache_version.json"
 WC_GROUP_STAGE = "GROUP_STAGE"
 WC_GROUP_PLAYOFF = "GROUP_PLAYOFF"
@@ -139,9 +139,7 @@ WC_EDITION_REGISTRY: dict[str, dict[str, object]] = {
     "2026": {"has_group_stage": True, "group_order": WC_GROUP_ORDER},
 }
 
-WC_OPENFOOTBALL_EDITIONS: tuple[str, ...] = tuple(
-    sorted(WC_EDITION_REGISTRY.keys(), key=int)
-)
+WC_OPENFOOTBALL_EDITIONS: tuple[str, ...] = tuple(sorted(WC_EDITION_REGISTRY.keys(), key=int))
 
 
 def world_cup_edition_query(edition: str) -> str:
@@ -326,18 +324,13 @@ def edition_summary_rules_sections(edition: str) -> list[dict[str, str | list[st
 
     format_lines: list[str] = []
     if not has_groups and has_knockout:
-        format_lines.append(
-            "Straight knockout tournament — no group stage. "
-            "Every match eliminated the loser."
-        )
+        format_lines.append("Straight knockout tournament — no group stage. Every match eliminated the loser.")
     elif edition == "1950":
         format_lines.append(
             "Two group phases: four first-round groups, then a final round of "
             "four teams with no separate knockout stage."
         )
-        format_lines.append(
-            "The team topping the final group was crowned champion."
-        )
+        format_lines.append("The team topping the final group was crowned champion.")
     elif year in {1974, 1978}:
         format_lines.append(
             "Two group phases: four first-round groups, then two second-round "
@@ -350,20 +343,15 @@ def edition_summary_rules_sections(edition: str) -> list[dict[str, str | list[st
         )
     elif has_groups and has_knockout:
         group_count = len(group_order_for_edition(edition))
-        format_lines.append(
-            f"Group stage ({group_count} groups), then a knockout bracket."
-        )
+        format_lines.append(f"Group stage ({group_count} groups), then a knockout bracket.")
         if edition == WC_FORMAT_EDITION_2026:
             format_lines.append(
-                "Top two from each group and the eight best third-placed teams "
-                "advanced to the Round of 32."
+                "Top two from each group and the eight best third-placed teams advanced to the Round of 32."
             )
         elif year >= 1998 or year >= 1986:
             format_lines.append("Top two from each group advanced to the knockout stage.")
         elif edition_had_group_playoffs(edition):
-            format_lines.append(
-                "The group winner and runner-up (or play-off winner) advanced."
-            )
+            format_lines.append("The group winner and runner-up (or play-off winner) advanced.")
         elif year >= 1958:
             format_lines.append("Top two from each group advanced to the knockout stage.")
         else:
@@ -395,14 +383,10 @@ def edition_summary_rules_sections(edition: str) -> list[dict[str, str | list[st
             knockout_lines.append(_KNOCKOUT_REPLAY_SUMMARY[edition])
         elif year >= 1970:
             knockout_lines.append(
-                "Knockout ties level after 90 minutes went to extra time, "
-                "then a penalty shoot-out if still drawn."
+                "Knockout ties level after 90 minutes went to extra time, then a penalty shoot-out if still drawn."
             )
         elif year >= 1958:
-            knockout_lines.append(
-                "Knockout ties level after 90 minutes could go to extra time "
-                "to decide the winner."
-            )
+            knockout_lines.append("Knockout ties level after 90 minutes could go to extra time to decide the winner.")
         else:
             knockout_lines.append(
                 "Early tournaments used replays or extra time rather than "
@@ -450,9 +434,7 @@ def _find_legacy_group_playoff_match(
     table: list[TableItem],
 ) -> Match | None:
     """Older imports stored group playoffs as LAST_16 without a group field."""
-    group_team_ids = {
-        row.team.id for row in table if row.team.id is not None
-    }
+    group_team_ids = {row.team.id for row in table if row.team.id is not None}
     if len(group_team_ids) == 0:
         return None
 
@@ -474,11 +456,7 @@ def find_group_playoff_match(
 ) -> Match | None:
     slug = normalise_group_slug(group_slug)
     group_enum = group_slug_to_enum(slug)
-    playoffs = [
-        match
-        for match in matches
-        if match.stage == WC_GROUP_PLAYOFF and match.group == group_enum
-    ]
+    playoffs = [match for match in matches if match.stage == WC_GROUP_PLAYOFF and match.group == group_enum]
     if len(playoffs) > 0:
         return playoffs[0]
 
@@ -542,11 +520,7 @@ def filter_group_playoffs_from_knockout_matches(
         return matches
 
     group_team_ids_by_slug = build_group_team_ids_by_slug(all_matches)
-    return [
-        match
-        for match in matches
-        if not is_legacy_group_playoff_match(match, group_team_ids_by_slug)
-    ]
+    return [match for match in matches if not is_legacy_group_playoff_match(match, group_team_ids_by_slug)]
 
 
 def knockout_qualifier_team_ids_from_group(
@@ -599,11 +573,7 @@ def list_group_playoff_matches_for_edition(
                 playoffs_by_slug.setdefault(slug, match)
                 break
 
-    return [
-        (slug, playoffs_by_slug[slug])
-        for slug in group_order
-        if slug in playoffs_by_slug
-    ]
+    return [(slug, playoffs_by_slug[slug]) for slug in group_order if slug in playoffs_by_slug]
 
 
 def group_playoff_round_label(group_slug: str) -> str:
@@ -628,8 +598,10 @@ def _goal_average_sort_components(goals_for: int, goals_against: int) -> tuple[i
 def _sort_rows_by_goal_average(rows: list[TableItem]) -> list[TableItem]:
     return sorted(
         rows,
-        key=lambda row: _goal_average_sort_components(row.goals_for, row.goals_against)
-        + (-row.goals_for, row.team.display_name.casefold()),
+        key=lambda row: (
+            _goal_average_sort_components(row.goals_for, row.goals_against)
+            + (-row.goals_for, row.team.display_name.casefold())
+        ),
     )
 
 
@@ -797,9 +769,7 @@ def compute_head_to_head_stats(
     """Mini-league stats among tied teams from finished group-stage matches."""
     from .models import MatchStatus
 
-    stats: dict[int, _HeadToHeadStats] = {
-        team_id: _empty_head_to_head_stats() for team_id in team_ids
-    }
+    stats: dict[int, _HeadToHeadStats] = {team_id: _empty_head_to_head_stats() for team_id in team_ids}
     if len(team_ids) < 2:
         return stats
 
@@ -933,22 +903,14 @@ def project_head_to_head_stats(
             continue
         if optimize == "max":
             if team_id == home_id:
-                _apply_head_to_head_match_result(
-                    stats, home_id, away_id, 3, 0, edition=edition
-                )
+                _apply_head_to_head_match_result(stats, home_id, away_id, 3, 0, edition=edition)
             elif team_id == away_id:
-                _apply_head_to_head_match_result(
-                    stats, home_id, away_id, 0, 3, edition=edition
-                )
+                _apply_head_to_head_match_result(stats, home_id, away_id, 0, 3, edition=edition)
         elif optimize == "min":
             if team_id == home_id:
-                _apply_head_to_head_match_result(
-                    stats, home_id, away_id, 0, 3, edition=edition
-                )
+                _apply_head_to_head_match_result(stats, home_id, away_id, 0, 3, edition=edition)
             elif team_id == away_id:
-                _apply_head_to_head_match_result(
-                    stats, home_id, away_id, 3, 0, edition=edition
-                )
+                _apply_head_to_head_match_result(stats, home_id, away_id, 3, 0, edition=edition)
     return stats.get(team_id, _empty_head_to_head_stats())
 
 
@@ -1007,11 +969,7 @@ def _head_to_head_sort_key(
     h2h_stats: dict[int, _HeadToHeadStats],
 ) -> tuple[int | str, ...]:
     team_id = row.team.id
-    stats = (
-        h2h_stats.get(team_id, _empty_head_to_head_stats())
-        if team_id is not None
-        else _empty_head_to_head_stats()
-    )
+    stats = h2h_stats.get(team_id, _empty_head_to_head_stats()) if team_id is not None else _empty_head_to_head_stats()
     return (
         -stats.points,
         -stats.goal_difference,
@@ -1080,9 +1038,7 @@ def group_table_row_sort_key(
     points = compute_group_table_points(won, draw, edition)
     base: tuple[int | float | str, ...] = (-points,)
     if edition_uses_goal_average(edition):
-        return base + _goal_average_sort_components(goals_for, goals_against) + (
-            team_display_name.casefold(),
-        )
+        return base + _goal_average_sort_components(goals_for, goals_against) + (team_display_name.casefold(),)
 
     # 1970 onward: goal difference, then goals scored.
     return base + (-goal_difference, -goals_for, team_display_name.casefold())
@@ -1113,11 +1069,7 @@ def sort_group_table_rows(
             edition,
             playoff_match,
         )
-    elif (
-        edition == WC_FORMAT_EDITION_2026
-        and edition_matches is not None
-        and group_slug is not None
-    ):
+    elif edition == WC_FORMAT_EDITION_2026 and edition_matches is not None and group_slug is not None:
         ordered_rows = _sort_group_table_rows_2026(
             table,
             edition_matches=edition_matches,
@@ -1183,11 +1135,7 @@ def group_matchday_buckets(matches: list[Match]) -> list[tuple[int, list[Match]]
 
     while index < len(date_buckets):
         bucket = date_buckets[index]
-        if (
-            len(bucket) == 1
-            and index + 1 < len(date_buckets)
-            and len(date_buckets[index + 1]) == 1
-        ):
+        if len(bucket) == 1 and index + 1 < len(date_buckets) and len(date_buckets[index + 1]) == 1:
             combined = sorted(
                 bucket + date_buckets[index + 1],
                 key=lambda match: match.utc_date,
@@ -1332,6 +1280,7 @@ def group_stage_overview_anchor(label: str) -> str:
         return "wc-group-stage"
     normalized = re.sub(r"[^a-z0-9]+", "-", label.casefold()).strip("-")
     return f"wc-group-stage-{normalized}"
+
 
 WC_KNOCKOUT_ROUNDS: tuple[tuple[str, str, str], ...] = (
     ("LAST_32", "round-of-32", "Round of 32"),
@@ -1494,11 +1443,7 @@ def _knockout_fixture_key(match: Match) -> tuple[str, str]:
 
 def filter_superseded_knockout_replays(matches: list[Match]) -> list[Match]:
     """Drop the original fixture when the same knockout tie was replayed."""
-    knockout_matches = [
-        match
-        for match in matches
-        if match.stage not in {WC_GROUP_STAGE, WC_GROUP_PLAYOFF}
-    ]
+    knockout_matches = [match for match in matches if match.stage not in {WC_GROUP_STAGE, WC_GROUP_PLAYOFF}]
     if len(knockout_matches) <= 1:
         return matches
 
@@ -1569,11 +1514,7 @@ def knockout_winner_side(match: Match) -> str | None:
 def _world_cup_score_uses_api_extra_time_format(score: Score) -> bool:
     """True when extra_time holds ET-period goals only (football-data API), not cumulative."""
     regular_time = score.regular_time
-    if (
-        regular_time is not None
-        and regular_time.home is not None
-        and regular_time.away is not None
-    ):
+    if regular_time is not None and regular_time.home is not None and regular_time.away is not None:
         return True
 
     home_ft = score.full_time.home
@@ -1587,11 +1528,7 @@ def _world_cup_score_uses_api_extra_time_format(score: Score) -> bool:
 def _world_cup_ninety_minute_scoreline(score: Score) -> tuple[int | None, int | None]:
     if _world_cup_score_uses_api_extra_time_format(score):
         regular_time = score.regular_time
-        if (
-            regular_time is not None
-            and regular_time.home is not None
-            and regular_time.away is not None
-        ):
+        if regular_time is not None and regular_time.home is not None and regular_time.away is not None:
             return regular_time.home, regular_time.away
 
     return score.full_time.home, score.full_time.away
@@ -1601,19 +1538,11 @@ def _world_cup_post_extra_time_scoreline(score: Score) -> tuple[int | None, int 
     if _world_cup_score_uses_api_extra_time_format(score):
         if score.duration == "PENALTY_SHOOTOUT":
             regular_time = score.regular_time
-            if (
-                regular_time is not None
-                and regular_time.home is not None
-                and regular_time.away is not None
-            ):
+            if regular_time is not None and regular_time.home is not None and regular_time.away is not None:
                 home_total = regular_time.home
                 away_total = regular_time.away
                 extra_time = score.extra_time
-                if (
-                    extra_time is not None
-                    and extra_time.home is not None
-                    and extra_time.away is not None
-                ):
+                if extra_time is not None and extra_time.home is not None and extra_time.away is not None:
                     home_total += extra_time.home
                     away_total += extra_time.away
                 return home_total, away_total
@@ -1627,11 +1556,7 @@ def _world_cup_post_extra_time_scoreline(score: Score) -> tuple[int | None, int 
         return score.full_time.home, score.full_time.away
 
     extra_time = score.extra_time
-    if (
-        extra_time is not None
-        and extra_time.home is not None
-        and extra_time.away is not None
-    ):
+    if extra_time is not None and extra_time.home is not None and extra_time.away is not None:
         return extra_time.home, extra_time.away
 
     return score.full_time.home, score.full_time.away
@@ -1642,19 +1567,11 @@ def _world_cup_match_went_to_extra_time(score: Score) -> bool:
         return True
 
     penalties = score.penalties
-    if (
-        penalties is not None
-        and penalties.home is not None
-        and penalties.away is not None
-    ):
+    if penalties is not None and penalties.home is not None and penalties.away is not None:
         return True
 
     extra_time = score.extra_time
-    return (
-        extra_time is not None
-        and extra_time.home is not None
-        and extra_time.away is not None
-    )
+    return extra_time is not None and extra_time.home is not None and extra_time.away is not None
 
 
 def world_cup_score_display_scoreline(score: Score) -> tuple[int | None, int | None]:
@@ -1742,9 +1659,7 @@ def _normalise_tv_team_name(name: str | None) -> str:
     if name is None:
         return ""
     decomposed = unicodedata.normalize("NFKD", name)
-    ascii_name = "".join(
-        character for character in decomposed if not unicodedata.combining(character)
-    )
+    ascii_name = "".join(character for character in decomposed if not unicodedata.combining(character))
     collapsed = re.sub(r"[^\w\s]", " ", ascii_name.casefold())
     collapsed = re.sub(r"\s+", " ", collapsed).strip()
     return _TV_TEAM_ALIASES.get(collapsed, collapsed)
@@ -1846,11 +1761,7 @@ def _load_knockout_tv_lookup() -> dict[tuple[str, frozenset[str]], tuple[str, ..
                 team_one_options = _tv_team_options(row.get("Team 1"))
                 team_two_options = _tv_team_options(row.get("Team 2"))
                 stations = _parse_tv_stations(row.get("TV"))
-                if (
-                    len(team_one_options) == 0
-                    or len(team_two_options) == 0
-                    or len(stations) == 0
-                ):
+                if len(team_one_options) == 0 or len(team_two_options) == 0 or len(stations) == 0:
                     continue
                 for team_one in team_one_options:
                     for team_two in team_two_options:
@@ -1888,9 +1799,7 @@ def world_cup_knockout_tv_stations(match: Match) -> tuple[str, ...]:
         home = _normalise_tv_team_name(match.home_team.display_name)
         away = _normalise_tv_team_name(match.away_team.display_name)
         if home != "" and away != "":
-            stations = _load_knockout_tv_lookup().get(
-                (match.stage, frozenset({home, away}))
-            )
+            stations = _load_knockout_tv_lookup().get((match.stage, frozenset({home, away})))
             if stations is not None:
                 return stations
 
@@ -2054,13 +1963,7 @@ def _load_stadium_lookup() -> _StadiumLookupData:
             team_one = (row.get("Team 1") or "").strip()
             team_two = (row.get("Team 2") or "").strip()
             match_number_raw = (row.get("Match Number") or "").strip()
-            if (
-                stage == ""
-                or stadium == ""
-                or host_city == ""
-                or team_one == ""
-                or team_two == ""
-            ):
+            if stage == "" or stadium == "" or host_city == "" or team_one == "" or team_two == "":
                 continue
 
             stadium_row = _StadiumCsvRow(
@@ -2077,9 +1980,7 @@ def _load_stadium_lookup() -> _StadiumLookupData:
             kickoff_time = _normalise_tv_time(row.get("Time"))
             if kickoff_date != "" and kickoff_time != "":
                 stage_key = _stadium_stage_key(stage)
-                by_stage_kickoff[(stage_key, kickoff_date, kickoff_time)] = (
-                    stadium_row.venue()
-                )
+                by_stage_kickoff[(stage_key, kickoff_date, kickoff_time)] = stadium_row.venue()
 
             team_key = stadium_row.team_key()
             if any(
@@ -2108,9 +2009,7 @@ def _pick_stadium_row(
         return candidates[0]
 
     stage_key = match.stage
-    stage_matches = [
-        row for row in candidates if _stadium_stage_key(row.stage) == stage_key
-    ]
+    stage_matches = [row for row in candidates if _stadium_stage_key(row.stage) == stage_key]
     if len(stage_matches) == 1:
         return stage_matches[0]
     if len(stage_matches) > 1:
@@ -2193,11 +2092,7 @@ def world_cup_score_annotation(match: Match) -> str | None:
         return "(replay)"
 
     penalties = score.penalties
-    if (
-        penalties is not None
-        and penalties.home is not None
-        and penalties.away is not None
-    ):
+    if penalties is not None and penalties.home is not None and penalties.away is not None:
         return f"({penalties.home}-{penalties.away} pens)"
 
     home_90, away_90 = _world_cup_ninety_minute_scoreline(score)
@@ -2205,11 +2100,7 @@ def world_cup_score_annotation(match: Match) -> str | None:
         return None
 
     post_et_home, post_et_away = world_cup_score_display_scoreline(score)
-    if (
-        post_et_home is not None
-        and post_et_away is not None
-        and post_et_home != post_et_away
-    ):
+    if post_et_home is not None and post_et_away is not None and post_et_home != post_et_away:
         return "(aet)"
 
     return None
@@ -2525,9 +2416,7 @@ def _knockout_stage_has_fixture_order(stage: str, matches: list[Match]) -> bool:
         return True
     if stage not in WC_2026_KNOCKOUT_BRACKET_ORDER:
         return False
-    return all(
-        identify_knockout_fixture_number(stage, match) is not None for match in matches
-    )
+    return all(identify_knockout_fixture_number(stage, match) is not None for match in matches)
 
 
 def _fixture_number_from_winner_match_label(label: str) -> int | None:
@@ -2772,11 +2661,7 @@ def order_stage_by_chronological_fixtures(
     if len(bracket_order) == 0:
         return sorted(matches, key=lambda match: match.utc_date)
 
-    ordered = [
-        fixture_map[fixture_number]
-        for fixture_number in bracket_order
-        if fixture_number in fixture_map
-    ]
+    ordered = [fixture_map[fixture_number] for fixture_number in bracket_order if fixture_number in fixture_map]
     if len(ordered) == len(matches):
         return ordered
     return sorted(matches, key=lambda match: match.utc_date)
@@ -2793,11 +2678,7 @@ def order_knockout_round_by_fixture_feeders(
     if len(prev_matches) != 2 * len(next_ordered):
         return None
 
-    prev_fixture_map = (
-        fixture_maps.get(prev_stage)
-        if fixture_maps is not None and prev_stage in fixture_maps
-        else None
-    )
+    prev_fixture_map = fixture_maps.get(prev_stage) if fixture_maps is not None and prev_stage in fixture_maps else None
     if prev_fixture_map is None:
         prev_fixture_map = _knockout_fixture_map(prev_stage, prev_matches)
     next_bracket_order = WC_2026_KNOCKOUT_BRACKET_ORDER.get(next_stage, ())
@@ -2809,11 +2690,7 @@ def order_knockout_round_by_fixture_feeders(
     used_ids: set[int] = set()
 
     for next_idx, _next_match in enumerate(next_ordered):
-        next_fixture = (
-            next_bracket_order[next_idx]
-            if next_idx < len(next_bracket_order)
-            else None
-        )
+        next_fixture = next_bracket_order[next_idx] if next_idx < len(next_bracket_order) else None
         if next_fixture is None:
             return None
 
@@ -2995,10 +2872,7 @@ def order_knockout_stages_for_bracket(
     if fixture_maps is not None:
         return feeder_ordered
 
-    if all(
-        _knockout_stage_has_fixture_order(stage, matches)
-        for (stage, _, _), matches in stage_matches
-    ):
+    if all(_knockout_stage_has_fixture_order(stage, matches) for (stage, _, _), matches in stage_matches):
         return feeder_ordered
 
     result_ordered = _order_knockout_stages_by_results(stage_matches)
@@ -3029,12 +2903,16 @@ def identify_knockout_fixture_number(stage: str, match: Match) -> int | None:
                 return fixture_number
             continue
 
-        if home_key is not None and home_key in {fixture_home_key, fixture_away_key} and (
-            away_key is None or away_key in {fixture_home_key, fixture_away_key}
+        if (
+            home_key is not None
+            and home_key in {fixture_home_key, fixture_away_key}
+            and (away_key is None or away_key in {fixture_home_key, fixture_away_key})
         ):
             return fixture_number
-        if away_key is not None and away_key in {fixture_home_key, fixture_away_key} and (
-            home_key is None or home_key in {fixture_home_key, fixture_away_key}
+        if (
+            away_key is not None
+            and away_key in {fixture_home_key, fixture_away_key}
+            and (home_key is None or home_key in {fixture_home_key, fixture_away_key})
         ):
             return fixture_number
 
@@ -3052,11 +2930,7 @@ def order_knockout_matches_for_bracket(
         return matches
 
     resolved_map = fixture_map or _knockout_fixture_map(stage, matches)
-    ordered = [
-        resolved_map[fixture_number]
-        for fixture_number in bracket_order
-        if fixture_number in resolved_map
-    ]
+    ordered = [resolved_map[fixture_number] for fixture_number in bracket_order if fixture_number in resolved_map]
     if len(ordered) == len(matches):
         return ordered
 
@@ -3097,7 +2971,7 @@ def wc_flag_cache_version() -> int:
         with WC_FLAG_CACHE_VERSION_PATH.open(encoding="utf-8") as handle:
             payload = json.load(handle)
         return int(payload["version"])
-    except (FileNotFoundError, json.JSONDecodeError, KeyError, TypeError, ValueError):
+    except FileNotFoundError, json.JSONDecodeError, KeyError, TypeError, ValueError:
         return 1
 
 

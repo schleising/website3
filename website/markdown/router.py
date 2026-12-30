@@ -19,9 +19,7 @@ markdown_router = APIRouter(prefix="/markdown")
 
 @markdown_router.get("/", response_class=HTMLResponse)
 async def editor(request: Request):
-    return TEMPLATES.TemplateResponse(
-        request, "/markdown/editor.html", {"request": request}
-    )
+    return TEMPLATES.TemplateResponse(request, "/markdown/editor.html", {"request": request})
 
 
 @markdown_router.websocket("/ws/")
@@ -52,9 +50,7 @@ async def websocket_endpoint(websocket: WebSocket):
                     markdown_data_message = MarkdownDataMessage.model_validate(msg.body)
 
                     # Convert the markdown text to HTML
-                    response_body = await convert_to_markdown(
-                        markdown_data_message, user
-                    )
+                    response_body = await convert_to_markdown(markdown_data_message, user)
 
                 case MessageType.GET_BLOG_LIST:
                     # Get the blog list
@@ -70,9 +66,7 @@ async def websocket_endpoint(websocket: WebSocket):
                     raise NotImplementedError
 
             # Generate the response message
-            response_msg = BaseMessage(
-                message_type=msg.message_type, body=response_body.model_dump()
-            )
+            response_msg = BaseMessage(message_type=msg.message_type, body=response_body.model_dump())
 
             # Send the response back to the client
             await websocket.send_text(response_msg.model_dump_json())

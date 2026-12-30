@@ -10,6 +10,7 @@ class MessageTypes(StrEnum):
     STATISTICS = "statistics"
     COVER_ART_UPDATED = "cover_art_updated"
 
+
 class ConvertingFileData(BaseModel):
     filename: str
     display_title: str
@@ -25,8 +26,10 @@ class ConvertingFileData(BaseModel):
     copying: bool | None = None
     estimated_percentage_saved: int | None = None
 
+
 class ConvertingFilesMessage(BaseModel):
     converting_files: list[ConvertingFileData]
+
 
 class ConvertedFileData(BaseModel):
     file_data_id: str
@@ -50,8 +53,10 @@ class ConvertedFileData(BaseModel):
     resolution: str = "Unknown"
     backend_name: str = "—"
 
+
 class ConvertedFilesMessage(BaseModel):
     converted_files: list[ConvertedFileData]
+
 
 class FileToConvertData(BaseModel):
     file_data_id: str
@@ -71,8 +76,10 @@ class FileToConvertData(BaseModel):
     audio_codec: str
     video_duration: str
 
+
 class FilesToConvertMessage(BaseModel):
     files_to_convert: list[FileToConvertData]
+
 
 class CoverArtUpdatedData(BaseModel):
     filename: str = ""
@@ -81,6 +88,7 @@ class CoverArtUpdatedData(BaseModel):
     cover_art_key: str = ""
     ok: bool = True
     error: str = ""
+
 
 class StatisticsMessage(BaseModel):
     total_files: int
@@ -101,6 +109,7 @@ class StatisticsMessage(BaseModel):
     queue_media_mix: str
     conversion_errors: int
     conversions_by_backend: dict[str, int]
+
 
 class Message(BaseModel):
     messageType: MessageTypes

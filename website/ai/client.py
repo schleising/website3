@@ -149,9 +149,7 @@ async def complete_chat_completion(
             await asyncio.sleep(1)
             continue
         if response.status_code != 200:
-            logger.warning(
-                "POST %s/v1/chat/completions returned HTTP %s", config.base_url, response.status_code
-            )
+            logger.warning("POST %s/v1/chat/completions returned HTTP %s", config.base_url, response.status_code)
             raise AiUpstreamError(
                 f"Upstream returned HTTP {response.status_code}",
                 status_code=response.status_code,
@@ -247,7 +245,7 @@ async def stream_chat_completion(
                 try:
                     chunk = json.loads(data)
                     delta = chunk["choices"][0]["delta"].get("content")
-                except (KeyError, IndexError, TypeError, ValueError, json.JSONDecodeError):
+                except KeyError, IndexError, TypeError, ValueError, json.JSONDecodeError:
                     continue
                 if isinstance(delta, str) and delta:
                     saw_content = True

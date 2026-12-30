@@ -9,10 +9,7 @@ def effective_video_information_from_db(
     db_file: Mapping[str, Any],
 ) -> Mapping[str, Any]:
     """Library file metadata when converted; otherwise the walker probe."""
-    if (
-        db_file.get("converted")
-        and db_file.get("converted_video_information") is not None
-    ):
+    if db_file.get("converted") and db_file.get("converted_video_information") is not None:
         converted_info = db_file.get("converted_video_information")
         if isinstance(converted_info, dict):
             return converted_info

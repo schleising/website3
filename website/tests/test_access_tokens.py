@@ -71,9 +71,7 @@ class _AccessTokenFieldOverrides(TypedDict, total=False):
     revoked_at: datetime | None
 
 
-def _make_user(
-    username: str = "alice", **overrides: Unpack[_UserFieldOverrides]
-) -> User:
+def _make_user(username: str = "alice", **overrides: Unpack[_UserFieldOverrides]) -> User:
     values: dict[str, Any] = {
         "username": username,
         "first_name": "Alice",
@@ -151,11 +149,7 @@ class _FakeCollection:
     def find(self, query: dict[str, Any] | None = None) -> _FakeFindCursor:
         docs = list(self.documents.values())
         if query and "$or" in query:
-            docs = [
-                doc
-                for doc in docs
-                if any(doc.get(k) == v for clause in query["$or"] for k, v in clause.items())
-            ]
+            docs = [doc for doc in docs if any(doc.get(k) == v for clause in query["$or"] for k, v in clause.items())]
         return _FakeFindCursor(docs)
 
     async def find_one(self, query: dict[str, Any]) -> dict[str, Any] | None:
@@ -212,9 +206,7 @@ class _FakeCollection:
         return SimpleNamespace(matched_count=1)
 
 
-def _stored_token_doc(
-    token_id: str = "9f2ac41d", secret: str = "s" * 43, **overrides: Any
-) -> dict[str, Any]:
+def _stored_token_doc(token_id: str = "9f2ac41d", secret: str = "s" * 43, **overrides: Any) -> dict[str, Any]:
     doc = {
         "token_id": token_id,
         "username": "alice",
@@ -248,9 +240,7 @@ class AccessTokenGenerationTests(unittest.TestCase):
         _, token_id, secret = generate_access_token()
         secret_hash = hash_token_secret(secret)
         self.assertNotEqual(secret_hash, secret)
-        self.assertTrue(
-            bcrypt.checkpw(secret.encode("utf-8"), secret_hash.encode("utf-8"))
-        )
+        self.assertTrue(bcrypt.checkpw(secret.encode("utf-8"), secret_hash.encode("utf-8")))
         public = to_public(
             AccessToken(
                 token_id=token_id,
@@ -300,11 +290,8 @@ class ScopeValidationTests(unittest.TestCase):
         )
 
 
-
 class VerifyAccessTokenTests(unittest.TestCase):
-    def _verify(
-        self, collection: _FakeCollection, full_token: str, now: datetime | None = None
-    ) -> Any:
+    def _verify(self, collection: _FakeCollection, full_token: str, now: datetime | None = None) -> Any:
         with patch.object(access_tokens, "access_token_collection", collection):
             return asyncio.run(verify_access_token(full_token, now=now))
 
@@ -322,19 +309,13 @@ class VerifyAccessTokenTests(unittest.TestCase):
 
     def test_expired_boundary(self) -> None:
         now = datetime.now(tz=UTC)
-        collection = _FakeCollection(
-            [_stored_token_doc(expires_at=now + timedelta(seconds=1))]
-        )
-        self.assertIsNotNone(
-            self._verify(collection, "wst_9f2ac41d_" + "s" * 43, now=now)
-        )
+        collection = _FakeCollection([_stored_token_doc(expires_at=now + timedelta(seconds=1))])
+        self.assertIsNotNone(self._verify(collection, "wst_9f2ac41d_" + "s" * 43, now=now))
         expired = _FakeCollection([_stored_token_doc(expires_at=now)])
         self.assertIsNone(self._verify(expired, "wst_9f2ac41d_" + "s" * 43, now=now))
 
     def test_revoked_rejected(self) -> None:
-        collection = _FakeCollection(
-            [_stored_token_doc(revoked_at=datetime.now(tz=UTC))]
-        )
+        collection = _FakeCollection([_stored_token_doc(revoked_at=datetime.now(tz=UTC))])
         self.assertIsNone(self._verify(collection, "wst_9f2ac41d_" + "s" * 43))
 
 
@@ -356,9 +337,7 @@ class SessionHelperTests(unittest.TestCase):
         require_cookie_session(request)  # must not raise
 
     def test_playwright_session_uses_intersection(self) -> None:
-        request = self._request_with_state(
-            user=_make_user(), auth_method="playwright_token", session_scopes=["ai"]
-        )
+        request = self._request_with_state(user=_make_user(), auth_method="playwright_token", session_scopes=["ai"])
         self.assertFalse(session_scope_allowed(request, "tools"))
         self.assertTrue(session_scope_allowed(request, "ai"))
         self.assertTrue(is_playwright_session(request))
@@ -367,14 +346,10 @@ class SessionHelperTests(unittest.TestCase):
         self.assertEqual(raised.exception.status_code, 404)
 
     def test_management_guards_block_playwright_sessions(self) -> None:
-        request = self._request_with_state(
-            user=_make_user(can_use_tools=True), auth_method="playwright_token"
-        )
+        request = self._request_with_state(user=_make_user(can_use_tools=True), auth_method="playwright_token")
         self.assertFalse(request_can_manage_users(request))
         self.assertFalse(request_can_manage_system_notifications(request))
-        cookie_request = self._request_with_state(
-            user=_make_user(can_use_tools=True), auth_method="cookie"
-        )
+        cookie_request = self._request_with_state(user=_make_user(can_use_tools=True), auth_method="cookie")
         self.assertTrue(request_can_manage_users(cookie_request))
         self.assertTrue(request_can_manage_system_notifications(cookie_request))
 
@@ -402,11 +377,7 @@ class ExchangeRateLimiterTests(unittest.TestCase):
         for _ in range(10):
             record_exchange_failure(_make_request(headers=headers))
         self.assertTrue(is_exchange_rate_limited(_make_request(headers=headers)))
-        self.assertFalse(
-            is_exchange_rate_limited(
-                _make_request(headers=[("x-real-ip", "203.0.113.10")])
-            )
-        )
+        self.assertFalse(is_exchange_rate_limited(_make_request(headers=[("x-real-ip", "203.0.113.10")])))
 
     def test_success_clears_counter(self) -> None:
         headers = [("x-real-ip", "203.0.113.9")]
@@ -415,16 +386,13 @@ class ExchangeRateLimiterTests(unittest.TestCase):
         self.assertEqual(exchange_failures_by_ip, {})
 
 
-
 class DeleteAccessTokenTests(unittest.TestCase):
     def _delete(self, collection: _FakeCollection, token_id: str = "9f2ac41d") -> bool:
         with patch.object(access_tokens, "access_token_collection", collection):
             return asyncio.run(delete_access_token(token_id))
 
     def test_revoked_token_is_deleted(self) -> None:
-        collection = _FakeCollection(
-            [_stored_token_doc(revoked_at=datetime.now(tz=UTC))]
-        )
+        collection = _FakeCollection([_stored_token_doc(revoked_at=datetime.now(tz=UTC))])
         self.assertTrue(self._delete(collection))
         self.assertNotIn("9f2ac41d", collection.documents)
 
@@ -465,18 +433,12 @@ class PlaywrightExchangeTests(unittest.TestCase):
     def setUp(self) -> None:
         exchange_failures_by_ip.clear()
 
-    def _call(
-        self, request: Request, user: User = _make_user(), collection: _FakeCollection | None = None
-    ) -> Any:
-        collection = collection if collection is not None else _FakeCollection(
-            [_stored_token_doc()]
-        )
+    def _call(self, request: Request, user: User = _make_user(), collection: _FakeCollection | None = None) -> Any:
+        collection = collection if collection is not None else _FakeCollection([_stored_token_doc()])
         with (
             patch.object(access_tokens, "access_token_collection", collection),
             patch.object(account_router, "access_token_collection", collection),
-            patch.object(
-                account_router, "get_user", AsyncMock(return_value=user)
-            ),
+            patch.object(account_router, "get_user", AsyncMock(return_value=user)),
         ):
             return asyncio.run(account_router.playwright_exchange(request))
 
@@ -499,9 +461,7 @@ class PlaywrightExchangeTests(unittest.TestCase):
 
     def test_user_token_expiry_caps_jwt(self) -> None:
         user = _make_user(token_expiry=600)
-        collection = _FakeCollection(
-            [_stored_token_doc(expires_at=datetime.now(tz=UTC) + timedelta(hours=1))]
-        )
+        collection = _FakeCollection([_stored_token_doc(expires_at=datetime.now(tz=UTC) + timedelta(hours=1))])
         response = self._call(
             _make_request(
                 headers=[("sec-fetch-site", "same-origin")],
@@ -519,11 +479,7 @@ class PlaywrightExchangeTests(unittest.TestCase):
             _exchange_body("wst_9f2ac41d_" + "x" * 43),
             _exchange_body("not-a-token"),
         ):
-            response = self._call(
-                _make_request(
-                    headers=[("sec-fetch-site", "same-origin")], body=body
-                )
-            )
+            response = self._call(_make_request(headers=[("sec-fetch-site", "same-origin")], body=body))
             self.assertEqual(response.status_code, 401)
 
     def test_expired_revoked_and_disabled_give_401(self) -> None:
@@ -565,17 +521,9 @@ class PlaywrightExchangeTests(unittest.TestCase):
     def test_repeated_failures_give_429_then_success_clears(self) -> None:
         headers = [("x-real-ip", "203.0.113.9"), ("sec-fetch-site", "same-origin")]
         for _ in range(10):
-            response = self._call(
-                _make_request(
-                    headers=headers, body=_exchange_body("wst_00000000_" + "s" * 43)
-                )
-            )
+            response = self._call(_make_request(headers=headers, body=_exchange_body("wst_00000000_" + "s" * 43)))
             self.assertEqual(response.status_code, 401)
-        response = self._call(
-            _make_request(
-                headers=headers, body=_exchange_body("wst_00000000_" + "s" * 43)
-            )
-        )
+        response = self._call(_make_request(headers=headers, body=_exchange_body("wst_00000000_" + "s" * 43)))
         self.assertEqual(response.status_code, 429)
         # A different forwarded IP is not limited.
         response = self._call(
@@ -593,16 +541,10 @@ class PlaywrightExchangeTests(unittest.TestCase):
 
     def test_success_clears_own_counter(self) -> None:
         headers = [("x-real-ip", "203.0.113.11"), ("sec-fetch-site", "same-origin")]
-        response = self._call(
-            _make_request(headers=headers, body=_exchange_body("wst_00000000_" + "s" * 43))
-        )
+        response = self._call(_make_request(headers=headers, body=_exchange_body("wst_00000000_" + "s" * 43)))
         self.assertEqual(response.status_code, 401)
         self.assertIn("203.0.113.11", exchange_failures_by_ip)
-        response = self._call(
-            _make_request(
-                headers=headers, body=_exchange_body("wst_9f2ac41d_" + "s" * 43)
-            )
-        )
+        response = self._call(_make_request(headers=headers, body=_exchange_body("wst_9f2ac41d_" + "s" * 43)))
         self.assertEqual(response.status_code, 204)
 
 
@@ -612,9 +554,7 @@ class PerRequestTokenEnforcementTests(unittest.TestCase):
         data.update(claims)
         return admin.create_access_token(data=data, expires_delta=timedelta(hours=1))
 
-    def _token_model(
-        self, **overrides: Unpack[_AccessTokenFieldOverrides]
-    ) -> AccessToken:
+    def _token_model(self, **overrides: Unpack[_AccessTokenFieldOverrides]) -> AccessToken:
         values: dict[str, Any] = {
             "token_id": "9f2ac41d",
             "username": "alice",
@@ -628,9 +568,7 @@ class PerRequestTokenEnforcementTests(unittest.TestCase):
         values.update(overrides)
         return AccessToken(**values)
 
-    def _current_user(
-        self, token_jwt: str, stored_token: AccessToken | None
-    ) -> tuple[User | None, Request]:
+    def _current_user(self, token_jwt: str, stored_token: AccessToken | None) -> tuple[User | None, Request]:
         request = _make_request(method="GET")
         with (
             patch.object(admin, "get_user", AsyncMock(return_value=_make_user())),
@@ -660,9 +598,7 @@ class PerRequestTokenEnforcementTests(unittest.TestCase):
         self.assertIsNone(user)
         user, _ = self._current_user(
             self._mint(tid="9f2ac41d"),
-            self._token_model(
-                expires_at=datetime.now(tz=UTC) - timedelta(seconds=1)
-            ),
+            self._token_model(expires_at=datetime.now(tz=UTC) - timedelta(seconds=1)),
         )
         self.assertIsNone(user)
 
@@ -673,7 +609,6 @@ class PerRequestTokenEnforcementTests(unittest.TestCase):
         self.assertIsNone(request.state.session_scopes)
 
         self.assertNotIn("203.0.113.11", exchange_failures_by_ip)
-
 
 
 class ManagementRouteTests(unittest.TestCase):
@@ -708,9 +643,7 @@ class ManagementRouteTests(unittest.TestCase):
     def test_create_rejects_empty_unknown_and_bad_duration(self) -> None:
         request = self._cookie_request()
         with (
-            patch.object(
-                account_router, "get_user", AsyncMock(return_value=_make_user())
-            ),
+            patch.object(account_router, "get_user", AsyncMock(return_value=_make_user())),
             patch.object(account_router, "access_token_collection", _FakeCollection()),
         ):
             for kwargs in ({"scopes": []}, {"scopes": ["admin"]}, {"duration": "7d"}):
@@ -724,9 +657,7 @@ class ManagementRouteTests(unittest.TestCase):
         request = self._cookie_request()
         collection = _FakeCollection()
         with (
-            patch.object(
-                account_router, "get_user", AsyncMock(return_value=_make_user())
-            ),
+            patch.object(account_router, "get_user", AsyncMock(return_value=_make_user())),
             patch.object(account_router, "access_token_collection", collection),
             patch.object(access_tokens, "access_token_collection", collection),
         ):
@@ -743,11 +674,7 @@ class ManagementRouteTests(unittest.TestCase):
         self.assertIsNotNone(parsed)
         assert parsed is not None
         self.assertEqual(parsed[0], stored["token_id"])
-        self.assertTrue(
-            bcrypt.checkpw(
-                parsed[1].encode("utf-8"), stored["secret_hash"].encode("utf-8")
-            )
-        )
+        self.assertTrue(bcrypt.checkpw(parsed[1].encode("utf-8"), stored["secret_hash"].encode("utf-8")))
         self.assertNotIn(stored["secret_hash"], body)
 
     def test_create_blocked_for_playwright_session(self) -> None:

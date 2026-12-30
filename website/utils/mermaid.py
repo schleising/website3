@@ -9,9 +9,7 @@ from markdown.extensions import Extension
 from markdown.preprocessors import Preprocessor
 
 MERMAID_CLASS_RE = re.compile(r"\bmermaid\b")
-MERMAID_FENCE_START_RE = re.compile(
-    r"^(?P<fence_char>[~`]){3}[ \t]*[Mm]ermaid[ \t]*$"
-)
+MERMAID_FENCE_START_RE = re.compile(r"^(?P<fence_char>[~`]){3}[ \t]*[Mm]ermaid[ \t]*$")
 
 
 def disable_mermaid_autorun_markup(html: str) -> str:
@@ -49,9 +47,7 @@ class MermaidPreprocessor(Preprocessor):
                 fence_char = start_match.group("fence_char")
                 if not re.match(r"^[ \t]*$", previous_line):
                     new_lines.append("")
-                new_lines.append(
-                    f'<div class="mermaid" id="{_unique_mermaid_id()}">'
-                )
+                new_lines.append(f'<div class="mermaid" id="{_unique_mermaid_id()}">')
             elif end_match is not None:
                 new_lines.append("</div>")
                 new_lines.append("")

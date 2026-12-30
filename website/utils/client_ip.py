@@ -46,9 +46,7 @@ def resolve_client_ip(
     return "unknown"
 
 
-def client_ip_for_request(
-    request: Request, trusted_proxies: list[str] | None = None
-) -> str:
+def client_ip_for_request(request: Request, trusted_proxies: list[str] | None = None) -> str:
     peer_host = ""
     if request.client is not None:
         peer_host = request.client.host.strip()

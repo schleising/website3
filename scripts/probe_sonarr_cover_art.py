@@ -52,9 +52,7 @@ from typing import Any, Literal
 
 DEFAULT_SONARR_URL = "http://steveds920:8989"
 DEFAULT_RADARR_URL = "http://steveds920:7878"
-DEFAULT_KEYS_FILE = (
-    Path(__file__).resolve().parents[1] / "website" / "secrets" / "arr-keys.txt"
-)
+DEFAULT_KEYS_FILE = Path(__file__).resolve().parents[1] / "website" / "secrets" / "arr-keys.txt"
 QUALITY_TOKENS = re.compile(
     r"\b(bluray|blu-ray|webdl|web-dl|webrip|hdtv|remux|x264|x265|h264|h265|"
     r"hevc|aac|dts|truehd|atmos|hdr|dv|2160p|1080p|720p|480p)\b",
@@ -126,8 +124,7 @@ class ArrClient:
             except json.JSONDecodeError as exc:
                 preview = body[:120].decode("utf-8", errors="replace").replace("\n", " ")
                 raise ValueError(
-                    f"Non-JSON response from {url} "
-                    f"(HTTP {response.status}, Content-Type={content_type!r}): {preview!r}"
+                    f"Non-JSON response from {url} (HTTP {response.status}, Content-Type={content_type!r}): {preview!r}"
                 ) from exc
 
     def request_bytes(self, url: str, use_api_key_header: bool = False) -> tuple[int, str, bytes]:
@@ -407,8 +404,7 @@ def probe_arr_app(
     report.add(
         f"{noun} library",
         total > 0 and with_poster > 0,
-        f"{total} {noun}; {with_poster} with poster ({coverage:.0f}%); "
-        f"{with_remote} with url/remoteUrl",
+        f"{total} {noun}; {with_poster} with poster ({coverage:.0f}%); {with_remote} with url/remoteUrl",
     )
 
     print()
@@ -452,9 +448,7 @@ def probe_arr_app(
                     f"remoteUrl={remote!r} url={local!r}",
                 )
                 if first_downloadable_url is None:
-                    first_downloadable_url, first_downloadable_uses_header = choose_download_url(
-                        client, poster
-                    )
+                    first_downloadable_url, first_downloadable_uses_header = choose_download_url(client, poster)
 
         try:
             lookup_term = title if year is None else f"{title} {year}"
@@ -493,8 +487,7 @@ def probe_arr_app(
             report.add(
                 "poster-download",
                 ok,
-                f"HTTP {status_code}, type={content_type!r}, bytes={len(payload)}, "
-                f"url={first_downloadable_url}",
+                f"HTTP {status_code}, type={content_type!r}, bytes={len(payload)}, url={first_downloadable_url}",
             )
             if ok and download_dir is not None:
                 download_dir.mkdir(parents=True, exist_ok=True)

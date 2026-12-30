@@ -62,6 +62,8 @@ SEARCH_TERM_IRREGULAR_VARIANTS: dict[str, tuple[str, ...]] = {
 
 _feed_article_text_index_available_cache: bool | None = None
 _feed_article_text_index_checked_at: datetime | None = None
+
+
 class _CategoryCountSnapshot(NamedTuple):
     """Unread totals that stay valid across mute, colour, and order changes."""
 
@@ -210,9 +212,7 @@ def build_search_component_regex(component_kind: str, component_value: str) -> s
 
     if component_kind == "phrase":
         phrase_tokens = [
-            token.casefold()
-            for token in re.findall(r"[A-Za-z0-9]+", normalized_value)
-            if token.strip() != ""
+            token.casefold() for token in re.findall(r"[A-Za-z0-9]+", normalized_value) if token.strip() != ""
         ]
         if len(phrase_tokens) == 0:
             return ""
@@ -688,9 +688,7 @@ async def validate_feed_url(feed_url: str) -> tuple[str, str]:
         raise ValueError("Feed URL must resolve to a public host.")
 
     timeout = aiohttp.ClientTimeout(12)
-    headers = {
-        "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9,*/*;q=0.8"
-    }
+    headers = {"Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9,*/*;q=0.8"}
 
     payload = b""
     current_url = normalized_url
@@ -724,9 +722,7 @@ async def validate_feed_url(feed_url: str) -> tuple[str, str]:
                     payload = await response.read()
                     break
             else:
-                raise ValueError(
-                    f"Feed URL redirected too many times (>{FEED_VALIDATION_MAX_REDIRECTS})."
-                )
+                raise ValueError(f"Feed URL redirected too many times (>{FEED_VALIDATION_MAX_REDIRECTS}).")
     except aiohttp.ClientError as exc:
         raise ValueError(f"Unable to fetch feed URL: {exc}") from exc
 
@@ -809,11 +805,7 @@ def resolve_source_display_title(source_doc: dict[str, Any]) -> str:
     source_url = str(source_doc.get("normalized_url", "")).strip()
     stored_title = str(source_doc.get("title", source_url or "Feed")).strip()
 
-    if (
-        source_url != ""
-        and _is_bbc_feed_source_url(source_url)
-        and _is_generic_bbc_title(stored_title)
-    ):
+    if source_url != "" and _is_bbc_feed_source_url(source_url) and _is_generic_bbc_title(stored_title):
         derived_title = _derive_bbc_display_title_from_url(source_url)
         if derived_title != "":
             return derived_title
@@ -921,10 +913,7 @@ async def _merge_user_article_state(
 ) -> None:
     """Merge per-user state from source article into target article."""
 
-    if (
-        user_article_states_collection is None
-        or target_article_id == source_article_id
-    ):
+    if user_article_states_collection is None or target_article_id == source_article_id:
         return
 
     cursor = user_article_states_collection.find({"article_id": source_article_id})
@@ -1054,11 +1043,7 @@ async def _merge_duplicate_feed_articles(
                     target_lookup,
                     {"_id": 1},
                 )
-                target_article_id = (
-                    existing_target.get("_id")
-                    if isinstance(existing_target, dict)
-                    else None
-                )
+                target_article_id = existing_target.get("_id") if isinstance(existing_target, dict) else None
         else:
             target_article_id = target_article.get("_id")
 
@@ -1078,9 +1063,9 @@ async def _merge_duplicate_subscriptions(
         return
 
     now = utc_now()
-    cursor = user_feed_subscriptions_collection.find(
-        {"feed_id": {"$in": duplicate_feed_ids}}
-    ).sort([("updated_at", DESCENDING), ("_id", ASCENDING)])
+    cursor = user_feed_subscriptions_collection.find({"feed_id": {"$in": duplicate_feed_ids}}).sort(
+        [("updated_at", DESCENDING), ("_id", ASCENDING)]
+    )
 
     async for sub_doc in cursor:
         sub_id = sub_doc.get("_id")
@@ -1138,9 +1123,9 @@ async def consolidate_duplicate_feed_sources(normalized_url: str) -> dict[str, A
 
     source_docs = [
         dict(doc)
-        async for doc in feed_sources_collection.find(
-            {"normalized_url": normalized_url}
-        ).sort([("created_at", ASCENDING), ("_id", ASCENDING)])
+        async for doc in feed_sources_collection.find({"normalized_url": normalized_url}).sort(
+            [("created_at", ASCENDING), ("_id", ASCENDING)]
+        )
     ]
 
     if len(source_docs) == 0:
@@ -1217,15 +1202,11 @@ async def ensure_category(user_id: str, category_name: str) -> tuple[FeedCategor
     if trimmed_name == "":
         raise ValueError("Category name is required.")
 
-    existing_doc = await feed_categories_collection.find_one(
-        {"user_id": user_id, "name": trimmed_name}
-    )
+    existing_doc = await feed_categories_collection.find_one({"user_id": user_id, "name": trimmed_name})
     if existing_doc is not None:
         return FeedCategoryDocument.model_validate(existing_doc), False
 
-    max_sort_doc = await feed_categories_collection.find_one(
-        {"user_id": user_id}, sort=[("sort_order", DESCENDING)]
-    )
+    max_sort_doc = await feed_categories_collection.find_one({"user_id": user_id}, sort=[("sort_order", DESCENDING)])
     next_sort_order = int(max_sort_doc.get("sort_order", -1)) + 1 if max_sort_doc else 0
 
     category_doc = FeedCategoryDocument(
@@ -1238,9 +1219,7 @@ async def ensure_category(user_id: str, category_name: str) -> tuple[FeedCategor
         updated_at=utc_now(),
     )
 
-    insert_result = await feed_categories_collection.insert_one(
-        category_doc.model_dump(by_alias=True, exclude={"id"})
-    )
+    insert_result = await feed_categories_collection.insert_one(category_doc.model_dump(by_alias=True, exclude={"id"}))
     category_doc.id = insert_result.inserted_id
     return category_doc, True
 
@@ -1399,9 +1378,7 @@ async def create_or_update_subscription(
     category_doc, _ = await ensure_category(user_id, category_name)
     source_doc = await ensure_feed_source(normalized_url, source_title)
 
-    existing_doc = await user_feed_subscriptions_collection.find_one(
-        {"user_id": user_id, "feed_id": source_doc["_id"]}
-    )
+    existing_doc = await user_feed_subscriptions_collection.find_one({"user_id": user_id, "feed_id": source_doc["_id"]})
 
     if existing_doc is not None:
         existing = dict(existing_doc)
@@ -1464,9 +1441,7 @@ async def load_user_category(
     except Exception:
         return None
 
-    category_doc = await feed_categories_collection.find_one(
-        {"_id": category_object_id, "user_id": user_id}
-    )
+    category_doc = await feed_categories_collection.find_one({"_id": category_object_id, "user_id": user_id})
     if category_doc is None:
         return None
 
@@ -1550,10 +1525,7 @@ async def update_subscription_details(
         return None
 
     existing_feed_id = existing_subscription.get("feed_id")
-    source_unchanged = (
-        not refresh_source
-        and isinstance(existing_feed_id, ObjectId)
-    )
+    source_unchanged = not refresh_source and isinstance(existing_feed_id, ObjectId)
 
     if source_unchanged:
         source_doc = await feed_sources_collection.find_one({"_id": existing_feed_id})
@@ -1585,9 +1557,7 @@ async def update_subscription_details(
                 }
             },
         )
-        await user_feed_subscriptions_collection.delete_one(
-            {"_id": subscription_object_id, "user_id": user_id}
-        )
+        await user_feed_subscriptions_collection.delete_one({"_id": subscription_object_id, "user_id": user_id})
 
         updated_subscription = await user_feed_subscriptions_collection.find_one(
             {"_id": duplicate_subscription["_id"], "user_id": user_id}
@@ -1628,9 +1598,7 @@ async def delete_subscription(user_id: str, subscription_id: str) -> bool:
     except Exception:
         return False
 
-    result = await user_feed_subscriptions_collection.delete_one(
-        {"_id": subscription_object_id, "user_id": user_id}
-    )
+    result = await user_feed_subscriptions_collection.delete_one({"_id": subscription_object_id, "user_id": user_id})
     if result.deleted_count > 0:
         invalidate_category_counts_cache(user_id)
     return result.deleted_count > 0
@@ -1654,10 +1622,7 @@ async def list_user_subscription_rows(user_id: str) -> list[dict[str, Any]]:
     if user_feed_subscriptions_collection is None:
         return []
 
-    subscriptions = [
-        dict(doc)
-        async for doc in user_feed_subscriptions_collection.find({"user_id": user_id})
-    ]
+    subscriptions = [dict(doc) async for doc in user_feed_subscriptions_collection.find({"user_id": user_id})]
 
     if len(subscriptions) == 0:
         return []
@@ -1740,9 +1705,7 @@ def invalidate_category_counts_cache(user_id: str) -> None:
 
 def _counts_from_response(payload: FeedCategoryListResponse) -> _CategoryCountSnapshot:
     return _CategoryCountSnapshot(
-        unread_by_category_id={
-            category.category_id: category.unread_count for category in payload.categories
-        },
+        unread_by_category_id={category.category_id: category.unread_count for category in payload.categories},
         recently_read_count=payload.recently_read_count,
         saved_count=payload.saved_count,
     )
@@ -1883,9 +1846,7 @@ async def get_read_article_id_set(user_id: str) -> set[ObjectId]:
     if user_article_states_collection is None:
         return set()
 
-    cursor = user_article_states_collection.find(
-        {"user_id": user_id, "is_read": True}, {"article_id": 1}
-    )
+    cursor = user_article_states_collection.find({"user_id": user_id, "is_read": True}, {"article_id": 1})
     return {doc["article_id"] async for doc in cursor if "article_id" in doc}
 
 
@@ -2012,9 +1973,7 @@ async def count_recently_read(
     if user_article_states_collection is None or feed_articles_collection is None:
         return 0
 
-    muted_category_ids = {
-        category.id for category in categories if category.id is not None and category.muted
-    }
+    muted_category_ids = {category.id for category in categories if category.id is not None and category.muted}
 
     threshold = recently_read_cutoff()
     state_cursor = user_article_states_collection.find(
@@ -2103,15 +2062,9 @@ async def get_article_list(
 
     newest_first = normalized_search_query != ""
 
-    categories = (
-        preloaded_categories
-        if preloaded_categories is not None
-        else await list_category_documents(user_id)
-    )
+    categories = preloaded_categories if preloaded_categories is not None else await list_category_documents(user_id)
     subscriptions = (
-        preloaded_subscriptions
-        if preloaded_subscriptions is not None
-        else await list_user_subscription_docs(user_id)
+        preloaded_subscriptions if preloaded_subscriptions is not None else await list_user_subscription_docs(user_id)
     )
 
     selected_feed_id: ObjectId | None = None
@@ -2122,9 +2075,7 @@ async def get_article_list(
             selected_feed_id = None
 
     feed_to_category = {
-        sub["feed_id"]: sub["category_id"]
-        for sub in subscriptions
-        if "feed_id" in sub and "category_id" in sub
+        sub["feed_id"]: sub["category_id"] for sub in subscriptions if "feed_id" in sub and "category_id" in sub
     }
     truncated_feed_ids = {
         sub["feed_id"]
@@ -2132,9 +2083,7 @@ async def get_article_list(
         if isinstance(sub.get("feed_id"), ObjectId) and bool(sub.get("truncate_on_display"))
     }
 
-    categories_by_id = {
-        category.id: category for category in categories if category.id is not None
-    }
+    categories_by_id = {category.id: category for category in categories if category.id is not None}
 
     if category_filter == "recently-read":
         articles, has_more = await list_recently_read_cards(
@@ -2183,15 +2132,11 @@ async def get_article_list(
             ids_only=ids_only,
         )
 
-    muted_category_ids = {
-        category.id for category in categories if category.id is not None and category.muted
-    }
+    muted_category_ids = {category.id for category in categories if category.id is not None and category.muted}
 
     if category_filter == "all":
         allowed_category_ids = [
-            category.id
-            for category in categories
-            if category.id is not None and not category.muted
+            category.id for category in categories if category.id is not None and not category.muted
         ]
     else:
         try:
@@ -2214,17 +2159,11 @@ async def get_article_list(
         allowed_category_ids = [selected_category]
 
     allowed_feed_ids = [
-        feed_id
-        for feed_id, category_id in feed_to_category.items()
-        if category_id in allowed_category_ids
+        feed_id for feed_id, category_id in feed_to_category.items() if category_id in allowed_category_ids
     ]
 
     if isinstance(selected_feed_id, ObjectId):
-        allowed_feed_ids = [
-            feed_id
-            for feed_id in allowed_feed_ids
-            if feed_id == selected_feed_id
-        ]
+        allowed_feed_ids = [feed_id for feed_id in allowed_feed_ids if feed_id == selected_feed_id]
 
     if len(allowed_feed_ids) == 0:
         return _feed_article_list_response(
@@ -2239,9 +2178,7 @@ async def get_article_list(
         )
 
     read_state_ids = (
-        preloaded_read_state_ids
-        if preloaded_read_state_ids is not None
-        else await get_read_article_id_set(user_id)
+        preloaded_read_state_ids if preloaded_read_state_ids is not None else await get_read_article_id_set(user_id)
     )
     recent_read_state_ids: set[ObjectId] = set()
     if normalized_status == "read":
@@ -2304,10 +2241,7 @@ async def list_user_subscription_docs(user_id: str) -> list[dict[str, Any]]:
     if user_feed_subscriptions_collection is None:
         return []
 
-    return [
-        dict(doc)
-        async for doc in user_feed_subscriptions_collection.find({"user_id": user_id})
-    ]
+    return [dict(doc) async for doc in user_feed_subscriptions_collection.find({"user_id": user_id})]
 
 
 async def get_user_read_map(user_id: str) -> dict[ObjectId, datetime | None]:
@@ -2433,9 +2367,7 @@ async def get_article_read_statuses(
         {"feed_id": 1},
     )
     allowed_feed_ids = [
-        doc.get("feed_id")
-        async for doc in subscription_cursor
-        if isinstance(doc.get("feed_id"), ObjectId)
+        doc.get("feed_id") async for doc in subscription_cursor if isinstance(doc.get("feed_id"), ObjectId)
     ]
 
     if len(allowed_feed_ids) == 0:
@@ -2450,9 +2382,7 @@ async def get_article_read_statuses(
         {"_id": 1},
     )
     visible_article_ids = {
-        article_doc.get("_id")
-        async for article_doc in article_cursor
-        if isinstance(article_doc.get("_id"), ObjectId)
+        article_doc.get("_id") async for article_doc in article_cursor if isinstance(article_doc.get("_id"), ObjectId)
     }
 
     if len(visible_article_ids) == 0:
@@ -2583,16 +2513,12 @@ async def list_cards_for_feed_ids(
         return [], has_more
 
     source_ids: set[ObjectId] = {
-        feed_id
-        for feed_id in [doc.get("feed_id") for doc in selected_docs]
-        if isinstance(feed_id, ObjectId)
+        feed_id for feed_id in [doc.get("feed_id") for doc in selected_docs] if isinstance(feed_id, ObjectId)
     }
     source_map = await load_sources_map(source_ids)
 
     article_ids: list[ObjectId] = [
-        article_id
-        for article_id in [doc.get("_id") for doc in selected_docs]
-        if isinstance(article_id, ObjectId)
+        article_id for article_id in [doc.get("_id") for doc in selected_docs] if isinstance(article_id, ObjectId)
     ]
     read_map, saved_map = await get_user_state_maps_for_article_ids(user_id, article_ids)
 
@@ -2730,9 +2656,7 @@ async def list_article_ids_for_feed_ids(
         has_more = len(undated_docs) > remaining_limit
 
     article_ids = [
-        str(article_id)
-        for article_id in [doc.get("_id") for doc in selected_docs]
-        if isinstance(article_id, ObjectId)
+        str(article_id) for article_id in [doc.get("_id") for doc in selected_docs] if isinstance(article_id, ObjectId)
     ]
 
     return article_ids, has_more
@@ -2781,11 +2705,7 @@ async def list_recently_read_cards(
     if user_article_states_collection is None or feed_articles_collection is None:
         return [], False
 
-    muted_category_ids = {
-        category_id
-        for category_id, category in categories_by_id.items()
-        if category.muted
-    }
+    muted_category_ids = {category_id for category_id, category in categories_by_id.items() if category.muted}
 
     eligible_feed_ids = [
         feed_id
@@ -2793,11 +2713,7 @@ async def list_recently_read_cards(
         if category_id in categories_by_id and category_id not in muted_category_ids
     ]
     if isinstance(selected_feed_id, ObjectId):
-        eligible_feed_ids = [
-            feed_id
-            for feed_id in eligible_feed_ids
-            if feed_id == selected_feed_id
-        ]
+        eligible_feed_ids = [feed_id for feed_id in eligible_feed_ids if feed_id == selected_feed_id]
     if len(eligible_feed_ids) == 0:
         return [], False
 
@@ -2966,16 +2882,10 @@ async def list_saved_cards(
         return [], False
 
     eligible_feed_ids = [
-        feed_id
-        for feed_id, category_id in feed_to_category.items()
-        if category_id in categories_by_id
+        feed_id for feed_id, category_id in feed_to_category.items() if category_id in categories_by_id
     ]
     if isinstance(selected_feed_id, ObjectId):
-        eligible_feed_ids = [
-            feed_id
-            for feed_id in eligible_feed_ids
-            if feed_id == selected_feed_id
-        ]
+        eligible_feed_ids = [feed_id for feed_id in eligible_feed_ids if feed_id == selected_feed_id]
     if len(eligible_feed_ids) == 0:
         return [], False
 
@@ -3342,9 +3252,7 @@ async def set_category_muted(user_id: str, category_id: str, muted: bool) -> Fee
         },
     )
 
-    updated = await feed_categories_collection.find_one(
-        {"_id": category_object_id, "user_id": user_id}
-    )
+    updated = await feed_categories_collection.find_one({"_id": category_object_id, "user_id": user_id})
     return FeedCategoryDocument.model_validate(updated) if updated is not None else None
 
 
@@ -3374,9 +3282,7 @@ async def set_category_color(user_id: str, category_id: str, color_hex: str) -> 
         },
     )
 
-    updated = await feed_categories_collection.find_one(
-        {"_id": category_object_id, "user_id": user_id}
-    )
+    updated = await feed_categories_collection.find_one({"_id": category_object_id, "user_id": user_id})
     return FeedCategoryDocument.model_validate(updated) if updated is not None else None
 
 
@@ -3413,9 +3319,7 @@ async def reorder_category_sort_order(user_id: str, category_ids: list[str]) -> 
 
     # Keep any categories omitted from the payload in their existing relative order.
     reordered_ids = parsed_requested_ids + [
-        category_id
-        for category_id in existing_ids_in_order
-        if category_id not in seen_requested
+        category_id for category_id in existing_ids_in_order if category_id not in seen_requested
     ]
 
     now = utc_now()
@@ -3486,11 +3390,7 @@ async def import_opml(
                 result.existing_subscriptions += 1
 
     result.created_categories = len(created_category_names)
-    if (
-        result.created_subscriptions > 0
-        or result.created_categories > 0
-        or result.existing_subscriptions > 0
-    ):
+    if result.created_subscriptions > 0 or result.created_categories > 0 or result.existing_subscriptions > 0:
         invalidate_category_counts_cache(user_id)
     return result
 
@@ -3581,21 +3481,9 @@ def build_sidebar_feed_groups(
     categories: dict[str, list[dict[str, str]]] = {}
 
     use_group_filters = isinstance(visible_feed_ids_by_group, dict)
-    all_visible = (
-        visible_feed_ids_by_group.get("all", set())
-        if use_group_filters
-        else None
-    )
-    saved_visible = (
-        visible_feed_ids_by_group.get("saved", set())
-        if use_group_filters
-        else None
-    )
-    recently_read_visible = (
-        visible_feed_ids_by_group.get("recently-read", set())
-        if use_group_filters
-        else None
-    )
+    all_visible = visible_feed_ids_by_group.get("all", set()) if use_group_filters else None
+    saved_visible = visible_feed_ids_by_group.get("saved", set()) if use_group_filters else None
+    recently_read_visible = visible_feed_ids_by_group.get("recently-read", set()) if use_group_filters else None
 
     for row in subscription_rows:
         feed_id = str(row.get("feed_id", "")).strip()
@@ -3621,11 +3509,7 @@ def build_sidebar_feed_groups(
             recently_read_feeds.append(item)
 
         if category_id != "":
-            category_visible = (
-                visible_feed_ids_by_group.get(category_id, set())
-                if use_group_filters
-                else None
-            )
+            category_visible = visible_feed_ids_by_group.get(category_id, set()) if use_group_filters else None
             if not isinstance(category_visible, set) or feed_id in category_visible:
                 categories.setdefault(category_id, []).append(item)
 
@@ -3665,17 +3549,9 @@ async def get_sidebar_visible_feed_ids_by_group(
             "recently-read": set(),
         }
 
-    resolved_subscriptions = (
-        subscriptions
-        if subscriptions is not None
-        else await list_user_subscription_docs(user_id)
-    )
+    resolved_subscriptions = subscriptions if subscriptions is not None else await list_user_subscription_docs(user_id)
 
-    all_feed_ids = [
-        sub["feed_id"]
-        for sub in resolved_subscriptions
-        if isinstance(sub.get("feed_id"), ObjectId)
-    ]
+    all_feed_ids = [sub["feed_id"] for sub in resolved_subscriptions if isinstance(sub.get("feed_id"), ObjectId)]
     if len(all_feed_ids) == 0:
         return {
             "all": set(),
@@ -3771,20 +3647,12 @@ async def get_sidebar_visible_feed_ids_by_group(
         "is_deleted": False,
     }
 
-    resolved_read_state_ids = (
-        read_state_ids
-        if read_state_ids is not None
-        else await get_read_article_id_set(user_id)
-    )
+    resolved_read_state_ids = read_state_ids if read_state_ids is not None else await get_read_article_id_set(user_id)
     if len(resolved_read_state_ids) > 0:
         query["_id"] = {"$nin": list(resolved_read_state_ids)}
 
     visible_feed_ids = await feed_articles_collection.distinct("feed_id", query)
-    all_visible_feed_ids = {
-        str(feed_id)
-        for feed_id in visible_feed_ids
-        if isinstance(feed_id, ObjectId)
-    }
+    all_visible_feed_ids = {str(feed_id) for feed_id in visible_feed_ids if isinstance(feed_id, ObjectId)}
 
     visible_by_group: dict[str, set[str]] = {
         "all": all_visible_feed_ids,
@@ -3817,16 +3685,8 @@ async def _subscription_rows_from_docs(
     if len(subscriptions) == 0:
         return []
 
-    category_ids = {
-        sub["category_id"]
-        for sub in subscriptions
-        if isinstance(sub.get("category_id"), ObjectId)
-    }
-    feed_ids = {
-        sub["feed_id"]
-        for sub in subscriptions
-        if isinstance(sub.get("feed_id"), ObjectId)
-    }
+    category_ids = {sub["category_id"] for sub in subscriptions if isinstance(sub.get("category_id"), ObjectId)}
+    feed_ids = {sub["feed_id"] for sub in subscriptions if isinstance(sub.get("feed_id"), ObjectId)}
 
     categories_map = await load_categories_map(category_ids)
     sources_map = await load_sources_map(feed_ids)
@@ -4093,11 +3953,7 @@ async def list_feed_admin_rows() -> list[dict[str, Any]]:
                     "$group": {
                         "_id": "$feed_id",
                         "article_count": {"$sum": 1},
-                        "latest_article_at": {
-                            "$max": {
-                                "$ifNull": ["$published_at", "$fetched_at"]
-                            }
-                        },
+                        "latest_article_at": {"$max": {"$ifNull": ["$published_at", "$fetched_at"]}},
                     }
                 },
             ]
@@ -4128,15 +3984,9 @@ async def list_feed_admin_rows() -> list[dict[str, Any]]:
                 "feed_name": feed_name,
                 "feed_url": str(source.get("normalized_url", "")).strip(),
                 "article_count": int(article_counts.get(feed_id, 0)),
-                "latest_article_at_iso": format_datetime_utc_iso(
-                    latest_article_times.get(feed_id)
-                ),
-                "last_refresh_at_iso": format_datetime_utc_iso(
-                    source.get("last_fetched_at")
-                ),
-                "next_refresh_at_iso": format_datetime_utc_iso(
-                    source.get("next_refresh_at")
-                ),
+                "latest_article_at_iso": format_datetime_utc_iso(latest_article_times.get(feed_id)),
+                "last_refresh_at_iso": format_datetime_utc_iso(source.get("last_fetched_at")),
+                "next_refresh_at_iso": format_datetime_utc_iso(source.get("next_refresh_at")),
                 "last_refresh_status": fetch_status,
                 "last_refresh_error": str(source.get("last_error", "")).strip(),
                 "updates_disabled": bool(source.get("updates_disabled")),
@@ -4208,11 +4058,7 @@ async def get_feed_stats(user_id: str, window_days: int = 30) -> FeedStatsRespon
         return FeedStatsResponse(window_days=normalized_window_days, overall=FeedStatsOverall())
 
     categories = await list_category_documents(user_id)
-    categories_by_id = {
-        category.id: category
-        for category in categories
-        if category.id is not None
-    }
+    categories_by_id = {category.id: category for category in categories if category.id is not None}
     source_map = await load_sources_map(set(feed_ids))
 
     # Stats must see soft-deleted articles; reader retention hides them from
@@ -4292,9 +4138,7 @@ async def get_feed_stats(user_id: str, window_days: int = 30) -> FeedStatsRespon
         {
             "$group": {
                 "_id": "$article_docs.feed_id",
-                "opened_total": {
-                    "$sum": {"$cond": [{"$eq": ["$is_opened", True]}, 1, 0]}
-                },
+                "opened_total": {"$sum": {"$cond": [{"$eq": ["$is_opened", True]}, 1, 0]}},
                 "opened_recent": {
                     "$sum": {
                         "$cond": [
@@ -4348,10 +4192,7 @@ async def get_feed_stats(user_id: str, window_days: int = 30) -> FeedStatsRespon
             "saved_recent": int(doc.get("saved_recent", 0)),
         }
 
-    daily_overall = {
-        day: {"published": 0, "opened": 0, "saved": 0}
-        for day in day_keys
-    }
+    daily_overall = {day: {"published": 0, "opened": 0, "saved": 0} for day in day_keys}
 
     publish_daily_pipeline: list[dict[str, Any]] = [
         {"$match": subscribed_article_match},

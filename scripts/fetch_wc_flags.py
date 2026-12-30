@@ -34,7 +34,7 @@ def _bump_flag_cache_version() -> int:
     if FLAG_CACHE_VERSION_PATH.is_file():
         try:
             current = int(_load_json(FLAG_CACHE_VERSION_PATH).get("version", 1))
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             current = 1
     version = current + 1
     with FLAG_CACHE_VERSION_PATH.open("w", encoding="utf-8") as handle:
@@ -103,24 +103,16 @@ def _audit_existing(flag_registry: dict[str, dict[str, str]]) -> list[str]:
             if country == "Dutch East Indies":
                 acceptable.update({"netherlands", "the netherlands"})
             if described.casefold() not in acceptable:
-                issues.append(
-                    f"mismatch: {team_id} ({country}) file says '{described}'"
-                )
+                issues.append(f"mismatch: {team_id} ({country}) file says '{described}'")
     orphan_ids = sorted(
-        int(path.stem)
-        for path in CREST_DIR.glob("*.svg")
-        if path.stem.isdigit() and path.stem not in flag_registry
+        int(path.stem) for path in CREST_DIR.glob("*.svg") if path.stem.isdigit() and path.stem not in flag_registry
     )
-    issues.extend(
-        f"orphan file: {orphan_id}.svg (not in wc_flag_registry.json)" for orphan_id in orphan_ids
-    )
+    issues.extend(f"orphan file: {orphan_id}.svg (not in wc_flag_registry.json)" for orphan_id in orphan_ids)
     return issues
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(
-        description="Download WC team flags from Wikimedia Commons."
-    )
+    parser = argparse.ArgumentParser(description="Download WC team flags from Wikimedia Commons.")
     parser.add_argument(
         "--force",
         action="store_true",
@@ -142,11 +134,7 @@ def main() -> int:
 
     flag_registry = _load_json(FLAG_REGISTRY_PATH)
     team_registry = _load_json(TEAM_REGISTRY_PATH)
-    registry_team_ids = {
-        str(entry["id"])
-        for entry in team_registry.values()
-        if entry.get("id") is not None
-    }
+    registry_team_ids = {str(entry["id"]) for entry in team_registry.values() if entry.get("id") is not None}
     missing_registry = sorted(registry_team_ids - set(flag_registry), key=int)
     if len(missing_registry) > 0:
         print(
@@ -157,24 +145,14 @@ def main() -> int:
 
     if args.audit:
         issues = _audit_existing(flag_registry)
-        registry_team_ids = {
-            str(entry["id"])
-            for entry in team_registry.values()
-            if entry.get("id") is not None
-        }
+        registry_team_ids = {str(entry["id"]) for entry in team_registry.values() if entry.get("id") is not None}
         if registry_team_ids != set(flag_registry):
             missing = sorted(registry_team_ids - set(flag_registry), key=int)
             extra = sorted(set(flag_registry) - registry_team_ids, key=int)
             if missing:
-                issues.append(
-                    "team registry ids missing from flag registry: "
-                    + ", ".join(missing)
-                )
+                issues.append("team registry ids missing from flag registry: " + ", ".join(missing))
             if extra:
-                issues.append(
-                    "flag registry ids missing from team registry: "
-                    + ", ".join(extra)
-                )
+                issues.append("flag registry ids missing from team registry: " + ", ".join(extra))
         if len(issues) == 0:
             print("No flag issues found.")
             return 0
@@ -184,11 +162,7 @@ def main() -> int:
         return 1
 
     CREST_DIR.mkdir(parents=True, exist_ok=True)
-    selected_ids = (
-        {str(team_id) for team_id in args.team_ids}
-        if args.team_ids is not None
-        else set(flag_registry)
-    )
+    selected_ids = {str(team_id) for team_id in args.team_ids} if args.team_ids is not None else set(flag_registry)
 
     failures: list[str] = []
     downloaded = 0
@@ -209,9 +183,7 @@ def main() -> int:
         try:
             payload = _download_flag(entry["commons_file"])
             if not _is_svg(payload):
-                failures.append(
-                    f"{team_id} ({entry['country']}): response is not SVG"
-                )
+                failures.append(f"{team_id} ({entry['country']}): response is not SVG")
                 continue
             destination.write_bytes(payload)
             if png_path.is_file():

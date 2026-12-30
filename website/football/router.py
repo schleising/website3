@@ -157,6 +157,8 @@ def wc_versioned_asset_response(asset_path: str) -> FileResponse:
         media_type=media_type,
         headers=WC_ASSET_CACHE_HEADERS,
     )
+
+
 FOOTBALL_STATS_DEFAULT_SEASON_SPAN = 8
 FOOTBALL_HISTORY_API_KEY_PATHS = (
     WEBSITE_ROOT / "secrets" / "football-api-key.txt",
@@ -317,9 +319,7 @@ def _build_live_day_groups(matches: list[Match], today_value: datetime) -> list[
     return live_day_groups
 
 
-def _build_match_day_groups(
-    matches: list[Match], today_value: datetime
-) -> list[dict[str, Any]]:
+def _build_match_day_groups(matches: list[Match], today_value: datetime) -> list[dict[str, Any]]:
     grouped_matches: dict[date, list[Match]] = {}
 
     for match in matches:
@@ -374,9 +374,7 @@ def _build_team_month_groups(matches: list[Match]) -> list[dict[str, Any]]:
     return month_groups
 
 
-def _build_team_matches_current_anchor(
-    month_groups: list[dict[str, Any]], today_value: datetime
-) -> str | None:
+def _build_team_matches_current_anchor(month_groups: list[dict[str, Any]], today_value: datetime) -> str | None:
     if len(month_groups) == 0:
         return None
 
@@ -394,9 +392,7 @@ def _build_team_matches_current_anchor(
 
 
 def _live_scores_window() -> tuple[datetime, datetime]:
-    today_start = datetime.now(tz=LONDON_TZ).replace(
-        hour=0, minute=0, second=0, microsecond=0
-    )
+    today_start = datetime.now(tz=LONDON_TZ).replace(hour=0, minute=0, second=0, microsecond=0)
     window_start = today_start - timedelta(days=LIVE_DAYS_BEFORE_TODAY)
     window_end = (today_start + timedelta(days=LIVE_DAYS_AFTER_TODAY)).replace(
         hour=23, minute=59, second=59, microsecond=0
@@ -406,9 +402,7 @@ def _live_scores_window() -> tuple[datetime, datetime]:
 
 
 def _today_scores_window() -> tuple[datetime, datetime]:
-    today_start = datetime.now(tz=LONDON_TZ).replace(
-        hour=0, minute=0, second=0, microsecond=0
-    )
+    today_start = datetime.now(tz=LONDON_TZ).replace(hour=0, minute=0, second=0, microsecond=0)
     today_end = today_start.replace(hour=23, minute=59, second=59, microsecond=0)
     return today_start, today_end
 
@@ -509,9 +503,7 @@ def _format_history_match_rows(rows: list[dict[str, object]]) -> list[dict[str, 
                 if parsed_datetime.tzinfo is None:
                     parsed_datetime = parsed_datetime.replace(tzinfo=UTC)
 
-                formatted_kickoff = parsed_datetime.astimezone(LONDON_TZ).strftime(
-                    "%a %d %b %Y %H:%M %Z"
-                )
+                formatted_kickoff = parsed_datetime.astimezone(LONDON_TZ).strftime("%a %d %b %Y %H:%M %Z")
             except ValueError:
                 formatted_kickoff = utc_date
 
@@ -605,11 +597,7 @@ async def _build_football_season_context(
     if len(available_season_keys) == 0:
         available_season_keys = [current_season_key]
 
-    selected_season_key = (
-        requested_season_key
-        if requested_season_key in available_season_keys
-        else current_season_key
-    )
+    selected_season_key = requested_season_key if requested_season_key in available_season_keys else current_season_key
 
     show_world_cup_nav = await world_cup_nav_available()
     world_cup_root = f"{football_root_path}world-cup/"
@@ -737,9 +725,7 @@ async def get_live_matches(
     matches = update_match_timezone(matches)
     enable_live_updates = True
     live_today_anchor = start_date + timedelta(days=LIVE_DAYS_BEFORE_TODAY)
-    today_anchor = datetime.now(tz=LONDON_TZ).replace(
-        hour=0, minute=0, second=0, microsecond=0
-    )
+    today_anchor = datetime.now(tz=LONDON_TZ).replace(hour=0, minute=0, second=0, microsecond=0)
     day_groups = (
         _build_live_day_groups(matches, live_today_anchor)
         if live_matches
@@ -779,9 +765,7 @@ async def get_all_season_matches(
     matches = await retreive_matches(start_date, end_date, selected_season_key)
     matches = update_match_timezone(matches)
 
-    today_anchor = datetime.now(tz=LONDON_TZ).replace(
-        hour=0, minute=0, second=0, microsecond=0
-    )
+    today_anchor = datetime.now(tz=LONDON_TZ).replace(hour=0, minute=0, second=0, microsecond=0)
     day_groups = _build_match_day_groups(matches, today_anchor)
     current_day_anchor, jump_targets = _build_all_matches_jump_targets(day_groups, today_anchor)
 
@@ -828,9 +812,7 @@ async def get_months_matches(
     matches = await retreive_matches(start_date, end_date, selected_season_key)
     matches = update_match_timezone(matches)
     enable_live_updates = bool(season_context["is_current_season"])
-    today_anchor = datetime.now(tz=LONDON_TZ).replace(
-        hour=0, minute=0, second=0, microsecond=0
-    )
+    today_anchor = datetime.now(tz=LONDON_TZ).replace(hour=0, minute=0, second=0, microsecond=0)
     day_groups = _build_match_day_groups(matches, today_anchor)
 
     return TEMPLATES.TemplateResponse(
@@ -867,19 +849,14 @@ async def get_teams_matches(
     matches = update_match_timezone(matches)
     enable_live_updates = bool(season_context["is_current_season"])
     day_groups = _build_team_month_groups(matches)
-    today_anchor = datetime.now(tz=LONDON_TZ).replace(
-        hour=0, minute=0, second=0, microsecond=0
-    )
+    today_anchor = datetime.now(tz=LONDON_TZ).replace(hour=0, minute=0, second=0, microsecond=0)
     jump_targets = [
         {"label": day_group["label"], "anchor": day_group["anchor_id"]}
         for day_group in day_groups
-        if isinstance(day_group.get("label"), str)
-        and isinstance(day_group.get("anchor_id"), str)
+        if isinstance(day_group.get("label"), str) and isinstance(day_group.get("anchor_id"), str)
     ]
     current_day_anchor = (
-        _build_team_matches_current_anchor(day_groups, today_anchor)
-        if season_context["is_current_season"]
-        else None
+        _build_team_matches_current_anchor(day_groups, today_anchor) if season_context["is_current_season"] else None
     )
 
     return TEMPLATES.TemplateResponse(
@@ -903,9 +880,7 @@ async def get_teams_matches(
 @football_router.get("/subscriptions", response_class=HTMLResponse)
 @football_router.get("/subscriptions/", response_class=HTMLResponse)
 async def get_subscriptions_page(request: Request):
-    season_context = await _build_football_season_context(
-        request, None, show_selector=False
-    )
+    season_context = await _build_football_season_context(request, None, show_selector=False)
     auth_links = build_football_auth_links(request)
     current_season_key = season_context["current_season_key"]
     teams = await get_current_season_teams(current_season_key)
@@ -949,14 +924,9 @@ def _h2h_pair_validation_message(
     return None
 
 
-def _h2h_summary_for_matches(
-    matches: list[Match], selected_team_a: Team
-) -> dict[str, int]:
+def _h2h_summary_for_matches(matches: list[Match], selected_team_a: Team) -> dict[str, int]:
     played_matches = [
-        match
-        for match in matches
-        if match.score.full_time.home is not None
-        and match.score.full_time.away is not None
+        match for match in matches if match.score.full_time.home is not None and match.score.full_time.away is not None
     ]
 
     team_a_wins = 0
@@ -1003,9 +973,7 @@ def _h2h_summary_for_matches(
     }
 
 
-def _h2h_url_without_season(
-    request: Request, team_a: int | None, team_b: int | None
-) -> str:
+def _h2h_url_without_season(request: Request, team_a: int | None, team_b: int | None) -> str:
     query_items: list[tuple[str, str]] = []
     if team_a is not None:
         query_items.append(("team_a", str(team_a)))
@@ -1024,18 +992,14 @@ async def _build_h2h_page_context(
     *,
     include_matches: bool,
 ) -> dict[str, Any]:
-    season_context = await _build_football_season_context(
-        request, None, show_selector=False
-    )
+    season_context = await _build_football_season_context(request, None, show_selector=False)
 
     teams = await retreive_all_teams()
     teams_by_id = {team.id: team for team in teams}
 
     selected_team_a = teams_by_id.get(team_a) if team_a is not None else None
     selected_team_b = teams_by_id.get(team_b) if team_b is not None else None
-    validation_message = _h2h_pair_validation_message(
-        team_a, team_b, selected_team_a, selected_team_b
-    )
+    validation_message = _h2h_pair_validation_message(team_a, team_b, selected_team_a, selected_team_b)
 
     matches: list[Match] = []
     summary = None
@@ -1051,9 +1015,7 @@ async def _build_h2h_page_context(
         and isinstance(team_b_id, int)
         and selected_team_a is not None
     ):
-        team_primary_colours = await retreive_team_primary_colours(
-            [team_a_id, team_b_id]
-        )
+        team_primary_colours = await retreive_team_primary_colours([team_a_id, team_b_id])
         matches = await retreive_head_to_head_matches_by_id(team_a_id, team_b_id)
         matches = update_match_timezone(matches)
         summary = _h2h_summary_for_matches(matches, selected_team_a)
@@ -1068,12 +1030,8 @@ async def _build_h2h_page_context(
         "teams": teams,
         "selected_team_a": selected_team_a,
         "selected_team_b": selected_team_b,
-        "team_a_primary_colour": (
-            team_primary_colours.get(team_a_id) if isinstance(team_a_id, int) else None
-        ),
-        "team_b_primary_colour": (
-            team_primary_colours.get(team_b_id) if isinstance(team_b_id, int) else None
-        ),
+        "team_a_primary_colour": (team_primary_colours.get(team_a_id) if isinstance(team_a_id, int) else None),
+        "team_b_primary_colour": (team_primary_colours.get(team_b_id) if isinstance(team_b_id, int) else None),
         "summary": summary,
         "validation_message": validation_message,
         **season_context,
@@ -1094,9 +1052,7 @@ async def get_head_to_head_matches(
             headers=dict(H2H_ROBOTS_HEADERS),
         )
 
-    context = await _build_h2h_page_context(
-        request, team_a, team_b, include_matches=False
-    )
+    context = await _build_h2h_page_context(request, team_a, team_b, include_matches=False)
     return TEMPLATES.TemplateResponse(
         request,
         "football/head_to_head_template.html",
@@ -1124,9 +1080,7 @@ async def get_head_to_head_results(
             retry_after=60,
         )
 
-    context = await _build_h2h_page_context(
-        request, team_a, team_b, include_matches=True
-    )
+    context = await _build_h2h_page_context(request, team_a, team_b, include_matches=True)
     return TEMPLATES.TemplateResponse(
         request,
         "football/_head_to_head_results.html",
@@ -1177,26 +1131,15 @@ async def get_stats_page(
     teams = await retreive_all_teams()
     teams_by_id = {team_option.id: team_option for team_option in teams}
 
-    selected_team = (
-        teams_by_id.get(selected_team_id) if selected_team_id is not None else None
-    )
-    selected_team_a = (
-        teams_by_id.get(selected_team_a_id) if selected_team_a_id is not None else None
-    )
-    selected_team_b = (
-        teams_by_id.get(selected_team_b_id) if selected_team_b_id is not None else None
-    )
+    selected_team = teams_by_id.get(selected_team_id) if selected_team_id is not None else None
+    selected_team_a = teams_by_id.get(selected_team_a_id) if selected_team_a_id is not None else None
+    selected_team_b = teams_by_id.get(selected_team_b_id) if selected_team_b_id is not None else None
 
     available_competitions = sorted(
-        {
-            get_competition_name_for_season(season_key)
-            for season_key in available_season_keys
-        }
+        {get_competition_name_for_season(season_key) for season_key in available_season_keys}
     )
     selected_competition = (
-        competition.strip()
-        if isinstance(competition, str) and competition.strip() in available_competitions
-        else None
+        competition.strip() if isinstance(competition, str) and competition.strip() in available_competitions else None
     )
 
     try:
@@ -1222,11 +1165,7 @@ async def get_stats_page(
         query_errors.append("Head to head Team A is invalid.")
     if team_b_parse_error or selected_team_b_id is not None and selected_team_b is None:
         query_errors.append("Head to head Team B is invalid.")
-    if (
-        selected_team_a is not None
-        and selected_team_b is not None
-        and selected_team_a.id == selected_team_b.id
-    ):
+    if selected_team_a is not None and selected_team_b is not None and selected_team_a.id == selected_team_b.id:
         query_errors.append("Head to head teams must be different.")
 
     team_filters = [str(selected_team.short_name)] if selected_team is not None else []
@@ -1239,14 +1178,11 @@ async def get_stats_page(
             query_errors.append(str(exc))
         else:
             try:
-                await require_football_history_api_key(
-                    authorization=f"Bearer {history_api_key}"
-                )
+                await require_football_history_api_key(authorization=f"Bearer {history_api_key}")
             except HTTPException as exc:
                 query_errors.append(f"History API authentication failed: {exc.detail}")
 
         if len(query_errors) == 0:
-
             aggregate_payload = FootballHistoryRequestEnvelope(
                 request=FootballHistoryRequestModel(
                     action=FootballHistoryAction.get_aggregate_stats,
@@ -1319,9 +1255,7 @@ async def get_stats_page(
             ]
 
             should_query_h2h = (
-                selected_team_a is not None
-                and selected_team_b is not None
-                and selected_team_a.id != selected_team_b.id
+                selected_team_a is not None and selected_team_b is not None and selected_team_a.id != selected_team_b.id
             )
 
             if should_query_h2h and selected_team_a is not None and selected_team_b is not None:
@@ -1348,10 +1282,7 @@ async def get_stats_page(
                 query_jobs.append(("Head to head", h2h_payload))
 
             query_results = await asyncio.gather(
-                *[
-                    _query_history_api_internal(payload)
-                    for _, payload in query_jobs
-                ],
+                *[_query_history_api_internal(payload) for _, payload in query_jobs],
                 return_exceptions=True,
             )
 
@@ -1508,9 +1439,7 @@ async def get_simplified_matches() -> SimplifiedFootballData:
     matches = await retreive_matches(start_date, end_date)
 
     # Create a list of simplified matches
-    simplified_football_data: SimplifiedFootballData = SimplifiedFootballData(
-        matches=[], table=[]
-    )
+    simplified_football_data: SimplifiedFootballData = SimplifiedFootballData(matches=[], table=[])
 
     # Convert the matches to the simplified version
     for match in matches:
@@ -1569,11 +1498,7 @@ async def websocket_endpoint(websocket: WebSocket):
                 logging.debug("Football Websocket")
 
                 if msg.get("competition") == "world-cup":
-                    edition = (
-                        msg.get("edition")
-                        or websocket.query_params.get("edition")
-                        or WC_CURRENT_EDITION
-                    )
+                    edition = msg.get("edition") or websocket.query_params.get("edition") or WC_CURRENT_EDITION
                     matches = await retrieve_live_score_matches(
                         edition,
                         current_day_only=bool(msg.get("currentDayOnly", False)),
@@ -1584,9 +1509,7 @@ async def websocket_endpoint(websocket: WebSocket):
                     else:
                         start_date, end_date = _live_scores_window()
 
-                    matches = await retreive_matches(
-                        start_date, end_date, selected_season_key
-                    )
+                    matches = await retreive_matches(start_date, end_date, selected_season_key)
 
                 logging.debug("Got matches")
 
@@ -1610,11 +1533,7 @@ async def websocket_world_cup_table_endpoint(websocket: WebSocket):
             msg = json.loads(recv)
 
             if msg.get("messageType") == "get_world_cup_standings":
-                edition = (
-                    msg.get("edition")
-                    or websocket.query_params.get("edition")
-                    or WC_CURRENT_EDITION
-                )
+                edition = msg.get("edition") or websocket.query_params.get("edition") or WC_CURRENT_EDITION
                 standings_groups = await retrieve_live_group_standings(edition)
                 payload = WorldCupStandingsList(
                     edition=edition,
@@ -1698,9 +1617,7 @@ async def get_subscription_preferences(request: Request, payload: SubscriptionLo
             subscription_matches_browser=True,
         )
 
-    subscription_matches_browser = (
-        subscription_doc.subscription.endpoint == payload.subscription.endpoint
-    )
+    subscription_matches_browser = subscription_doc.subscription.endpoint == payload.subscription.endpoint
     subscription_owner = subscription_doc.username.strip()
 
     if subscription_owner == "" or subscription_owner == "Anonymous User":
@@ -1809,9 +1726,7 @@ async def update_subscription_preferences(
     )
     assert_subscription_owner(existing_subscription, username)
 
-    existing_team_ids = (
-        existing_subscription.team_ids if existing_subscription is not None else []
-    )
+    existing_team_ids = existing_subscription.team_ids if existing_subscription is not None else []
     selected_team_ids = merge_subscription_team_ids(
         existing_team_ids=existing_team_ids,
         submitted_team_ids=payload.team_ids,
@@ -1896,9 +1811,7 @@ async def subscribe(
 ):
     current_season_key = await get_current_season_key()
     current_teams = await get_current_season_teams(current_season_key)
-    selected_team_ids = sorted(
-        team.id for team in current_teams if isinstance(team.id, int)
-    )
+    selected_team_ids = sorted(team.id for team in current_teams if isinstance(team.id, int))
     username = require_logged_in_username(request)
 
     existing_subscription = await get_push_subscription(

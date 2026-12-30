@@ -16,10 +16,6 @@ def merge_subscription_team_ids(
     scope_valid_ids: set[int],
     other_valid_ids: set[int],
 ) -> list[int]:
-    selected_in_scope = {
-        team_id for team_id in submitted_team_ids if team_id in scope_valid_ids
-    }
-    preserved_other = {
-        team_id for team_id in existing_team_ids if team_id in other_valid_ids
-    }
+    selected_in_scope = {team_id for team_id in submitted_team_ids if team_id in scope_valid_ids}
+    preserved_other = {team_id for team_id in existing_team_ids if team_id in other_valid_ids}
     return sorted(selected_in_scope | preserved_other)

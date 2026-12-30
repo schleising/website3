@@ -471,10 +471,7 @@ def result_path(
     path_prefix: str = "/units",
 ) -> str:
     prefix = path_prefix.rstrip("/")
-    return (
-        f"{prefix}/{category}/{canonical_value_string(value)}/"
-        f"{from_slug}/to/{to_slug}/"
-    )
+    return f"{prefix}/{category}/{canonical_value_string(value)}/{from_slug}/to/{to_slug}/"
 
 
 def _to_kelvin(slug: str, value: float) -> float:

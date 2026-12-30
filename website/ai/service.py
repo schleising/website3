@@ -112,13 +112,9 @@ async def await_ai_background_tasks() -> None:
         await asyncio.gather(*list(_background_tasks), return_exceptions=True)
 
 
-async def _complete(
-    messages: list[dict[str, Any]], *, max_tokens: int, temperature: float = 0.7
-) -> str:
+async def _complete(messages: list[dict[str, Any]], *, max_tokens: int, temperature: float = 0.7) -> str:
     try:
-        return await ai_client.complete_chat_completion(
-            messages, max_tokens=max_tokens, temperature=temperature
-        )
+        return await ai_client.complete_chat_completion(messages, max_tokens=max_tokens, temperature=temperature)
     except ai_client.AiUnavailableError as exc:
         raise ModelUnavailableError("The model is not available right now.") from exc
     except ai_client.AiUpstreamError as exc:
@@ -134,9 +130,7 @@ async def _stream_complete(
     CancelledError so the caller can discard the partial reply.
     """
     try:
-        async for delta in ai_client.stream_chat_completion(
-            messages, max_tokens=max_tokens, temperature=temperature
-        ):
+        async for delta in ai_client.stream_chat_completion(messages, max_tokens=max_tokens, temperature=temperature):
             yield delta
     except ai_client.AiUnavailableError as exc:
         raise ModelUnavailableError("The model is not available right now.") from exc
@@ -190,16 +184,13 @@ async def _maybe_summarize_chat(chat: ChatDocument) -> None:
             return
         if target - chat.summarized_until_message_count < SUMMARY_EVERY_MESSAGES:
             return
-        segment = chat.messages[chat.summarized_until_message_count:target]
+        segment = chat.messages[chat.summarized_until_message_count : target]
         if not segment:
             return
         parts: list[str] = []
         if chat.summary:
             parts.append(f"Existing summary of earlier conversation:\n{chat.summary}")
-        parts.append(
-            "New messages since that summary:\n"
-            + "\n\n".join(f"{m.role}: {m.content}" for m in segment)
-        )
+        parts.append("New messages since that summary:\n" + "\n\n".join(f"{m.role}: {m.content}" for m in segment))
         try:
             summary = await _complete(
                 [
@@ -255,10 +246,7 @@ async def _maybe_update_profile(chat: ChatDocument) -> None:
         profile = await store.get_profile(chat.owner)
         seen: dict[str, int] = dict(profile.chat_message_counts) if profile else {}
         grown = [c for c in chats if len(c.messages) > seen.get(c.chat_id, 0)]
-        if not any(
-            len(c.messages) - seen.get(c.chat_id, 0) >= PROFILE_UPDATE_EVERY_MESSAGES
-            for c in grown
-        ):
+        if not any(len(c.messages) - seen.get(c.chat_id, 0) >= PROFILE_UPDATE_EVERY_MESSAGES for c in grown):
             return
         evidence: list[str] = []
         for c in grown:
@@ -319,9 +307,7 @@ async def _maybe_update_profile(chat: ChatDocument) -> None:
         await store.upsert_profile(chat.owner, profile_text=text, chat_message_counts=new_seen)
 
 
-async def _prepare_send(
-    username: str, chat_id: str, content: str
-) -> tuple[ChatDocument, list[dict[str, Any]]]:
+async def _prepare_send(username: str, chat_id: str, content: str) -> tuple[ChatDocument, list[dict[str, Any]]]:
     """Validate, persist the user message, and build the upstream context.
 
     Registers the current task in _in_flight_tasks; callers must release
@@ -376,9 +362,7 @@ async def _finish_generation(username: str, chat: ChatDocument, reply: str) -> C
         model_name = await ai_client.resolve_model()
     except Exception:
         model_name = ""
-    assistant_message = ChatMessage(
-        role="assistant", content=reply, created_at=datetime.now(tz=UTC), model=model_name
-    )
+    assistant_message = ChatMessage(role="assistant", content=reply, created_at=datetime.now(tz=UTC), model=model_name)
     await store.append_message(chat.chat_id, username, assistant_message)
     chat.messages.append(assistant_message)
     _schedule_background(_generate_title(chat))
@@ -397,9 +381,7 @@ async def send_message(username: str, chat_id: str, content: str) -> ChatDocumen
         _release_in_flight(chat_id, current_task)
 
 
-async def stream_message(
-    username: str, chat_id: str, content: str, *, on_delta: Callable[[str], None]
-) -> ChatDocument:
+async def stream_message(username: str, chat_id: str, content: str, *, on_delta: Callable[[str], None]) -> ChatDocument:
     """Streaming variant of send_message: call on_delta(text) per chunk.
 
     The assistant message is persisted only once the stream completes;
@@ -419,4 +401,3 @@ async def stream_message(
         return await _finish_generation(username, chat, reply)
     finally:
         _release_in_flight(chat_id, current_task)
-

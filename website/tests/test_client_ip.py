@@ -35,9 +35,7 @@ class ClientIpTests(unittest.TestCase):
         headers: list[tuple[str, str]],
         client_host: str = "192.168.65.1",
     ) -> Request:
-        encoded_headers = [
-            (name.encode("latin-1"), value.encode("latin-1")) for name, value in headers
-        ]
+        encoded_headers = [(name.encode("latin-1"), value.encode("latin-1")) for name, value in headers]
         scope = {
             "type": "http",
             "asgi": {"version": "3.0", "spec_version": "2.3"},

@@ -52,9 +52,7 @@ class CookieOAuth2PasswordBearer(OAuth2):
     ):
         if not scopes:
             scopes = {}
-        flows = OAuthFlowsModel(
-            password=cast(Any, {"tokenUrl": tokenUrl, "scopes": scopes})
-        )
+        flows = OAuthFlowsModel(password=cast(Any, {"tokenUrl": tokenUrl, "scopes": scopes}))
         super().__init__(
             flows=flows,
             scheme_name=scheme_name,
@@ -82,9 +80,7 @@ def verify_password(plain_password: str, hashed_password: str | None) -> bool:
     if not isinstance(hashed_password, str) or hashed_password.strip() == "":
         return False
 
-    return bcrypt.checkpw(
-        plain_password.encode("utf-8"), hashed_password.encode("utf-8")
-    )
+    return bcrypt.checkpw(plain_password.encode("utf-8"), hashed_password.encode("utf-8"))
 
 
 def get_password_hash(password: str) -> str:
@@ -222,9 +218,7 @@ async def get_current_user(
             if request is not None:  # pyright: ignore[reportUnnecessaryComparison]
                 request.state.auth_method = "playwright_token"
                 request.state.playwright_token_id = token_id
-                request.state.session_scopes = effective_session_scopes(
-                    access_token.scopes, user
-                )
+                request.state.session_scopes = effective_session_scopes(access_token.scopes, user)
         elif request is not None:  # pyright: ignore[reportUnnecessaryComparison]
             request.state.auth_method = "cookie"
             request.state.playwright_token_id = None
@@ -255,9 +249,7 @@ async def get_current_active_user(
         request.state.user = None
 
 
-async def create_new_user(
-    firstname: str, lastname: str, username: str, password: str
-) -> User | None:
+async def create_new_user(firstname: str, lastname: str, username: str, password: str) -> User | None:
     # Hash the password
     hashed_password = get_password_hash(password)
 
@@ -292,11 +284,7 @@ async def create_new_user(
 
 
 def _resolve_target_url(url: str) -> str:
-    return (
-        url
-        if url.startswith("/") or url.startswith("https://") or url.startswith("http://")
-        else f"/account/{url}"
-    )
+    return url if url.startswith("/") or url.startswith("https://") or url.startswith("http://") else f"/account/{url}"
 
 
 def _create_access_token_for_user(
@@ -306,9 +294,7 @@ def _create_access_token_for_user(
 ) -> str:
     # If the user is valid, create a JWT token
     if expires_delta is None:
-        expires_delta = (
-            timedelta(seconds=user.token_expiry) if user.token_expiry is not None else None
-        )
+        expires_delta = timedelta(seconds=user.token_expiry) if user.token_expiry is not None else None
 
     data: dict[str, Any] = {"sub": user.username}
     if extra_claims:
@@ -331,18 +317,12 @@ def set_login_cookie(
     expires_delta: timedelta | None = None,
     max_age: int | None = None,
 ) -> None:
-    access_token = _create_access_token_for_user(
-        user, extra_claims=extra_claims, expires_delta=expires_delta
-    )
+    access_token = _create_access_token_for_user(user, extra_claims=extra_claims, expires_delta=expires_delta)
 
     _clear_existing_token_variants(response)
 
     if max_age is None:
-        max_age = (
-            int(expires_delta.total_seconds())
-            if expires_delta is not None
-            else user.token_expiry
-        )
+        max_age = int(expires_delta.total_seconds()) if expires_delta is not None else user.token_expiry
 
     cookie_kwargs: dict[str, Any] = {
         "key": "token",

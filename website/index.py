@@ -53,6 +53,7 @@ from .utils.nginx_errors import nginx_5xx_page_context
 WEBSITE_ROOT = Path(__file__).resolve().parents[1]
 TOOLS_SERVICE_WORKER_PATH = WEBSITE_ROOT / "static" / "sw.js"
 
+
 class RealIPMiddleware:
     """
     ASGI middleware to set request.client.host from X-Real-IP or X-Forwarded-For.
@@ -84,9 +85,7 @@ class RealIPMiddleware:
 
 
 # Initialise logging
-logging.basicConfig(
-    format="Website: %(asctime)s - %(levelname)s - %(message)s", level=logging.INFO
-)
+logging.basicConfig(format="Website: %(asctime)s - %(levelname)s - %(message)s", level=logging.INFO)
 
 # Set the base template location
 TEMPLATES = Jinja2Templates("/app/templates")
@@ -129,6 +128,7 @@ def _request_path_with_query(request: Request) -> str:
     if query == "":
         return path
     return f"{path}?{query}"
+
 
 def _webapp_image(filename: str) -> str:
     return f"/images/webapps/{filename}"
@@ -213,11 +213,7 @@ app = FastAPI(
 )
 
 # Add the Real IP middleware
-trusted_proxy_list = [
-    proxy.strip()
-    for proxy in os.getenv("TRUSTED_PROXY_IPS", "").split(",")
-    if proxy.strip() != ""
-]
+trusted_proxy_list = [proxy.strip() for proxy in os.getenv("TRUSTED_PROXY_IPS", "").split(",") if proxy.strip() != ""]
 app.add_middleware(RealIPMiddleware, trusted_proxies=trusted_proxy_list)
 
 
@@ -245,9 +241,7 @@ class _CookieDomainKwargs(TypedDict, total=False):
 
 
 @app.middleware("http")
-async def csrf_cookie_middleware(
-    request: Request, call_next: Callable[[Request], Awaitable[Response]]
-):
+async def csrf_cookie_middleware(request: Request, call_next: Callable[[Request], Awaitable[Response]]):
     csrf_token = ensure_csrf_token(request)
     request.state.csrf_token = csrf_token
 
@@ -273,9 +267,7 @@ async def csrf_cookie_middleware(
 
 
 @app.middleware("http")
-async def football_html_cache_control_middleware(
-    request: Request, call_next: Callable[[Request], Awaitable[Response]]
-):
+async def football_html_cache_control_middleware(request: Request, call_next: Callable[[Request], Awaitable[Response]]):
     response = await call_next(request)
 
     if not request.url.path.startswith("/football"):
@@ -292,9 +284,7 @@ async def football_html_cache_control_middleware(
 
 
 @app.middleware("http")
-async def feeds_dynamic_cache_control_middleware(
-    request: Request, call_next: Callable[[Request], Awaitable[Response]]
-):
+async def feeds_dynamic_cache_control_middleware(request: Request, call_next: Callable[[Request], Awaitable[Response]]):
     response = await call_next(request)
 
     path = request.url.path
@@ -313,9 +303,7 @@ async def feeds_dynamic_cache_control_middleware(
 
 
 @app.middleware("http")
-async def ai_dynamic_cache_control_middleware(
-    request: Request, call_next: Callable[[Request], Awaitable[Response]]
-):
+async def ai_dynamic_cache_control_middleware(request: Request, call_next: Callable[[Request], Awaitable[Response]]):
     response = await call_next(request)
 
     path = request.url.path
@@ -332,9 +320,7 @@ async def ai_dynamic_cache_control_middleware(
 
 
 @app.middleware("http")
-async def passkey_migration_middleware(
-    request: Request, call_next: Callable[[Request], Awaitable[Response]]
-):
+async def passkey_migration_middleware(request: Request, call_next: Callable[[Request], Awaitable[Response]]):
     path = request.url.path
     if _is_passkey_migration_exempt_path(path):
         return await call_next(request)
@@ -359,9 +345,7 @@ async def passkey_migration_middleware(
 
 
 @app.middleware("http")
-async def access_log_middleware(
-    request: Request, call_next: Callable[[Request], Awaitable[Response]]
-):
+async def access_log_middleware(request: Request, call_next: Callable[[Request], Awaitable[Response]]):
     response = await call_next(request)
     http_version = str(request.scope.get("http_version", "1.1"))
     user_agent = request.headers.get("user-agent", "").strip() or "-"
@@ -396,6 +380,7 @@ app.include_router(football_router)
 @app.get("/wc-assets/{asset_path:path}")
 async def get_webapp_wc_versioned_asset(asset_path: str) -> FileResponse:
     return wc_versioned_asset_response(asset_path)
+
 
 # Include the feeds router
 app.include_router(feeds_router)

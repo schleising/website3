@@ -56,9 +56,7 @@ def _completed_group(
             goals_for=goals_for,
             goals_against=goals_against,
         )
-        for index, (team_id, name, won, draw, lost, goals_for, goals_against) in enumerate(
-            rows
-        )
+        for index, (team_id, name, won, draw, lost, goals_for, goals_against) in enumerate(rows)
     ]
     return slug, table
 
@@ -125,9 +123,7 @@ class WorldCupBestThirdQualificationTests(unittest.TestCase):
         _apply_current_edition_qualification_labels(group_tables)
 
         qualified_thirds = [
-            table[2].team.display_name
-            for table in group_tables.values()
-            if table[2].position_label == "Q"
+            table[2].team.display_name for table in group_tables.values() if table[2].position_label == "Q"
         ]
         self.assertEqual(
             qualified_thirds,
@@ -282,8 +278,7 @@ class WorldCupBestThirdQualificationTests(unittest.TestCase):
     def test_guarantee_helper_requires_fewer_than_eight_better_thirds(self) -> None:
         candidate = _ThirdPlaceStats(points=3, goal_difference=0, goals_for=3)
         competitors = [
-            _ThirdPlaceStats(points=points, goal_difference=0, goals_for=points)
-            for points in range(10, 2, -1)
+            _ThirdPlaceStats(points=points, goal_difference=0, goals_for=points) for points in range(10, 2, -1)
         ]
 
         self.assertFalse(
@@ -305,8 +300,7 @@ class WorldCupBestThirdQualificationTests(unittest.TestCase):
     def test_nine_thirds_tied_on_points_cannot_all_receive_q(self) -> None:
         candidate = _ThirdPlaceStats(points=4, goal_difference=0, goals_for=3, team_name="Candidate")
         tied_rivals = [
-            _ThirdPlaceStats(points=4, goal_difference=0, goals_for=3, team_name=f"Rival {index}")
-            for index in range(8)
+            _ThirdPlaceStats(points=4, goal_difference=0, goals_for=3, team_name=f"Rival {index}") for index in range(8)
         ]
 
         self.assertFalse(
@@ -332,11 +326,7 @@ class WorldCupBestThirdQualificationTests(unittest.TestCase):
 
         _apply_current_edition_qualification_labels(group_tables)
 
-        qualified_thirds = [
-            slug
-            for slug, table in group_tables.items()
-            if table[2].position_label == "Q"
-        ]
+        qualified_thirds = [slug for slug, table in group_tables.items() if table[2].position_label == "Q"]
         self.assertEqual(len(qualified_thirds), 8)
         self.assertNotIn("i", qualified_thirds)
         self.assertIn("a", qualified_thirds)
@@ -440,9 +430,7 @@ class WorldCupBestThirdQualificationTests(unittest.TestCase):
         from website.football.world_cup_db import third_place_stats_are_better
 
         rival = _ThirdPlaceStats(points=4, goal_difference=5, goals_for=3, team_name="Rival")
-        candidate = _ThirdPlaceStats(
-            points=4, goal_difference=2, goals_for=4, team_name="Candidate"
-        )
+        candidate = _ThirdPlaceStats(points=4, goal_difference=2, goals_for=4, team_name="Candidate")
 
         self.assertFalse(
             third_place_stats_are_better(

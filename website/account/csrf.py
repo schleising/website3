@@ -11,7 +11,6 @@ CSRF_HEADER_NAME = "x-csrf-token"
 CSRF_FORM_FIELD_NAME = "csrf_token"
 
 
-
 def _normalise_origin(url: str) -> str | None:
     parsed = urlparse(url)
     if parsed.scheme == "" or parsed.netloc == "":
@@ -19,7 +18,6 @@ def _normalise_origin(url: str) -> str | None:
 
     # Compare scheme+host(+port) for strict same-origin matching.
     return f"{parsed.scheme.lower()}://{parsed.netloc.lower()}"
-
 
 
 def _request_origin(request: Request) -> str | None:
@@ -31,7 +29,6 @@ def _request_origin(request: Request) -> str | None:
         return None
 
     return f"{proto.lower()}://{host.strip().lower()}"
-
 
 
 def _is_same_origin_request(request: Request) -> bool:
@@ -53,7 +50,6 @@ def _is_same_origin_request(request: Request) -> bool:
     # fetch requests. Fall back to Fetch Metadata when available.
     fetch_site = (request.headers.get("sec-fetch-site") or "").strip().lower()
     return fetch_site in {"same-origin", "none"}
-
 
 
 def is_same_origin_request(request: Request) -> bool:

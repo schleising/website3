@@ -262,12 +262,8 @@ async def _retrieve_group_standings_from_collection(
 
 def _wc_live_scores_window() -> tuple[datetime, datetime]:
     tournament_today = wc_tournament_today()
-    window_start = wc_tournament_day_start_utc(
-        tournament_today - timedelta(days=WC_LIVE_DAYS_BEFORE_TODAY)
-    )
-    window_end = wc_tournament_day_end_utc(
-        tournament_today + timedelta(days=WC_LIVE_DAYS_AFTER_TODAY)
-    )
+    window_start = wc_tournament_day_start_utc(tournament_today - timedelta(days=WC_LIVE_DAYS_BEFORE_TODAY))
+    window_end = wc_tournament_day_end_utc(tournament_today + timedelta(days=WC_LIVE_DAYS_AFTER_TODAY))
     return window_start, window_end
 
 
@@ -275,9 +271,7 @@ def _wc_today_scores_window() -> tuple[datetime, datetime]:
     return wc_tournament_day_start_utc(), wc_tournament_day_end_utc()
 
 
-async def retrieve_matches_in_window(
-    edition: str, date_from: datetime, date_to: datetime
-) -> list[Match]:
+async def retrieve_matches_in_window(edition: str, date_from: datetime, date_to: datetime) -> list[Match]:
     collection = _get_matches_collection(edition)
     if collection is None:
         logging.error("No WC match collection for edition %s", edition)
@@ -286,9 +280,7 @@ async def retrieve_matches_in_window(
     return await get_data_by_date(collection, "utc_date", date_from, date_to, Match)
 
 
-async def retrieve_live_score_matches(
-    edition: str, *, current_day_only: bool = False
-) -> list[Match]:
+async def retrieve_live_score_matches(edition: str, *, current_day_only: bool = False) -> list[Match]:
     if current_day_only:
         start_date, end_date = _wc_today_scores_window()
     else:
@@ -314,9 +306,9 @@ async def retrieve_group_matches(edition: str, group_slug: str) -> list[Match]:
         return []
 
     group_enum = group_slug_to_enum(group_slug)
-    cursor = collection.find(
-        {"stage": WC_GROUP_STAGE, "group": group_enum}
-    ).sort([("matchday", ASCENDING), ("utc_date", ASCENDING)])
+    cursor = collection.find({"stage": WC_GROUP_STAGE, "group": group_enum}).sort(
+        [("matchday", ASCENDING), ("utc_date", ASCENDING)]
+    )
 
     return [Match.model_validate(item) async for item in cursor]
 
@@ -335,9 +327,7 @@ async def get_wc_live_group_standings_db(edition: str) -> list[WorldCupGroupStan
     return standings
 
 
-async def retrieve_group_standings(
-    edition: str, group_slug: str
-) -> WorldCupGroupStandings | None:
+async def retrieve_group_standings(edition: str, group_slug: str) -> WorldCupGroupStandings | None:
     slug = normalise_group_slug(group_slug)
 
     collection = _get_standings_collection(edition)
@@ -442,9 +432,7 @@ def _group_has_results(table: Sequence[TableItem]) -> bool:
     return any(item.played_games > 0 for item in table)
 
 
-def normalise_group_table(
-    table: Sequence[TableItem], matches: list[Match]
-) -> list[TableItem]:
+def normalise_group_table(table: Sequence[TableItem], matches: list[Match]) -> list[TableItem]:
     if len(table) == 0:
         teams = _extract_teams_from_matches(matches)
         if len(teams) == 0:
@@ -776,9 +764,7 @@ def _all_group_stages_complete(
     for slug, table in group_tables.items():
         if not _group_has_results(table):
             return False
-        group_matches = (
-            group_matches_by_slug.get(slug) if group_matches_by_slug is not None else None
-        )
+        group_matches = group_matches_by_slug.get(slug) if group_matches_by_slug is not None else None
         if not _group_is_complete(
             table,
             len(table),
@@ -810,17 +796,13 @@ def _build_third_place_group_profile(
         team_count,
         group_matches=group_matches,
     )
-    is_third_locked = _is_locked_in_group_position(
-        table, 2, team_count, allow_points_tie=True
-    )
+    is_third_locked = _is_locked_in_group_position(table, 2, team_count, allow_points_tie=True)
     best_third_stats = _best_possible_third_place_stats(
         table,
         team_count,
         group_matches=group_matches,
     )
-    final_third_stats = (
-        _third_place_stats_from_row(third_row) if is_group_complete else None
-    )
+    final_third_stats = _third_place_stats_from_row(third_row) if is_group_complete else None
 
     min_third_stats: _ThirdPlaceStats | None = None
     if is_third_locked and not is_group_complete:
@@ -854,9 +836,7 @@ def _competitor_threatens_third_place_spot(
 ) -> bool:
     if not use_goal_metrics:
         return competitor.points >= candidate.points
-    return competitor.rank_key(use_goal_metrics=True) <= candidate.rank_key(
-        use_goal_metrics=True
-    )
+    return competitor.rank_key(use_goal_metrics=True) <= candidate.rank_key(use_goal_metrics=True)
 
 
 def _is_guaranteed_best_third_placed(
@@ -894,19 +874,11 @@ def _apply_current_edition_qualification_labels(
                 table,
                 qualification_spots=WC_CURRENT_GROUP_QUALIFICATION_SPOTS,
                 group_slug=slug,
-                group_matches=(
-                    group_matches_by_slug.get(slug)
-                    if group_matches_by_slug is not None
-                    else None
-                ),
+                group_matches=(group_matches_by_slug.get(slug) if group_matches_by_slug is not None else None),
             )
         profiles[slug] = _build_third_place_group_profile(
             table,
-            group_matches=(
-                group_matches_by_slug.get(slug)
-                if group_matches_by_slug is not None
-                else None
-            ),
+            group_matches=(group_matches_by_slug.get(slug) if group_matches_by_slug is not None else None),
         )
 
     use_goal_metrics = _all_group_stages_complete(
@@ -918,9 +890,7 @@ def _apply_current_edition_qualification_labels(
         if profile.third_row is None or profile.best_third_stats is None:
             continue
 
-        group_matches = (
-            group_matches_by_slug.get(slug) if group_matches_by_slug is not None else None
-        )
+        group_matches = group_matches_by_slug.get(slug) if group_matches_by_slug is not None else None
         if group_matches is not None:
             in_progress_team_ids = _teams_in_progress_from_matches(group_matches)
             if profile.third_row.team.id in in_progress_team_ids:
@@ -953,11 +923,7 @@ def _merge_position_labels_from_official(
     live_table: Sequence[LiveTableItem],
     official_table: Sequence[TableItem],
 ) -> None:
-    labels_by_team_id = {
-        row.team.id: row.position_label
-        for row in official_table
-        if row.team.id is not None
-    }
+    labels_by_team_id = {row.team.id: row.position_label for row in official_table if row.team.id is not None}
     for row in live_table:
         team_id = row.team.id
         row.position_label = labels_by_team_id.get(team_id) if team_id is not None else None
@@ -1016,9 +982,7 @@ def qualified_team_ids_for_next_round(
 
     if stage_index < len(stages) - 1:
         next_group_slugs = {
-            group_slug_value
-            for subsequent_stage in stages[stage_index + 1 :]
-            for group_slug_value in subsequent_stage
+            group_slug_value for subsequent_stage in stages[stage_index + 1 :] for group_slug_value in subsequent_stage
         }
         for match in all_matches:
             if match.stage != WC_GROUP_STAGE or match.group is None:
@@ -1093,9 +1057,7 @@ def _teams_in_progress_from_matches(matches: list[Match]) -> set[int]:
 
 
 def _group_matches_are_complete(matches: list[Match]) -> bool:
-    group_matches = [
-        match for match in matches if match.stage == WC_GROUP_STAGE
-    ]
+    group_matches = [match for match in matches if match.stage == WC_GROUP_STAGE]
     if len(group_matches) == 0:
         return False
     return all(match.status in _TERMINAL_MATCH_STATUSES for match in group_matches)
@@ -1129,9 +1091,7 @@ async def prepare_group_table_for_display(
 
     edition_matches = all_edition_matches
     if edition_matches is None and (
-        edition == "1958"
-        or edition_hides_goal_difference_column(edition)
-        or edition_in_group_playoff_era(edition)
+        edition == "1958" or edition_hides_goal_difference_column(edition) or edition_in_group_playoff_era(edition)
     ):
         edition_matches = await retrieve_all_edition_matches(edition)
 
@@ -1143,9 +1103,7 @@ async def prepare_group_table_for_display(
     )
 
     if edition_is_live(edition):
-        all_group_tables, group_matches = (
-            await _fetch_all_sorted_group_tables_for_qualification(edition)
-        )
+        all_group_tables, group_matches = await _fetch_all_sorted_group_tables_for_qualification(edition)
         all_group_tables[group_slug] = prepared
         group_matches[group_slug] = matches
         _apply_current_edition_qualification_labels(
@@ -1205,9 +1163,7 @@ def _sort_live_group_table_rows(
         group_slug=group_slug,
         edition_matches=edition_matches,
     )
-    rows_by_team_id = {
-        row.team.id: row for row in table if row.team.id is not None
-    }
+    rows_by_team_id = {row.team.id: row for row in table if row.team.id is not None}
     reordered: list[LiveTableItem] = []
     for sorted_row in sorted_rows:
         team_id = sorted_row.team.id
@@ -1230,9 +1186,7 @@ async def apply_live_qualification_labels(
     if not edition_is_live(edition):
         return
 
-    official_tables, group_matches_by_slug = (
-        await _fetch_official_group_tables_for_qualification(edition)
-    )
+    official_tables, group_matches_by_slug = await _fetch_official_group_tables_for_qualification(edition)
     _apply_current_edition_qualification_labels(
         official_tables,
         group_matches_by_slug=group_matches_by_slug,
@@ -1333,10 +1287,7 @@ async def retrieve_knockout_matches(
 
 async def retrieve_group_playoff_matches(edition: str) -> list[Match]:
     all_matches = await retrieve_all_edition_matches(edition)
-    return [
-        match
-        for _, match in list_group_playoff_matches_for_edition(edition, all_matches)
-    ]
+    return [match for _, match in list_group_playoff_matches_for_edition(edition, all_matches)]
 
 
 async def edition_has_group_playoff_matches(edition: str) -> bool:
@@ -1382,9 +1333,7 @@ async def list_available_knockout_rounds(edition: str) -> list[WorldCupKnockoutR
         if stage not in present_stages:
             continue
 
-        matches = filter_confirmed_knockout_matches(
-            await retrieve_knockout_matches(edition, stage)
-        )
+        matches = filter_confirmed_knockout_matches(await retrieve_knockout_matches(edition, stage))
         if len(matches) == 0:
             continue
 
@@ -1452,11 +1401,7 @@ async def build_overview_group_stage_sections(
 
     standings = await retrieve_all_group_standings(edition)
     standings_by_slug = {group.group_slug: group for group in standings}
-    all_edition_matches = (
-        None
-        if edition_is_live(edition)
-        else await retrieve_all_edition_matches(edition)
-    )
+    all_edition_matches = None if edition_is_live(edition) else await retrieve_all_edition_matches(edition)
     sections: list[WorldCupOverviewGroupStageSection] = []
 
     for stage_label, stage_slugs in overview_group_stages_for_edition(edition):
@@ -1514,9 +1459,7 @@ async def list_group_summaries(edition: str) -> list[WorldCupGroupSummary]:
         return []
 
     standings = await retrieve_all_group_standings(edition)
-    return [
-        await _build_group_summary(edition, group) for group in standings
-    ]
+    return [await _build_group_summary(edition, group) for group in standings]
 
 
 async def list_group_stage_summary_sections(
@@ -1526,11 +1469,7 @@ async def list_group_stage_summary_sections(
         return []
 
     standings = await retrieve_all_group_standings(edition)
-    all_edition_matches = (
-        None
-        if edition_is_live(edition)
-        else await retrieve_all_edition_matches(edition)
-    )
+    all_edition_matches = None if edition_is_live(edition) else await retrieve_all_edition_matches(edition)
     summaries_by_slug = {
         group.group_slug: await _build_group_summary(
             edition,
@@ -1542,9 +1481,7 @@ async def list_group_stage_summary_sections(
     sections: list[WorldCupGroupStageSummarySection] = []
 
     for stage_label, stage_slugs in group_index_stages_for_edition(edition):
-        stage_summaries = [
-            summaries_by_slug[slug] for slug in stage_slugs if slug in summaries_by_slug
-        ]
+        stage_summaries = [summaries_by_slug[slug] for slug in stage_slugs if slug in summaries_by_slug]
         if len(stage_summaries) == 0:
             continue
 
@@ -1572,10 +1509,7 @@ def _select_next_match(matches: list[Match]) -> Match | None:
         MatchStatus.awarded,
     }
     upcoming = [
-        match
-        for match in matches
-        if match.status not in terminal_statuses
-        and _as_utc_datetime(match.utc_date) >= now
+        match for match in matches if match.status not in terminal_statuses and _as_utc_datetime(match.utc_date) >= now
     ]
     if len(upcoming) > 0:
         return upcoming[0]
@@ -1600,10 +1534,7 @@ def standings_from_api_table(table: Table) -> list[WorldCupGroupStandings]:
                 group_slug=slug,
                 group_label=standing.group,
                 group_enum=group_slug_to_enum(slug),
-                table=[
-                    LiveTableItem.model_validate(row.model_dump())
-                    for row in standing.table
-                ],
+                table=[LiveTableItem.model_validate(row.model_dump()) for row in standing.table],
             )
         )
 
@@ -1756,9 +1687,7 @@ async def build_knockout_bracket_diagram(
 
     fixture_maps: dict[str, dict[int, Match]] | None = None
     if edition == WC_FORMAT_EDITION_2026:
-        group_tables, _ = await _fetch_all_sorted_group_tables_for_qualification(
-            edition
-        )
+        group_tables, _ = await _fetch_all_sorted_group_tables_for_qualification(edition)
         fixture_maps = resolve_2026_knockout_fixture_maps(
             stage_matches,
             group_tables,
@@ -1773,9 +1702,7 @@ async def build_knockout_bracket_diagram(
     matches_by_fixture = merge_knockout_fixture_maps(
         stage_matches,
         fixture_maps=fixture_maps,
-        extra_matches=[("THIRD_PLACE", third_place_matches)]
-        if len(third_place_matches) > 0
-        else None,
+        extra_matches=[("THIRD_PLACE", third_place_matches)] if len(third_place_matches) > 0 else None,
     )
 
     first_round_count = len(stage_matches[0][1])
@@ -1824,9 +1751,7 @@ async def build_knockout_bracket_diagram(
         if third_place_fixture is None:
             third_place_fixture = 103
         final_round_index = len(rounds) - 1
-        third_place_row_start, third_place_span = _third_place_grid_position(
-            final_round_index
-        )
+        third_place_row_start, third_place_span = _third_place_grid_position(final_round_index)
         grid_rows = max(
             grid_rows,
             third_place_row_start + third_place_span - 1,

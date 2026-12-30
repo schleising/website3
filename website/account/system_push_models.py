@@ -40,9 +40,7 @@ SYSTEM_NOTIFICATION_TOPICS: tuple[SystemNotificationTopic, ...] = (
     ),
 )
 
-SYSTEM_NOTIFICATION_TOPIC_IDS: frozenset[str] = frozenset(
-    topic.id for topic in SYSTEM_NOTIFICATION_TOPICS
-)
+SYSTEM_NOTIFICATION_TOPIC_IDS: frozenset[str] = frozenset(topic.id for topic in SYSTEM_NOTIFICATION_TOPICS)
 
 
 class PushSubscriptionKeys(BaseModel):

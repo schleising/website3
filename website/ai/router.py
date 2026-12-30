@@ -38,6 +38,7 @@ CHAT_WEB_APP_HOST = "chat.schleising.net"
 AI_CSS_VERSION = "1.8.0"
 AI_JS_VERSION = "1.9.0"
 
+
 def _request_host(request: Request) -> str:
     """Extract lowercase request host without port (forwarded host wins)."""
     raw_host = request.headers.get("x-forwarded-host") or request.headers.get("host") or ""
@@ -114,9 +115,7 @@ def _current_user(request: Request) -> User:
     return request.state.user
 
 
-def _base(
-    request: Request, template: str, context: dict[str, Any], status_code: int = 200
-) -> HTMLResponse:
+def _base(request: Request, template: str, context: dict[str, Any], status_code: int = 200) -> HTMLResponse:
     ensure_csrf_token(request)
     return TEMPLATES.TemplateResponse(
         request,
@@ -232,9 +231,7 @@ async def view_chat(request: Request, chat_id: str):
         request,
         "ai/chat.html",
         {
-            **_chat_context(
-                chat, error=error, generation_in_flight=service.is_generation_in_flight(chat_id)
-            ),
+            **_chat_context(chat, error=error, generation_in_flight=service.is_generation_in_flight(chat_id)),
             **await _sidebar_context(request, current_chat_id=chat.chat_id),
         },
     )
@@ -526,11 +523,7 @@ async def view_profile(request: Request):
     # Rendered through the same sanitised Markdown pipeline as assistant
     # messages, so the structured (headed, bulleted) profile stays
     # readable; legacy plain-text profiles render as plain paragraphs.
-    profile_html = (
-        render_assistant_markdown(profile.profile_text)
-        if profile and profile.profile_text
-        else ""
-    )
+    profile_html = render_assistant_markdown(profile.profile_text) if profile and profile.profile_text else ""
     return _base(
         request,
         "ai/profile.html",
@@ -551,9 +544,7 @@ async def clear_profile_route(request: Request):
     await validate_csrf(request)
     # Resetting the high-water marks means the next profile rebuild
     # re-reads every chat's summary instead of treating them as seen.
-    await store.upsert_profile(
-        _current_user(request).username, profile_text="", chat_message_counts={}
-    )
+    await store.upsert_profile(_current_user(request).username, profile_text="", chat_message_counts={})
     return _redirect(request, "/profile/")
 
 
@@ -575,4 +566,3 @@ async def ai_service_worker(request: Request):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     path = Path(__file__).resolve().parents[1] / "static" / "ai" / "sw.js"
     return FileResponse(path, media_type="application/javascript", headers={"Cache-Control": "no-cache"})
-

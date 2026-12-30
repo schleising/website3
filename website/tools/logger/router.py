@@ -47,9 +47,7 @@ async def logger(request: Request):
     # Get the event types from the database
     if event_collection is not None:
         event_types_from_db = event_collection.find()
-        event_types = [
-            Event.model_validate(event).event async for event in event_types_from_db
-        ]
+        event_types = [Event.model_validate(event).event async for event in event_types_from_db]
     else:
         event_types = []
 
@@ -58,9 +56,7 @@ async def logger(request: Request):
     for event in event_types:
         if event_log_collection is not None:
             # Get the last log entry for the event type
-            last_log_from_db = await event_log_collection.find_one(
-                {"event": event}, sort=[("log_date", -1)]
-            )
+            last_log_from_db = await event_log_collection.find_one({"event": event}, sort=[("log_date", -1)])
 
             if last_log_from_db is not None:
                 # Create a Log object from the last log entry
@@ -190,9 +186,7 @@ async def log_event(request: Request):
         )
 
         # Create a LogWithCount object
-        log_with_count = LogWithCount(
-            event=log.event, log_date=log.log_date, count=log_count
-        )
+        log_with_count = LogWithCount(event=log.event, log_date=log.log_date, count=log_count)
 
         # Log the result of the insert operation
         logging.info(f"New event log inserted: {result.inserted_id}")
@@ -220,12 +214,8 @@ async def stats(event_type: str, request: Request):
     # Get a list of logs for the event type in descending order
     logs = []
     if event_log_collection is not None:
-        logs_from_db = event_log_collection.find({"event": event_type}).sort(
-            "log_date", -1
-        )
-        logs = [
-            LogWithID.model_validate(log).model_dump() async for log in logs_from_db
-        ]
+        logs_from_db = event_log_collection.find({"event": event_type}).sort("log_date", -1)
+        logs = [LogWithID.model_validate(log).model_dump() async for log in logs_from_db]
 
     # Return a template response
     return TEMPLATES.TemplateResponse(
@@ -276,9 +266,7 @@ async def edit_event_type(event_id: str, request: Request):
         event = Event(event=event)
 
         # Update the event type in the database
-        result = await event_log_collection.update_one(
-            {"_id": ObjectId(event_id)}, {"$set": {"event": event.event}}
-        )
+        result = await event_log_collection.update_one({"_id": ObjectId(event_id)}, {"$set": {"event": event.event}})
 
         # Check if the event type was updated
         if result.modified_count == 0:

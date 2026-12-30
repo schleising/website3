@@ -27,9 +27,7 @@ class _MonitorModels(Protocol):
     HeatingChange: type[HeatingChange]
     TimeseriesDataResponse: type[TimeseriesDataResponse]
 
-    def build_heating_series(
-        self, changes: list[HeatingChange]
-    ) -> HeatingSeries | None: ...
+    def build_heating_series(self, changes: list[HeatingChange]) -> HeatingSeries | None: ...
 
     def select_heating_changes(
         self,
@@ -125,9 +123,7 @@ class BuildHeatingSeriesTests(unittest.TestCase):
         self.assertNotIn("heat_celsius", change)
 
     def test_off_without_mode_or_setpoint_omits_those_fields(self) -> None:
-        series = MODELS.build_heating_series(
-            [_change("Living Room Nest", "2026-10-24T19:00:00+00:00", "OFF")]
-        )
+        series = MODELS.build_heating_series([_change("Living Room Nest", "2026-10-24T19:00:00+00:00", "OFF")])
         assert series is not None
         change = series.model_dump(mode="json", exclude_none=True)["changes"][0]
         self.assertEqual(change["hvac_status"], "OFF")

@@ -17,6 +17,7 @@ class PasskeyCredential(BaseModel):
     last_used_at: datetime | None = None
     revoked: bool = False
 
+
 # Class for the user
 class User(BaseModel):
     username: str
@@ -30,10 +31,12 @@ class User(BaseModel):
     user_handle_b64url: str | None = None
     passkey_credentials: list[PasskeyCredential] = Field(default_factory=list)
 
+
 # The class as stored in the database with added salted and hashed password
 class UserInDB(User):
     # Legacy accounts may still carry a password hash until migration completes.
     hashed_password: str | None = None
+
 
 class CreateUserForm:
     def __init__(

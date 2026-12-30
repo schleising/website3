@@ -18,7 +18,7 @@ class MediaDatabase:
     def _human_readable_file_size(self, size_value: Any) -> str:
         try:
             size = float(size_value)
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             return "Unknown"
 
         if size <= 0:
@@ -34,7 +34,7 @@ class MediaDatabase:
     def _format_video_duration(self, duration_seconds: Any) -> str:
         try:
             total_seconds = int(float(duration_seconds))
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             return "Unknown"
 
         if total_seconds < 0:
@@ -52,7 +52,7 @@ class MediaDatabase:
     def _format_bit_rate(self, bit_rate_value: Any) -> str:
         try:
             bit_rate = float(bit_rate_value)
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             return "Unknown"
 
         if bit_rate <= 0:
@@ -97,7 +97,7 @@ class MediaDatabase:
             try:
                 normalized_width = int(width)
                 normalized_height = int(height)
-            except (TypeError, ValueError):
+            except TypeError, ValueError:
                 continue
 
             if normalized_width > 0 and normalized_height > 0:
@@ -113,10 +113,7 @@ class MediaDatabase:
             return str(value)
 
         if isinstance(value, dict):
-            return {
-                str(key): self._serialize_document(item)
-                for key, item in value.items()
-            }
+            return {str(key): self._serialize_document(item) for key, item in value.items()}
 
         if isinstance(value, list):
             return [self._serialize_document(item) for item in value]
@@ -179,19 +176,11 @@ class MediaDatabase:
             "video_streams": int(db_file.get("video_streams") or 0),
             "audio_streams": int(db_file.get("audio_streams") or 0),
             "subtitle_streams": int(db_file.get("subtitle_streams") or 0),
-            "start_conversion_time": self._format_datetime(
-                db_file.get("start_conversion_time")
-            ),
-            "end_conversion_time": self._format_datetime(
-                db_file.get("end_conversion_time")
-            ),
+            "start_conversion_time": self._format_datetime(db_file.get("start_conversion_time")),
+            "end_conversion_time": self._format_datetime(db_file.get("end_conversion_time")),
             "can_queue": (not deleted) and (not converted) and (not conversion_required),
             "can_unqueue": (
-                (not deleted)
-                and (not converted)
-                and conversion_required
-                and (not converting)
-                and (not copying)
+                (not deleted) and (not converted) and conversion_required and (not converting) and (not copying)
             ),
             "can_restart_error": (not deleted) and conversion_error,
         }

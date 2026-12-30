@@ -94,19 +94,14 @@ def get_cover_art_client() -> CoverArtClient:
     mongo_uri = _mongo_uri_from_db_server_file()
     if mongo_uri is not None:
         overrides["mongo_uri"] = mongo_uri
-    elif settings.mongo_uri.rstrip("/").endswith("localhost:27017") or (
-        "127.0.0.1:27017" in settings.mongo_uri
-    ):
+    elif settings.mongo_uri.rstrip("/").endswith("localhost:27017") or ("127.0.0.1:27017" in settings.mongo_uri):
         logger.warning(
-            "Cover art Mongo URI is %s; db_server.txt not found. "
-            "Arr lookups may fail inside Docker.",
+            "Cover art Mongo URI is %s; db_server.txt not found. Arr lookups may fail inside Docker.",
             settings.mongo_uri,
         )
 
     if settings.cache_dir is None:
-        raw = os.getenv("CONVERTER_ART_CACHE_DIR") or os.getenv(
-            "MEDIA_COVER_ART_CACHE_DIR"
-        )
+        raw = os.getenv("CONVERTER_ART_CACHE_DIR") or os.getenv("MEDIA_COVER_ART_CACHE_DIR")
         overrides["cache_dir"] = Path(raw) if raw else Path("/var/cache/converter-art")
 
     if overrides:
@@ -140,17 +135,13 @@ async def resolve_art_for_display_many(
     """Peek cache for display fields; enqueue hydrate/resolve off the hot path."""
     await _ensure_runtime()
     client = get_cover_art_client()
-    fields, needs_work = await asyncio.to_thread(
-        client.peek_for_display_many, source_paths
-    )
+    fields, needs_work = await asyncio.to_thread(client.peek_for_display_many, source_paths)
     for path in needs_work:
         _enqueue_resolve(path)
     return fields
 
 
-def source_path_matching_cover_art(
-    paths: list[str], cache_key: str, filename: str
-) -> str | None:
+def source_path_matching_cover_art(paths: list[str], cache_key: str, filename: str) -> str | None:
     """Return the first path whose basename and cover-art key both match."""
     wanted_name = filename.strip()
     wanted_key = cache_key.strip()
@@ -199,13 +190,9 @@ async def _ensure_runtime() -> None:
         if _queue is None:
             _queue = asyncio.Queue()
         if _worker_task is None or _worker_task.done():
-            _worker_task = asyncio.create_task(
-                _worker_loop(), name="converter-cover-art-worker"
-            )
+            _worker_task = asyncio.create_task(_worker_loop(), name="converter-cover-art-worker")
         if _purge_task is None or _purge_task.done():
-            _purge_task = asyncio.create_task(
-                _purge_loop(), name="converter-cover-art-purge"
-            )
+            _purge_task = asyncio.create_task(_purge_loop(), name="converter-cover-art-purge")
 
 
 async def _worker_loop() -> None:
@@ -214,9 +201,7 @@ async def _worker_loop() -> None:
     while True:
         source_path = await _queue.get()
         try:
-            _ = await asyncio.to_thread(
-                client.resolve_for_display, source_path
-            )
+            _ = await asyncio.to_thread(client.resolve_for_display, source_path)
         except Exception as exc:  # noqa: BLE001
             logger.warning("Cover art worker failed for %s: %s", source_path, exc)
         finally:

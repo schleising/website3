@@ -265,9 +265,7 @@ class ArticleNavigationLinkTests(unittest.TestCase):
         from website.feeds.feed_db import normalize_article_navigation_link
 
         self.assertEqual(
-            normalize_article_navigation_link(
-                "https://example.com/article?id=42#section"
-            ),
+            normalize_article_navigation_link("https://example.com/article?id=42#section"),
             "https://example.com/article?id=42",
         )
 

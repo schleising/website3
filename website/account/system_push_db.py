@@ -32,11 +32,7 @@ def _subscription_client_query(username: str | None, client_id: str | None) -> d
     normalised_username = username.strip()
     normalised_client_id = _normalise_subscription_client_id(client_id)
 
-    if (
-        normalised_username == ""
-        or normalised_username == "Anonymous User"
-        or normalised_client_id is None
-    ):
+    if normalised_username == "" or normalised_username == "Anonymous User" or normalised_client_id is None:
         return None
 
     return {"username": normalised_username, "client_id": normalised_client_id}
@@ -91,9 +87,7 @@ async def upsert_system_push_subscription(
             update_filter,
             {
                 "$set": {
-                    "subscription": subscription_doc.subscription.model_dump(
-                        by_alias=True, exclude_none=True
-                    ),
+                    "subscription": subscription_doc.subscription.model_dump(by_alias=True, exclude_none=True),
                     "topics": topics,
                     "username": subscription_doc.username,
                     "client_id": subscription_doc.client_id,
@@ -213,9 +207,7 @@ async def delete_system_push_subscription(
         logging.error("No subscription identity provided for system push delete")
         return False
 
-    delete_query = (
-        delete_filters[0] if len(delete_filters) == 1 else {"$or": delete_filters}
-    )
+    delete_query = delete_filters[0] if len(delete_filters) == 1 else {"$or": delete_filters}
     result = await system_push_subscriptions.delete_many(delete_query)
 
     if result.deleted_count == 0:

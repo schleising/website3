@@ -444,9 +444,7 @@ async def get_admin_feeds(request: Request) -> FeedAdminFeedListResponse:
         )
 
     rows = await list_feed_admin_rows()
-    return FeedAdminFeedListResponse(
-        feeds=[FeedAdminFeedRow.model_validate(row) for row in rows]
-    )
+    return FeedAdminFeedListResponse(feeds=[FeedAdminFeedRow.model_validate(row) for row in rows])
 
 
 @feeds_router.post(
@@ -643,10 +641,7 @@ async def update_subscription(
 
     existing_source = await get_subscription_source_metadata(username, subscription_id)
     refresh_source = True
-    if (
-        existing_source is not None
-        and existing_source["normalized_url"] == requested_normalized_url
-    ):
+    if existing_source is not None and existing_source["normalized_url"] == requested_normalized_url:
         # Truncate/category toggles should not re-fetch an unchanged feed URL.
         normalized_url = requested_normalized_url
         source_title = str(existing_source["source_title"])

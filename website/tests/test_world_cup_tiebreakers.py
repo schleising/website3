@@ -91,13 +91,7 @@ def _group_match(
     payload = copy.deepcopy(_MATCH_TEMPLATE)
     score_payload = (
         {
-            "winner": (
-                "HOME_TEAM"
-                if home_score > away_score
-                else "AWAY_TEAM"
-                if away_score > home_score
-                else "DRAW"
-            ),
+            "winner": ("HOME_TEAM" if home_score > away_score else "AWAY_TEAM" if away_score > home_score else "DRAW"),
             "duration": "REGULAR",
             "fullTime": {"home": home_score, "away": away_score},
             "halfTime": {"home": home_score, "away": away_score},

@@ -56,8 +56,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--date",
-        help="Tournament calendar day in America/Los_Angeles (YYYY-MM-DD). "
-        "Default: yesterday US Pacific.",
+        help="Tournament calendar day in America/Los_Angeles (YYYY-MM-DD). Default: yesterday US Pacific.",
     )
     parser.add_argument(
         "--season",
@@ -108,9 +107,7 @@ def wc_api_dates(match_day: date) -> tuple[date, date]:
 
 def build_matches_url(match_day: date, season: str) -> str:
     date_from, date_to = wc_api_dates(match_day)
-    return (
-        f"{WC_MATCHES_URL}?dateFrom={date_from}&dateTo={date_to}&season={season}"
-    )
+    return f"{WC_MATCHES_URL}?dateFrom={date_from}&dateTo={date_to}&season={season}"
 
 
 def create_session(api_token: str) -> requests.Session:
@@ -240,10 +237,7 @@ def main() -> None:
             )
 
             if result.get("ok"):
-                print(
-                    f"HTTP {result['status_code']} — "
-                    f"{result.get('match_count', '?')} matches → {path.name}"
-                )
+                print(f"HTTP {result['status_code']} — {result.get('match_count', '?')} matches → {path.name}")
             else:
                 print(f"FAILED → {path.name}")
                 if "error" in result:

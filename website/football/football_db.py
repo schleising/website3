@@ -94,10 +94,7 @@ def _build_form_list(form_value: str | None) -> list[FormItem]:
     compact_form = str(form_value).upper().replace(",", "").replace(" ", "")
     parsed_results = [result for result in compact_form if result in FORM_RESULT_CLASS]
 
-    return [
-        FormItem(character=result, css_class=FORM_RESULT_CLASS[result])
-        for result in parsed_results
-    ]
+    return [FormItem(character=result, css_class=FORM_RESULT_CLASS[result]) for result in parsed_results]
 
 
 def _normalise_table_form_items(table_list: list[LiveTableItem]) -> None:
@@ -368,9 +365,7 @@ async def initialise_teams_cache() -> None:
     logging.info(f"Football team cache initialised with {len(_team_cache)} teams")
 
 
-async def retreive_matches(
-    date_from: datetime, date_to: datetime, season_key: str | None = None
-) -> list[Match]:
+async def retreive_matches(date_from: datetime, date_to: datetime, season_key: str | None = None) -> list[Match]:
     matches = []
 
     logging.debug(f"Getting Matches from {date_from} to {date_to} for season {season_key}")
@@ -378,26 +373,22 @@ async def retreive_matches(
     collection = _get_match_collection_for_season(season_key)
 
     if collection is not None:
-        matches = await get_data_by_date(
-            collection, "utc_date", date_from, date_to, Match
-        )
+        matches = await get_data_by_date(collection, "utc_date", date_from, date_to, Match)
     else:
         logging.error("No DB connection")
 
     return matches
 
 
-async def retreive_team_matches(
-    team_id: int, season_key: str | None = None
-) -> tuple[str, list[Match]]:
+async def retreive_team_matches(team_id: int, season_key: str | None = None) -> tuple[str, list[Match]]:
     team_name = "Unknown"
 
     collection = _get_match_collection_for_season(season_key)
 
     if collection is not None:
-        from_db_cursor = collection.find(
-            {"$or": [{"home_team.id": team_id}, {"away_team.id": team_id}]}
-        ).sort("utc_date", ASCENDING)
+        from_db_cursor = collection.find({"$or": [{"home_team.id": team_id}, {"away_team.id": team_id}]}).sort(
+            "utc_date", ASCENDING
+        )
 
         matches = [Match.model_validate(item) async for item in from_db_cursor]
 
@@ -429,9 +420,7 @@ def _h2h_cache_key(team_a_id: int, team_b_id: int) -> tuple[int, int]:
     return (team_a_id, team_b_id) if team_a_id <= team_b_id else (team_b_id, team_a_id)
 
 
-async def retreive_head_to_head_matches_by_id(
-    team_a_id: int, team_b_id: int
-) -> list[Match]:
+async def retreive_head_to_head_matches_by_id(team_a_id: int, team_b_id: int) -> list[Match]:
     cache_key = _h2h_cache_key(team_a_id, team_b_id)
     cached = _h2h_match_cache.get(cache_key)
     if cached is not None:
@@ -523,9 +512,7 @@ async def get_table_db() -> list[LiveTableItem]:
     if table_collection is not None:
         table_cursor = table_collection.find({}).sort("position", ASCENDING)
 
-        table_list = [
-            LiveTableItem.model_validate(table_item) async for table_item in table_cursor
-        ]
+        table_list = [LiveTableItem.model_validate(table_item) async for table_item in table_cursor]
 
     _normalise_table_form_items(table_list)
     _apply_position_outcome_labels(table_list)
@@ -549,9 +536,7 @@ async def get_table_db_for_season(season_key: str | None = None) -> list[LiveTab
     if table_collection is not None:
         table_cursor = table_collection.find({}).sort("position", ASCENDING)
 
-        table_list = [
-            LiveTableItem.model_validate(table_item) async for table_item in table_cursor
-        ]
+        table_list = [LiveTableItem.model_validate(table_item) async for table_item in table_cursor]
 
     _normalise_table_form_items(table_list)
     _clear_position_outcome_labels(table_list)
@@ -578,11 +563,7 @@ def _subscription_client_query(username: str | None, client_id: str | None) -> d
     normalised_username = username.strip()
     normalised_client_id = _normalise_subscription_client_id(client_id)
 
-    if (
-        normalised_username == ""
-        or normalised_username == "Anonymous User"
-        or normalised_client_id is None
-    ):
+    if normalised_username == "" or normalised_username == "Anonymous User" or normalised_client_id is None:
         return None
 
     return {"username": normalised_username, "client_id": normalised_client_id}
@@ -634,9 +615,7 @@ async def upsert_push_subscription(subscription_doc: PushSubscriptionDocument) -
             update_filter,
             {
                 "$set": {
-                    "subscription": subscription_doc.subscription.model_dump(
-                        by_alias=True, exclude_none=True
-                    ),
+                    "subscription": subscription_doc.subscription.model_dump(by_alias=True, exclude_none=True),
                     "team_ids": team_ids,
                     "username": subscription_doc.username,
                     "client_id": subscription_doc.client_id,
@@ -777,11 +756,7 @@ async def delete_push_subscription(
         logging.error("No subscription identity provided for delete")
         return False
 
-    delete_query = (
-        delete_filters[0]
-        if len(delete_filters) == 1
-        else {"$or": delete_filters}
-    )
+    delete_query = delete_filters[0] if len(delete_filters) == 1 else {"$or": delete_filters}
     result = await football_push.delete_many(delete_query)
 
     if result.deleted_count == 0:

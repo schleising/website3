@@ -17,9 +17,7 @@ transcoder_router = APIRouter(prefix="/transcoder")
 @transcoder_router.get("/", response_class=HTMLResponse)
 async def converter(request: Request):
     logging.info("Transcoder page requested")
-    return TEMPLATES.TemplateResponse(
-        request, "tools/transcoder/transcoder.html", {"request": request}
-    )
+    return TEMPLATES.TemplateResponse(request, "tools/transcoder/transcoder.html", {"request": request})
 
 
 # Gets the progress details for the transcoder

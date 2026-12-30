@@ -14,9 +14,7 @@ from pydantic import (
 
 from .world_cup_utils import WC_CREST_UNKNOWN_URL, resolve_world_cup_crest_url
 
-_PL_CREST_STATIC_DIR = (
-    Path(__file__).resolve().parent.parent / "static" / "images" / "football" / "crests"
-)
+_PL_CREST_STATIC_DIR = Path(__file__).resolve().parent.parent / "static" / "images" / "football" / "crests"
 _PL_CREST_FALLBACK = "/images/football/crests/unknown_team.svg"
 _PL_CREST_RASTER_SUFFIXES = frozenset({".png", ".gif", ".jpg", ".jpeg", ".webp"})
 
@@ -181,12 +179,7 @@ class MatchStatus(StrEnum):
     @property
     def has_started(self) -> bool:
         match self:
-            case (
-                MatchStatus.scheduled
-                | MatchStatus.timed
-                | MatchStatus.postponed
-                | MatchStatus.cancelled
-            ):
+            case MatchStatus.scheduled | MatchStatus.timed | MatchStatus.postponed | MatchStatus.cancelled:
                 return False
             case (
                 MatchStatus.in_play
@@ -237,9 +230,7 @@ class Competition(BaseModel):
 class Team(BaseModel):
     id: int | None = None
     name: str | None = None
-    short_name: ShortName | str | None = football_api_field(
-        "short_name", "shortName", default=None
-    )
+    short_name: ShortName | str | None = football_api_field("short_name", "shortName", default=None)
     tla: str | None = None
     crest: str | None = None
 
@@ -364,12 +355,8 @@ class Score(BaseModel):
     duration: str
     full_time: FullTime = football_api_field("full_time", "fullTime")
     half_time: HalfTime = football_api_field("half_time", "halfTime")
-    regular_time: FullTime | None = football_api_field(
-        "regular_time", "regularTime", default=None
-    )
-    extra_time: FullTime | None = football_api_field(
-        "extra_time", "extraTime", default=None
-    )
+    regular_time: FullTime | None = football_api_field("regular_time", "regularTime", default=None)
+    extra_time: FullTime | None = football_api_field("extra_time", "extraTime", default=None)
     penalties: FullTime | None = None
 
     model_config = ConfigDict(populate_by_name=True)
@@ -395,15 +382,11 @@ class Match(BaseModel):
     local_date: datetime | None = None
     status: MatchStatus
     minute: int | None = None
-    injury_time: int | None = football_api_field(
-        "injury_time", "injuryTime", default=None
-    )
+    injury_time: int | None = football_api_field("injury_time", "injuryTime", default=None)
     matchday: int | None = None
     stage: str
     group: str | None = None
-    knockout_replay: bool = football_api_field(
-        "knockout_replay", "knockoutReplay", default=False
-    )
+    knockout_replay: bool = football_api_field("knockout_replay", "knockoutReplay", default=False)
     last_updated: datetime = football_api_field("last_updated", "lastUpdated")
     home_team: Team = football_api_field("home_team", "homeTeam")
     away_team: Team = football_api_field("away_team", "awayTeam")
@@ -414,10 +397,7 @@ class Match(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     def team_points(self, team_name: str) -> int | None:
-        if (
-            self.score.full_time.home is not None
-            and self.score.full_time.away is not None
-        ):
+        if self.score.full_time.home is not None and self.score.full_time.away is not None:
             if self.home_team.short_name == team_name:
                 if self.score.full_time.home > self.score.full_time.away:
                     return 3
@@ -454,9 +434,7 @@ class PushSubscriptionKeys(BaseModel):
 
 class PushSubscription(BaseModel):
     endpoint: str
-    expiration_time: int | None = football_api_field(
-        "expiration_time", "expirationTime", default=None
-    )
+    expiration_time: int | None = football_api_field("expiration_time", "expirationTime", default=None)
     keys: PushSubscriptionKeys
 
     model_config = ConfigDict(populate_by_name=True)
@@ -483,9 +461,7 @@ class PushSubscriptionDocument(BaseModel):
 
         if "subscription" in data:
             normalised_data = dict(data)
-            normalised_data["client_id"] = _normalise_optional_client_id(
-                normalised_data.get("client_id")
-            )
+            normalised_data["client_id"] = _normalise_optional_client_id(normalised_data.get("client_id"))
             return normalised_data
 
         # Backward compatibility for legacy documents stored as raw PushSubscription.

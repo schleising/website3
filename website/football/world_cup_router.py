@@ -105,9 +105,7 @@ _filters["match_status_pill_class"] = match_status_pill_class
 
 
 def _redirect_to_world_cup_overview(context: dict[str, Any]) -> RedirectResponse:
-    overview_url = (
-        f"{context['football_root_path']}world-cup/{context['edition_query']}"
-    )
+    overview_url = f"{context['football_root_path']}world-cup/{context['edition_query']}"
     return RedirectResponse(url=overview_url, status_code=302)
 
 
@@ -138,11 +136,7 @@ async def _build_world_cup_context(
     if len(available_editions) == 0:
         available_editions = [current_edition]
 
-    selected_edition = (
-        requested_edition
-        if requested_edition in available_editions
-        else current_edition
-    )
+    selected_edition = requested_edition if requested_edition in available_editions else current_edition
     is_current_edition = selected_edition == current_edition
     is_live_edition = edition_is_live(selected_edition)
     has_group_stage = edition_has_group_stage(selected_edition)
@@ -188,15 +182,10 @@ async def _build_world_cup_context(
         **mode_context,
     }
     default_switch_path = (
-        f"{world_cup_root}groups/{edition_query}"
-        if has_group_stage
-        else f"{world_cup_root}{edition_query}"
+        f"{world_cup_root}groups/{edition_query}" if has_group_stage else f"{world_cup_root}{edition_query}"
     )
     _assign_edition_switch_path(context, default_switch_path)
     return context
-
-
-
 
 
 def _build_matchday_groups(matches: list[Match]) -> list[dict[str, Any]]:
@@ -269,23 +258,11 @@ def _build_overview_jump_targets(
         )
 
     for stage_section in group_stage_sections:
-        stage_label = (
-            stage_section["label"]
-            if isinstance(stage_section, dict)
-            else stage_section.label
-        )
-        stage_anchor = (
-            stage_section["anchor"]
-            if isinstance(stage_section, dict)
-            else stage_section.anchor
-        )
+        stage_label = stage_section["label"] if isinstance(stage_section, dict) else stage_section.label
+        stage_anchor = stage_section["anchor"] if isinstance(stage_section, dict) else stage_section.anchor
         jump_targets.append({"label": stage_label, "anchor": stage_anchor})
 
-        blocks = (
-            stage_section["blocks"]
-            if isinstance(stage_section, dict)
-            else stage_section.blocks
-        )
+        blocks = stage_section["blocks"] if isinstance(stage_section, dict) else stage_section.blocks
         for block in blocks:
             block_label = block["label"] if isinstance(block, dict) else block.label
             block_slug = block["slug"] if isinstance(block, dict) else block.slug
@@ -330,26 +307,18 @@ async def get_world_cup_overview(
 
     overview_knockout_sections: list[dict[str, Any]] = []
     for round_section in knockout_rounds:
-        matches = filter_confirmed_knockout_matches(
-            update_match_timezone(round_section.matches)
-        )
+        matches = filter_confirmed_knockout_matches(update_match_timezone(round_section.matches))
         if len(matches) == 0:
             continue
 
         date_groups = [
             {
                 **day_group,
-                "matches": [
-                    match
-                    for match in day_group["matches"]
-                    if knockout_match_has_confirmed_teams(match)
-                ],
+                "matches": [match for match in day_group["matches"] if knockout_match_has_confirmed_teams(match)],
             }
             for day_group in _build_date_groups(matches)
         ]
-        date_groups = [
-            day_group for day_group in date_groups if len(day_group["matches"]) > 0
-        ]
+        date_groups = [day_group for day_group in date_groups if len(day_group["matches"]) > 0]
         if len(date_groups) == 0:
             continue
 
@@ -543,9 +512,7 @@ async def get_world_cup_group(
         return {
             "slug": group_slug_value,
             "label": group_slug_to_label(group_slug_value),
-            "url": (
-                f"{football_root_path}world-cup/groups/{group_slug_value}/{edition_query}"
-            ),
+            "url": (f"{football_root_path}world-cup/groups/{group_slug_value}/{edition_query}"),
         }
 
     return TEMPLATES.TemplateResponse(
@@ -582,10 +549,7 @@ async def get_world_cup_team_fixtures(
 
     matches = update_match_timezone(matches)
     date_groups = _build_date_groups(matches)
-    jump_targets = [
-        {"label": day_group["label"], "anchor": day_group["anchor_id"]}
-        for day_group in date_groups
-    ]
+    jump_targets = [{"label": day_group["label"], "anchor": day_group["anchor_id"]} for day_group in date_groups]
 
     _assign_edition_switch_path(
         context,
@@ -689,10 +653,7 @@ async def get_world_cup_all_matches(
     matches = await retrieve_all_edition_matches(selected_edition)
     matches = update_match_timezone(matches)
     date_groups = _build_date_groups(matches)
-    jump_targets = [
-        {"label": day_group["label"], "anchor": day_group["anchor_id"]}
-        for day_group in date_groups
-    ]
+    jump_targets = [{"label": day_group["label"], "anchor": day_group["anchor_id"]} for day_group in date_groups]
 
     _assign_edition_switch_path(
         context,
@@ -740,11 +701,8 @@ async def get_world_cup_subscriptions_page(
             "enable_live_updates": False,
             "matches": [],
             "teams": teams,
-            "can_manage_subscriptions": request_username(request)
-            != "Anonymous User",
-            "subscription_save_url": (
-                f"{football_root}world-cup/subscription/preferences/"
-            ),
+            "can_manage_subscriptions": request_username(request) != "Anonymous User",
+            "subscription_save_url": (f"{football_root}world-cup/subscription/preferences/"),
             **auth_links,
             **context,
         },
@@ -786,9 +744,7 @@ async def update_world_cup_subscription_preferences(
     )
     assert_subscription_owner(existing_subscription, username)
 
-    existing_team_ids = (
-        existing_subscription.team_ids if existing_subscription is not None else []
-    )
+    existing_team_ids = existing_subscription.team_ids if existing_subscription is not None else []
     selected_team_ids = merge_subscription_team_ids(
         existing_team_ids=existing_team_ids,
         submitted_team_ids=payload.team_ids,
@@ -841,9 +797,7 @@ async def get_world_cup_knockout_round(
     selected_edition = context["selected_edition"]
     stage = round_slug_to_stage(slug)
 
-    matches = filter_confirmed_knockout_matches(
-        await retrieve_knockout_matches(selected_edition, stage)
-    )
+    matches = filter_confirmed_knockout_matches(await retrieve_knockout_matches(selected_edition, stage))
     if len(matches) == 0:
         return _redirect_to_world_cup_overview(context)
 

@@ -70,10 +70,7 @@ class FootballApiRateLimiter:
             now = time.monotonic()
             wait_seconds = 0.0
             if cls._last_request_monotonic is not None:
-                wait_seconds = (
-                    FOOTBALL_API_MIN_INTERVAL.total_seconds()
-                    - (now - cls._last_request_monotonic)
-                )
+                wait_seconds = FOOTBALL_API_MIN_INTERVAL.total_seconds() - (now - cls._last_request_monotonic)
                 if wait_seconds > 0:
                     time.sleep(wait_seconds)
                 else:
@@ -116,10 +113,7 @@ class PollOutcome:
 def build_live_poll_url(competition: str) -> str:
     if competition == "PL":
         today = datetime.now(UTC).date()
-        return (
-            "https://api.football-data.org/v4/competitions/PL/matches"
-            f"?dateFrom={today}&dateTo={today}"
-        )
+        return f"https://api.football-data.org/v4/competitions/PL/matches?dateFrom={today}&dateTo={today}"
 
     if competition == "WC":
         tournament_today = datetime.now(UTC).astimezone(WC_TOURNAMENT_TZ).date()
@@ -130,10 +124,7 @@ def build_live_poll_url(competition: str) -> str:
             tzinfo=WC_TOURNAMENT_TZ,
         ).astimezone(UTC)
         day_end = (day_start + timedelta(days=1) - timedelta(microseconds=1)).date()
-        return (
-            f"{WC_API_BASE}/matches"
-            f"?dateFrom={day_start.date()}&dateTo={day_end}&season={WC_EDITION}"
-        )
+        return f"{WC_API_BASE}/matches?dateFrom={day_start.date()}&dateTo={day_end}&season={WC_EDITION}"
 
     raise ValueError(f"Unsupported competition: {competition!r} (use PL or WC)")
 
@@ -227,9 +218,7 @@ def perform_live_poll(
             details=f"url={url}\n{exception_chain(error)}",
         )
 
-    elapsed_ms = response.elapsed.total_seconds() * 1000 if response.elapsed else (
-        (time.monotonic() - started) * 1000
-    )
+    elapsed_ms = response.elapsed.total_seconds() * 1000 if response.elapsed else ((time.monotonic() - started) * 1000)
     rate_headers = football_api_rate_limit_headers(response.headers)
     rate_text = rate_headers or "n/a"
 
@@ -250,11 +239,7 @@ def perform_live_poll(
         return PollOutcome(
             ok=False,
             summary=f"HTTP {response.status_code} after {elapsed_ms:.0f}ms",
-            details=(
-                f"url={url}\n"
-                f"rate_headers={rate_text}\n"
-                f"body_preview={body_preview!r}"
-            ),
+            details=(f"url={url}\nrate_headers={rate_text}\nbody_preview={body_preview!r}"),
         )
 
     try:
@@ -264,11 +249,7 @@ def perform_live_poll(
         return PollOutcome(
             ok=False,
             summary=f"INVALID JSON after HTTP 200 ({elapsed_ms:.0f}ms)",
-            details=(
-                f"url={url}\n"
-                f"json_error={error}\n"
-                f"body_preview={body_preview!r}"
-            ),
+            details=(f"url={url}\njson_error={error}\nbody_preview={body_preview!r}"),
         )
 
     if not isinstance(payload, dict) or "matches" not in payload:
@@ -276,8 +257,7 @@ def perform_live_poll(
             ok=False,
             summary=f"UNEXPECTED PAYLOAD after HTTP 200 ({elapsed_ms:.0f}ms)",
             details=(
-                f"url={url}\n"
-                f"top_level_keys={list(payload.keys()) if isinstance(payload, dict) else type(payload)}"
+                f"url={url}\ntop_level_keys={list(payload.keys()) if isinstance(payload, dict) else type(payload)}"
             ),
         )
 
@@ -288,15 +268,13 @@ def perform_live_poll(
         in_play = sum(
             1
             for match in matches
-            if isinstance(match, dict)
-            and match.get("status") in {"IN_PLAY", "PAUSED", "SUSPENDED"}
+            if isinstance(match, dict) and match.get("status") in {"IN_PLAY", "PAUSED", "SUSPENDED"}
         )
 
     return PollOutcome(
         ok=True,
         summary=(
-            f"SUCCESS HTTP 200 elapsed={elapsed_ms:.0f}ms "
-            f"matches={match_count} in_play={in_play} rate={rate_text}"
+            f"SUCCESS HTTP 200 elapsed={elapsed_ms:.0f}ms matches={match_count} in_play={in_play} rate={rate_text}"
         ),
     )
 

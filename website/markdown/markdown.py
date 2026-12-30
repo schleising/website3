@@ -22,9 +22,7 @@ from .models import (
 )
 
 
-async def convert_to_markdown(
-    data_to_convert: MarkdownDataMessage, user: User | None
-) -> MarkdownResponse:
+async def convert_to_markdown(data_to_convert: MarkdownDataMessage, user: User | None) -> MarkdownResponse:
     # Convert the markdown text to formatted text
     converted_text = markdown(
         data_to_convert.text,
@@ -74,9 +72,7 @@ async def get_blog_list(user: User | None) -> BlogList:
         blog_cursor = markdown_collection.find({})
 
         # Convert the list to a Markdown Data From DB type, so we can check the user
-        blog_list = [
-            MarkdownDataFromDb.model_validate(blog_id) async for blog_id in blog_cursor
-        ]
+        blog_list = [MarkdownDataFromDb.model_validate(blog_id) async for blog_id in blog_cursor]
 
         # Filter out posts which are not by this user
         blog_list = [

@@ -204,9 +204,7 @@ def _replace_source_tag(text: str, package: str, old: str, new: str) -> str:
         f"[tool.uv.sources.{package}]",
         f'[tool.uv.sources."{package}"]',
     }
-    key_pattern = re.compile(
-        rf"""^\s*(?:{re.escape(package)}|"{re.escape(package)}")\s*="""
-    )
+    key_pattern = re.compile(rf"""^\s*(?:{re.escape(package)}|"{re.escape(package)}")\s*=""")
     in_package_table = False
     for index, line in enumerate(lines):
         stripped = line.strip()
@@ -220,9 +218,7 @@ def _replace_source_tag(text: str, package: str, old: str, new: str) -> str:
         if match is None or match.group(3) != old:
             continue
         quote = match.group(2)
-        lines[index] = (
-            f"{line[: match.start()]}{match.group(1)}{quote}{new}{quote}{line[match.end() :]}"
-        )
+        lines[index] = f"{line[: match.start()]}{match.group(1)}{quote}{new}{quote}{line[match.end() :]}"
         return "".join(lines)
 
     raise SystemExit(f"Could not find tag {old!r} for {package} in {PYPROJECT_PATH}")

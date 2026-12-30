@@ -76,9 +76,7 @@ class Database:
             return None
 
         if tz_aware:
-            return database.get_collection(
-                collection_name, codec_options=CodecOptions(tz_aware=True)
-            )
+            return database.get_collection(collection_name, codec_options=CodecOptions(tz_aware=True))
         return database.get_collection(collection_name)
 
 
@@ -89,9 +87,7 @@ async def get_data_by_date[T: BaseModel](
     date_to: datetime,
     output_type: type[T],
 ) -> list[T]:
-    from_db_cursor = collection.find(
-        {date_field: {"$gte": date_from, "$lt": date_to}}
-    ).sort(date_field, ASCENDING)
+    from_db_cursor = collection.find({date_field: {"$gte": date_from, "$lt": date_to}}).sort(date_field, ASCENDING)
 
     items = [output_type.model_validate(item) async for item in from_db_cursor]
 

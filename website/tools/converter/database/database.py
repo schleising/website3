@@ -203,16 +203,11 @@ class DatabaseTools:
             compression_percentage = 0.0
             bytes_saved = 0
         else:
-            compression_percentage = (
-                1 - (file_data.current_size / file_data.pre_conversion_size)
-            ) * 100
+            compression_percentage = (1 - (file_data.current_size / file_data.pre_conversion_size)) * 100
             bytes_saved = max(0, file_data.pre_conversion_size - file_data.current_size)
 
         # Calculate the total conversion time
-        if (
-            file_data.start_conversion_time is None
-            or file_data.end_conversion_time is None
-        ):
+        if file_data.start_conversion_time is None or file_data.end_conversion_time is None:
             start_time = "Unknown"
             end_time = "Unknown"
             total_conversion_time = timedelta(milliseconds=0)
@@ -220,9 +215,7 @@ class DatabaseTools:
             # Times in Mon Jul 19 12:43 format
             start_time = file_data.start_conversion_time.isoformat()
             end_time = file_data.end_conversion_time.isoformat()
-            total_conversion_time = (
-                file_data.end_conversion_time - file_data.start_conversion_time
-            )
+            total_conversion_time = file_data.end_conversion_time - file_data.start_conversion_time
 
         # Convert total conversion time to compact card format.
         total_minutes = max(0, int(total_conversion_time.total_seconds() // 60))
@@ -254,9 +247,7 @@ class DatabaseTools:
             start_conversion_time=start_time,
             end_conversion_time=end_time,
             total_conversion_time=total_conversion_time_string,
-            pre_conversion_size=self._human_readable_file_size(
-                file_data.pre_conversion_size
-            ),
+            pre_conversion_size=self._human_readable_file_size(file_data.pre_conversion_size),
             current_size=self._human_readable_file_size(file_data.current_size),
             bytes_saved=self._human_readable_file_size(bytes_saved),
             percentage_saved=round(compression_percentage),
@@ -274,7 +265,7 @@ class DatabaseTools:
 
         try:
             total_seconds = int(float(duration_seconds))
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             return "Unknown"
 
         hours = total_seconds // 3600
@@ -310,7 +301,7 @@ class DatabaseTools:
 
         try:
             bit_rate = float(bit_rate_value)
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             return "Unknown"
 
         if bit_rate <= 0:
@@ -367,10 +358,7 @@ class DatabaseTools:
             return [], [], {}, {}, {}, 0.25
 
         now = datetime.now(UTC)
-        if (
-            self._prediction_cache_time is not None
-            and now - self._prediction_cache_time < self._prediction_cache_ttl
-        ):
+        if self._prediction_cache_time is not None and now - self._prediction_cache_time < self._prediction_cache_ttl:
             return (
                 self._prediction_bitrates,
                 self._prediction_saved_ratios_by_bitrate,
@@ -417,7 +405,7 @@ class DatabaseTools:
             try:
                 pre_size = float(pre_conversion_size)
                 current = float(current_size)
-            except (TypeError, ValueError):
+            except TypeError, ValueError:
                 continue
 
             if pre_size <= 0:
@@ -431,14 +419,10 @@ class DatabaseTools:
             size_bucket = self._get_size_bucket_key(pre_size)
             size_bucket_ratios.setdefault(size_bucket, []).append(saved_ratio)
 
-            bit_rate = (
-                db_file.get("video_information", {})
-                .get("format", {})
-                .get("bit_rate")
-            )
+            bit_rate = db_file.get("video_information", {}).get("format", {}).get("bit_rate")
             try:
                 parsed_bit_rate = float(bit_rate)
-            except (TypeError, ValueError):
+            except TypeError, ValueError:
                 parsed_bit_rate = 0.0
 
             if parsed_bit_rate > 0:
@@ -454,20 +438,14 @@ class DatabaseTools:
         if len(global_ratios) > 0:
             global_ratio = float(median(global_ratios))
 
-        final_codec_ratios = {
-            codec: float(median(ratios)) for codec, ratios in codec_ratios.items() if len(ratios) > 0
-        }
+        final_codec_ratios = {codec: float(median(ratios)) for codec, ratios in codec_ratios.items() if len(ratios) > 0}
 
         final_bitrate_band_ratios = {
-            band: float(median(ratios))
-            for band, ratios in bitrate_band_ratios.items()
-            if len(ratios) > 0
+            band: float(median(ratios)) for band, ratios in bitrate_band_ratios.items() if len(ratios) > 0
         }
 
         final_size_bucket_ratios = {
-            bucket: float(median(ratios))
-            for bucket, ratios in size_bucket_ratios.items()
-            if len(ratios) > 0
+            bucket: float(median(ratios)) for bucket, ratios in size_bucket_ratios.items() if len(ratios) > 0
         }
 
         bitrate_samples.sort(key=lambda item: item[0])
@@ -531,7 +509,7 @@ class DatabaseTools:
     ) -> tuple[float, str, str]:
         try:
             parsed_bit_rate = float(bit_rate)
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             parsed_bit_rate = 0.0
 
         confidence = "Low"
@@ -589,9 +567,7 @@ class DatabaseTools:
                 else:
                     bitrate_weight = 0.35
 
-                ratio = (ratio * (1 - bitrate_weight)) + (
-                    bitrate_band_ratio * bitrate_weight
-                )
+                ratio = (ratio * (1 - bitrate_weight)) + (bitrate_band_ratio * bitrate_weight)
 
                 # Keep low-bitrate predictions conservative.
                 if parsed_bit_rate < 2_500_000:
@@ -645,7 +621,8 @@ class DatabaseTools:
             dict[str, float],
             dict[int, float],
             float,
-        ] | None = None,
+        ]
+        | None = None,
     ) -> int:
         if prediction_context is None:
             prediction_context = await self._get_prediction_models()
@@ -662,7 +639,7 @@ class DatabaseTools:
         base_size_value = file_data.pre_conversion_size or file_data.current_size
         try:
             base_size = float(base_size_value)
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             return 0
 
         if base_size <= 0:
@@ -720,7 +697,7 @@ class DatabaseTools:
         if base_size_value is not None:
             try:
                 base_size = float(base_size_value)
-            except (TypeError, ValueError):
+            except TypeError, ValueError:
                 base_size = 0
 
             if base_size > 0:
@@ -736,9 +713,7 @@ class DatabaseTools:
                     global_ratio,
                 )
                 estimated_final_size = max(0.0, base_size * (1 - saved_ratio))
-                estimated_size_after_conversion = self._human_readable_file_size(
-                    estimated_final_size
-                )
+                estimated_size_after_conversion = self._human_readable_file_size(estimated_final_size)
                 estimated_percentage_saved = round(saved_ratio * 100)
             else:
                 prediction_confidence = "Low"
@@ -764,9 +739,7 @@ class DatabaseTools:
             video_duration=self._format_video_duration(duration),
         )
 
-    async def find_source_path_for_cover_art(
-        self, cache_key: str, filename: str
-    ) -> str | None:
+    async def find_source_path_for_cover_art(self, cache_key: str, filename: str) -> str | None:
         """Return a stored media path for a cover-art refresh.
 
         The UI only has the basename and cache key. The full path stays in
@@ -835,9 +808,7 @@ class DatabaseTools:
 
         db_file_list = await db_file_cursor.to_list(length=None)
 
-        art_fields = await resolve_art_for_display_many(
-            [str(data.get("filename", "")) for data in db_file_list]
-        )
+        art_fields = await resolve_art_for_display_many([str(data.get("filename", "")) for data in db_file_list])
 
         # Convert the list of FileData objects to a list of file paths
         return [
@@ -909,9 +880,7 @@ class DatabaseTools:
         queued_files = await queued_cursor.to_list(length=None)
 
         db_file_list = [*active_files, *queued_files]
-        art_fields = await resolve_art_for_display_many(
-            [str(db_file.get("filename", "")) for db_file in db_file_list]
-        )
+        art_fields = await resolve_art_for_display_many([str(db_file.get("filename", "")) for db_file in db_file_list])
 
         return [
             self._create_file_to_convert_data(
@@ -1017,9 +986,7 @@ class DatabaseTools:
             percentage_saved = 0
 
         conversion_milliseconds = float(totals["conversion_ms"])
-        total_conversion_time_string = str(
-            timedelta(milliseconds=conversion_milliseconds)
-        ).split(".")[0]
+        total_conversion_time_string = str(timedelta(milliseconds=conversion_milliseconds)).split(".")[0]
 
         total_size_before_conversion = float(totals["queue_bytes_before"]) / 1_000_000_000_000
         total_size_after_conversion = float(totals["queue_bytes_after"]) / 1_000_000_000_000
@@ -1036,12 +1003,8 @@ class DatabaseTools:
             if not isinstance(backend_name, str) or converted_count == 0:
                 continue
             backend_stem = backend_name.split("-")[0]
-            conversions_by_backend[backend_stem] = (
-                conversions_by_backend.get(backend_stem, 0) + converted_count
-            )
-        conversions_by_backend = dict(
-            sorted(conversions_by_backend.items(), key=lambda item: item[1], reverse=True)
-        )
+            conversions_by_backend[backend_stem] = conversions_by_backend.get(backend_stem, 0) + converted_count
+        conversions_by_backend = dict(sorted(conversions_by_backend.items(), key=lambda item: item[1], reverse=True))
 
         return StatisticsMessage(
             total_files=total_files,
@@ -1058,23 +1021,18 @@ class DatabaseTools:
             films_to_convert=films_to_convert,
             tv_converted=total_tv_converted,
             tv_to_convert=tv_to_convert,
-            converted_media_mix=self._media_mix_label(
-                total_films_converted, total_tv_converted
-            ),
+            converted_media_mix=self._media_mix_label(total_films_converted, total_tv_converted),
             queue_media_mix=self._media_mix_label(films_to_convert, tv_to_convert),
             conversion_errors=total_conversion_errors,
             conversions_by_backend=conversions_by_backend,
         )
-
 
     async def retry_conversion_errors(self) -> bool:
         if media_collection is None:
             return False
 
         # Get the file names of the files that have conversion errors
-        files_with_errors = media_collection.find(
-            {"conversion_error": True, "deleted": False}, projection=["filename"]
-        )
+        files_with_errors = media_collection.find({"conversion_error": True, "deleted": False}, projection=["filename"])
 
         # Create a list of UpdateOne objects to set the conversion_error field to False
         update_requests = [

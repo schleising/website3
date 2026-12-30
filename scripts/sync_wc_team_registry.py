@@ -16,6 +16,7 @@ class TeamRegistryEntry(TypedDict):
     tla: str | None
     short_name: str
 
+
 ROOT = Path(__file__).resolve().parents[1]
 TEAM_REGISTRY_PATH = ROOT / "website" / "football" / "data" / "wc_team_registry.json"
 FLAG_REGISTRY_PATH = ROOT / "website" / "football" / "data" / "wc_flag_registry.json"
@@ -105,7 +106,7 @@ def _bump_flag_cache_version() -> int:
     if FLAG_CACHE_VERSION_PATH.is_file():
         try:
             current = int(_load_json(FLAG_CACHE_VERSION_PATH).get("version", 1))
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             current = 1
     version = current + 1
     with FLAG_CACHE_VERSION_PATH.open("w", encoding="utf-8") as handle:
@@ -258,10 +259,7 @@ def main() -> int:
 
     print(f"Wrote {TEAM_REGISTRY_PATH.name} ({len(new_team_registry)} teams)")
     print(f"Wrote {FLAG_REGISTRY_PATH.name} ({len(new_flag_registry)} flags)")
-    print(
-        "Re-download flags after id changes: "
-        "python scripts/fetch_wc_flags.py --force"
-    )
+    print("Re-download flags after id changes: python scripts/fetch_wc_flags.py --force")
 
     removed = _remove_orphan_crests(new_flag_registry)
     if removed:

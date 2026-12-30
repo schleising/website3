@@ -231,7 +231,7 @@ def _is_bot_like_create_submission(website: str, form_loaded_at: str) -> bool:
     now_ts = time()
     try:
         loaded_at = float(form_loaded_at)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return True
 
     elapsed = now_ts - loaded_at
@@ -273,9 +273,7 @@ def _format_user_management_token_expiry(seconds: int | None) -> str:
 
 
 def _build_user_management_auth_label(user: UserInDB) -> str:
-    active_passkey_count = len(
-        [credential for credential in user.passkey_credentials if not credential.revoked]
-    )
+    active_passkey_count = len([credential for credential in user.passkey_credentials if not credential.revoked])
     has_legacy_password = _user_has_legacy_password(user)
 
     if active_passkey_count > 0 and has_legacy_password:
@@ -287,19 +285,11 @@ def _build_user_management_auth_label(user: UserInDB) -> str:
     return "No active credentials"
 
 
-def _build_user_management_row(
-    user: UserInDB, current_username: str | None
-) -> dict[str, Any]:
-    active_passkeys = [
-        credential for credential in user.passkey_credentials if not credential.revoked
-    ]
+def _build_user_management_row(user: UserInDB, current_username: str | None) -> dict[str, Any]:
+    active_passkeys = [credential for credential in user.passkey_credentials if not credential.revoked]
     revoked_passkey_count = len(user.passkey_credentials) - len(active_passkeys)
     last_passkey_used = max(
-        (
-            credential.last_used_at
-            for credential in active_passkeys
-            if credential.last_used_at is not None
-        ),
+        (credential.last_used_at for credential in active_passkeys if credential.last_used_at is not None),
         default=None,
     )
     full_name = f"{user.first_name} {user.last_name}".strip() or user.username
@@ -330,9 +320,7 @@ def _build_user_management_summary(users: list[UserInDB]) -> dict[str, int]:
         "overseerr_users": len([user for user in users if user_can_use_overseerr(user)]),
         "ai_users": len([user for user in users if user_can_use_ai(user)]),
         "disabled_users": len([user for user in users if user.disabled]),
-        "legacy_password_users": len(
-            [user for user in users if _user_has_legacy_password(user)]
-        ),
+        "legacy_password_users": len([user for user in users if _user_has_legacy_password(user)]),
     }
 
 
@@ -788,9 +776,7 @@ async def get_logout_page(request: Request, result: str | None = None):
     request.state.user = None
 
     # Get the response
-    response = TEMPLATES.TemplateResponse(
-        request, "account/logout.html", {"request": request, "result": result}
-    )
+    response = TEMPLATES.TemplateResponse(request, "account/logout.html", {"request": request, "result": result})
 
     # Ensure the cookie gets deleted
     _delete_auth_cookie(response, request)
@@ -846,9 +832,7 @@ async def login(
 @account_router.get("/login_success/", response_class=HTMLResponse)
 async def login_success(request: Request):
     # Render the login success page
-    return TEMPLATES.TemplateResponse(
-        request, r"account/login_success.html", {"request": request}
-    )
+    return TEMPLATES.TemplateResponse(request, r"account/login_success.html", {"request": request})
 
 
 @account_router.get("/create", response_class=HTMLResponse)
@@ -1113,17 +1097,13 @@ async def request_recovery_email_verification(
 
     ip = _client_ip(request)
     if _is_email_link_rate_limited(ip, username):
-        return JSONResponse(
-            {"status": "ok", "reason": "email_sent"}
-        )
+        return JSONResponse({"status": "ok", "reason": "email_sent"})
 
     _record_email_link_attempt(ip, username)
 
     user_in_db = await get_user_in_db(username)
     if user_in_db is None:
-        return JSONResponse(
-            {"status": "ok", "reason": "email_sent"}
-        )
+        return JSONResponse({"status": "ok", "reason": "email_sent"})
 
     recovery_token = await _store_email_link_token(
         username=username,
@@ -1270,12 +1250,7 @@ async def webauthn_register_complete(
     username = _challenge_context_value(challenge_doc, "username")
     user_handle_b64url = _challenge_context_value(challenge_doc, "user_handle_b64url")
 
-    if (
-        firstname is None
-        or lastname is None
-        or username is None
-        or user_handle_b64url is None
-    ):
+    if firstname is None or lastname is None or username is None or user_handle_b64url is None:
         return JSONResponse(
             {"status": "error", "reason": "challenge_invalid"},
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -1327,9 +1302,7 @@ async def webauthn_register_complete(
         challenge_next,
         default="/account/create_success/",
     )
-    return get_login_json_response(
-        user, redirect_target, request, extra_claims={"amr": ["webauthn"]}
-    )
+    return get_login_json_response(user, redirect_target, request, extra_claims={"amr": ["webauthn"]})
 
 
 @account_router.post("/webauthn/recovery/begin")
@@ -1459,8 +1432,7 @@ async def webauthn_recovery_complete(
         )
 
     revoked_credentials = [
-        credential.model_copy(update={"revoked": True})
-        for credential in user_in_db.passkey_credentials
+        credential.model_copy(update={"revoked": True}) for credential in user_in_db.passkey_credentials
     ]
     updated_credentials = revoked_credentials + [new_credential]
 
@@ -1490,9 +1462,7 @@ async def webauthn_recovery_complete(
 
     next_path = _safe_next_path(payload.next_path)
     redirect_target = next_path or "/account/login_success/"
-    return get_login_json_response(
-        user, redirect_target, request, extra_claims={"amr": ["webauthn"]}
-    )
+    return get_login_json_response(user, redirect_target, request, extra_claims={"amr": ["webauthn"]})
 
 
 @account_router.post("/webauthn/authenticate/begin")
@@ -1538,10 +1508,7 @@ async def webauthn_authenticate_begin(
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
 
-        credential_ids = [
-            credential.credential_id
-            for credential in _active_passkey_credentials(user_in_db)
-        ]
+        credential_ids = [credential.credential_id for credential in _active_passkey_credentials(user_in_db)]
 
         if len(credential_ids) == 0:
             return JSONResponse(
@@ -1639,9 +1606,7 @@ async def webauthn_authenticate_complete(
             detail="User storage is unavailable.",
         )
 
-    new_sign_count = int(
-        getattr(authentication_verification, "new_sign_count", credential.sign_count)
-    )
+    new_sign_count = int(getattr(authentication_verification, "new_sign_count", credential.sign_count))
 
     await user_collection.update_one(
         {
@@ -1666,9 +1631,7 @@ async def webauthn_authenticate_complete(
     next_path = _safe_next_path(payload.next_path)
     challenge_next = _challenge_context_value(challenge_doc, "next_path")
     redirect_target = next_path or challenge_next or "/account/login_success/"
-    return get_login_json_response(
-        user, redirect_target, request, extra_claims={"amr": ["webauthn"]}
-    )
+    return get_login_json_response(user, redirect_target, request, extra_claims={"amr": ["webauthn"]})
 
 
 @account_router.post("/webauthn/migrate/begin")
@@ -1842,9 +1805,7 @@ async def webauthn_migrate_complete(
     next_path = _safe_next_path(payload.next_path)
     challenge_next = _challenge_context_value(challenge_doc, "next_path")
     redirect_target = next_path or challenge_next or "/"
-    return get_login_json_response(
-        user, redirect_target, request, extra_claims={"amr": ["webauthn"]}
-    )
+    return get_login_json_response(user, redirect_target, request, extra_claims={"amr": ["webauthn"]})
 
 
 @account_router.get("/users", response_class=HTMLResponse)
@@ -1860,9 +1821,7 @@ async def user_management_page(request: Request):
 
     request_user = getattr(request.state, "user", None)
     current_username = request_user.username if isinstance(request_user, User) else None
-    user_documents = await user_collection.find({}).sort("username", ASCENDING).to_list(
-        length=None
-    )
+    user_documents = await user_collection.find({}).sort("username", ASCENDING).to_list(length=None)
     users = [UserInDB.model_validate(document) for document in user_documents]
 
     return TEMPLATES.TemplateResponse(
@@ -1871,9 +1830,7 @@ async def user_management_page(request: Request):
         {
             "request": request,
             "summary": _build_user_management_summary(users),
-            "users": [
-                _build_user_management_row(user, current_username) for user in users
-            ],
+            "users": [_build_user_management_row(user, current_username) for user in users],
         },
     )
 
@@ -1936,9 +1893,7 @@ async def update_managed_user(
 
     updated_user = User.model_validate(updated_document)
     request_user = getattr(request.state, "user", None)
-    is_current_user = (
-        isinstance(request_user, User) and request_user.username == target_username
-    )
+    is_current_user = isinstance(request_user, User) and request_user.username == target_username
 
     if not is_current_user:
         return RedirectResponse("/account/users/", status_code=status.HTTP_303_SEE_OTHER)
@@ -1974,9 +1929,7 @@ async def delete_managed_user(
             detail="Username is required.",
         )
 
-    deleted_document = await user_collection.find_one_and_delete(
-        {"username": target_username}
-    )
+    deleted_document = await user_collection.find_one_and_delete({"username": target_username})
 
     request_user = getattr(request.state, "user", None)
     # Motor's stub omits the runtime None returned when no document matches.
@@ -1997,9 +1950,7 @@ async def delete_managed_user(
 @account_router.get("/create_success/", response_class=HTMLResponse)
 async def create_success(request: Request):
     # Render the login success page
-    return TEMPLATES.TemplateResponse(
-        request, "account/create_success.html", {"request": request}
-    )
+    return TEMPLATES.TemplateResponse(request, "account/create_success.html", {"request": request})
 
 
 @account_router.get("/nginx-auth")
@@ -2026,14 +1977,8 @@ async def nginx_auth_gate(
         # Token sessions are gated on their per-request effective scopes
         # (stored scopes intersected with live rights), not raw rights.
         effective_tools = session_scope_allowed(request, NGINX_AUTH_REQUIRE_TOOLS)
-        effective_overseerr = session_scope_allowed(
-            request, NGINX_AUTH_REQUIRE_OVERSEERR
-        )
-        allowed = (
-            effective_tools
-            if normalized_require == NGINX_AUTH_REQUIRE_TOOLS
-            else effective_overseerr
-        )
+        effective_overseerr = session_scope_allowed(request, NGINX_AUTH_REQUIRE_OVERSEERR)
+        allowed = effective_tools if normalized_require == NGINX_AUTH_REQUIRE_TOOLS else effective_overseerr
         if not allowed:
             return Response(status_code=status.HTTP_403_FORBIDDEN)
     else:
@@ -2045,9 +1990,7 @@ async def nginx_auth_gate(
     headers = {
         "X-Website-Username": live_user.username,
         "X-Website-Can-Use-Tools": "true" if effective_tools else "false",
-        "X-Website-Can-Use-Overseerr": (
-            "true" if effective_overseerr else "false"
-        ),
+        "X-Website-Can-Use-Overseerr": ("true" if effective_overseerr else "false"),
     }
     return Response(status_code=status.HTTP_200_OK, headers=headers)
 
@@ -2142,9 +2085,7 @@ async def access_token_list_page(request: Request):
     if not isinstance(request_user, User):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
 
-    user_documents = await user_collection.find({}).sort("username", ASCENDING).to_list(
-        length=None
-    )
+    user_documents = await user_collection.find({}).sort("username", ASCENDING).to_list(length=None)
     users = [
         {
             "username": user.username,
@@ -2215,16 +2156,12 @@ async def access_token_create(
     try:
         validated_scopes = check_scopes_against_user(scopes, target_user)
     except ValueError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
-        ) from exc
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
 
     try:
         lifetime_seconds = parse_duration(duration)
     except ValueError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
-        ) from exc
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
 
     now = utc_now()
     if await count_active_tokens(target_username, now) >= MAX_ACTIVE_TOKENS_PER_OWNER:
@@ -2288,10 +2225,7 @@ async def access_token_revoke(
     if (
         not isinstance(request_user, User)
         or token is None
-        or (
-            token.username != request_user.username
-            and token.issued_by != request_user.username
-        )
+        or (token.username != request_user.username and token.issued_by != request_user.username)
     ):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
 
@@ -2320,10 +2254,7 @@ async def access_token_delete(
     if (
         not isinstance(request_user, User)
         or token is None
-        or (
-            token.username != request_user.username
-            and token.issued_by != request_user.username
-        )
+        or (token.username != request_user.username and token.issued_by != request_user.username)
     ):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
 
@@ -2358,9 +2289,7 @@ def _build_exchange_snippet(full_token: str) -> str:
 @account_router.post("/playwright/exchange/")
 async def playwright_exchange(request: Request) -> Response:
     if not is_same_origin_request(request):
-        return JSONResponse(
-            {"detail": "Forbidden"}, status_code=status.HTTP_403_FORBIDDEN
-        )
+        return JSONResponse({"detail": "Forbidden"}, status_code=status.HTTP_403_FORBIDDEN)
 
     # Any already-authenticated session (passkey or previous exchange) is
     # rejected so a session is never silently swapped mid-flight.
@@ -2383,9 +2312,7 @@ async def playwright_exchange(request: Request) -> Response:
     token_value = payload.get("token") if isinstance(payload, dict) else None
     if not isinstance(token_value, str) or token_value == "":
         record_exchange_failure(request)
-        return JSONResponse(
-            {"detail": "Invalid token."}, status_code=status.HTTP_401_UNAUTHORIZED
-        )
+        return JSONResponse({"detail": "Invalid token."}, status_code=status.HTTP_401_UNAUTHORIZED)
 
     token = await verify_access_token(token_value)
     parsed = parse_access_token(token_value)
@@ -2395,9 +2322,7 @@ async def playwright_exchange(request: Request) -> Response:
             parsed[0] if parsed else None,
         )
         record_exchange_failure(request)
-        return JSONResponse(
-            {"detail": "Invalid token."}, status_code=status.HTTP_401_UNAUTHORIZED
-        )
+        return JSONResponse({"detail": "Invalid token."}, status_code=status.HTTP_401_UNAUTHORIZED)
 
     user = await get_user(token.username)
     now = utc_now()
@@ -2408,20 +2333,12 @@ async def playwright_exchange(request: Request) -> Response:
             token.token_id,
         )
         record_exchange_failure(request)
-        return JSONResponse(
-            {"detail": "Invalid token."}, status_code=status.HTTP_401_UNAUTHORIZED
-        )
+        return JSONResponse({"detail": "Invalid token."}, status_code=status.HTTP_401_UNAUTHORIZED)
 
-    effective_seconds = (
-        remaining_seconds
-        if user.token_expiry is None
-        else min(user.token_expiry, remaining_seconds)
-    )
+    effective_seconds = remaining_seconds if user.token_expiry is None else min(user.token_expiry, remaining_seconds)
     if effective_seconds <= 0:
         record_exchange_failure(request)
-        return JSONResponse(
-            {"detail": "Invalid token."}, status_code=status.HTTP_401_UNAUTHORIZED
-        )
+        return JSONResponse({"detail": "Invalid token."}, status_code=status.HTTP_401_UNAUTHORIZED)
 
     response = Response(
         status_code=status.HTTP_204_NO_CONTENT,

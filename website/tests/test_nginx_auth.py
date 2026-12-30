@@ -44,9 +44,7 @@ class NginxAuthHelperTests(unittest.TestCase):
     def test_missing_overseerr_flag_is_false(self) -> None:
         user = SimpleNamespace(can_use_tools=True)
         self.assertFalse(user_can_use_overseerr(user))
-        self.assertFalse(
-            nginx_auth_requirement_allowed(user, NGINX_AUTH_REQUIRE_OVERSEERR)
-        )
+        self.assertFalse(nginx_auth_requirement_allowed(user, NGINX_AUTH_REQUIRE_OVERSEERR))
 
     def test_user_model_defaults_overseerr_to_false(self) -> None:
         user = User(
@@ -71,12 +69,8 @@ class NginxAuthHelperTests(unittest.TestCase):
         overseerr_only = SimpleNamespace(can_use_tools=False, can_use_overseerr=True)
         tools_only = SimpleNamespace(can_use_tools=True, can_use_overseerr=False)
 
-        self.assertTrue(
-            nginx_auth_requirement_allowed(overseerr_only, NGINX_AUTH_REQUIRE_OVERSEERR)
-        )
-        self.assertFalse(
-            nginx_auth_requirement_allowed(tools_only, NGINX_AUTH_REQUIRE_OVERSEERR)
-        )
+        self.assertTrue(nginx_auth_requirement_allowed(overseerr_only, NGINX_AUTH_REQUIRE_OVERSEERR))
+        self.assertFalse(nginx_auth_requirement_allowed(tools_only, NGINX_AUTH_REQUIRE_OVERSEERR))
 
     def test_unknown_requirement_fails_closed(self) -> None:
         user = SimpleNamespace(can_use_tools=True, can_use_overseerr=True)

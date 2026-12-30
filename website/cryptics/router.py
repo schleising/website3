@@ -20,9 +20,7 @@ CRYPTICS_WEB_APP_HOST = "cryptics.schleising.net"
 
 cryptics_router = APIRouter(prefix="/cryptics")
 
-_ABBREVIATION_KINDS = frozenset(
-    {"general", "chemistry", "roman", "chess", "compass", "foreign", "rank"}
-)
+_ABBREVIATION_KINDS = frozenset({"general", "chemistry", "roman", "chess", "compass", "foreign", "rank"})
 _QUERY_LIMIT = 80
 
 

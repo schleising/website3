@@ -109,24 +109,24 @@ Example API query using the client:
 from scripts.football_chatbot_client import FootballHistoryApiClient
 
 client = FootballHistoryApiClient(
-		base_url="https://www.schleising.net",
-		api_key="fha_xxxxxxxx_replace_me",
+    base_url="https://www.schleising.net",
+    api_key="fha_xxxxxxxx_replace_me",
 )
 
 response = client.query(
-		{
-				"action": "get_aggregate_stats",
-				"filters": {
-						"teams": ["Arsenal"],
-						"competitions": ["Premier League"],
-						"season_start": "2018/19",
-						"season_end": "2023/24",
-						"venue": "both",
-				},
-				"metrics": ["goals_for", "goals_against", "points", "matches_played"],
-				"group_by": ["team", "season"],
-				"sort_by": {"field": "points", "order": "desc"},
-				"limit": 10,
-		}
+    {
+        "action": "get_aggregate_stats",
+        "filters": {
+            "teams": ["Arsenal"],
+            "competitions": ["Premier League"],
+            "season_start": "2018/19",
+            "season_end": "2023/24",
+            "venue": "both",
+        },
+        "metrics": ["goals_for", "goals_against", "points", "matches_played"],
+        "group_by": ["team", "season"],
+        "sort_by": {"field": "points", "order": "desc"},
+        "limit": 10,
+    }
 )
 ```

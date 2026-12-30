@@ -269,9 +269,7 @@ async def _resolve_requested_seasons(
     if date_bounds is not None:
         date_from, date_to = date_bounds
         selected_seasons = [
-            season_key
-            for season_key in selected_seasons
-            if _season_overlaps_date_range(season_key, date_from, date_to)
+            season_key for season_key in selected_seasons if _season_overlaps_date_range(season_key, date_from, date_to)
         ]
 
     competition_filters = {_normalise_value(item) for item in competitions}

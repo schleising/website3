@@ -34,10 +34,7 @@ class CoverArtRefreshPathTests(unittest.TestCase):
         self.assertEqual(matched, second)
 
     def test_tv_episode_matches_the_series_key(self) -> None:
-        path = (
-            "/Media/TV/100 Foot Wave/Season 1/"
-            "100 Foot Wave - S01E01 - Chapter I WEBDL-1080p.mkv"
-        )
+        path = "/Media/TV/100 Foot Wave/Season 1/100 Foot Wave - S01E01 - Chapter I WEBDL-1080p.mkv"
         matched = source_path_matching_cover_art(
             [path],
             "tvshow:100-foot-wave",

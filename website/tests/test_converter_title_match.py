@@ -30,7 +30,7 @@ def find_item_by_title(
             return None
         try:
             return int(value)
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             return None
 
     return pick_best_item_by_title(
