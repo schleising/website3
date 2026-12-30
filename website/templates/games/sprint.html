@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en" data-game-mode="{{ game_mode|default('race') }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Super Sprint · Games · Steve's Website</title>
+  <meta name="description" content="Super Sprint: a top-down oval racer. Drive with the cursor keys against three computer rivals, or watch a four-car AI demo.">
+  <link rel="canonical" href="https://www.schleising.net/games/sprint/">
+  <link rel="icon" type="image/svg+xml" sizes="any" href="/icons/favicon.svg?v1.5.1" />
+  <link rel="stylesheet" href="/css/games/super-sprint.css?v1.0.0">
+  <script defer src="/js/games/super-sprint.js?v1.0.1"></script>
+</head>
+<body>
+  <canvas id="sprint-canvas" aria-label="Super Sprint race track"></canvas>
+
+  <div id="sprint-hud" class="sprint-hud" hidden>
+    <p id="sprint-hud-position" class="sprint-hud-item">P–</p>
+    <p id="sprint-hud-lap" class="sprint-hud-item">Lap 1/3</p>
+    <p id="sprint-hud-time" class="sprint-hud-item">0:00.0</p>
+    <p id="sprint-hud-speed" class="sprint-hud-item">0 mph</p>
+    <p id="sprint-hud-standings" class="sprint-hud-standings" aria-live="polite"></p>
+  </div>
+
+  <div id="sprint-banner" class="sprint-banner" role="status" aria-live="polite" hidden></div>
+
+  <div id="sprint-menu" class="sprint-overlay">
+    <section class="sprint-panel" aria-label="Super Sprint start menu">
+      <h1 class="sprint-title">Super Sprint</h1>
+      <p class="sprint-subtitle">Top-down oval racing — four cars, three laps.</p>
+      <p class="sprint-controls"><strong>Up</strong> accelerate &nbsp;·&nbsp; <strong>Down</strong> brake &nbsp;·&nbsp; <strong>Left / Right</strong> steer</p>
+      <div class="sprint-mode-picker" role="group" aria-label="Race mode">
+        <button type="button" id="sprint-mode-race" class="sprint-mode-button" aria-pressed="true">Race — you + 3 rivals</button>
+        <button type="button" id="sprint-mode-demo" class="sprint-mode-button" aria-pressed="false">Demo — 4 AI cars</button>
+      </div>
+      <button type="button" id="sprint-start" class="sprint-start-button">Start race</button>
+      <p class="sprint-note">Starting goes full screen. Press <strong>Esc</strong> or <strong>P</strong> to pause / exit. Best played on a desktop with a keyboard.</p>
+      <p class="sprint-note"><a class="sprint-back-link" href="/games/">&larr; Back to Games</a></p>
+    </section>
+  </div>
+
+  <div id="sprint-pause" class="sprint-overlay" hidden>
+    <section class="sprint-panel" aria-label="Race paused">
+      <h1 class="sprint-title">Paused</h1>
+      <p class="sprint-subtitle">Press <strong>P</strong> or the button below to keep racing.</p>
+      <button type="button" id="sprint-resume" class="sprint-start-button">Resume</button>
+      <button type="button" id="sprint-restart" class="sprint-mode-button">Restart race</button>
+      <p class="sprint-note"><a class="sprint-back-link" href="/games/">&larr; Back to Games</a></p>
+    </section>
+  </div>
+
+  <div id="sprint-results" class="sprint-overlay" hidden>
+    <section class="sprint-panel" aria-label="Race results">
+      <h1 class="sprint-title">Race over</h1>
+      <p id="sprint-results-summary" class="sprint-subtitle"></p>
+      <ol id="sprint-results-list" class="sprint-results-list"></ol>
+      <button type="button" id="sprint-race-again" class="sprint-start-button">Race again</button>
+      <p class="sprint-note"><a class="sprint-back-link" href="/games/">&larr; Back to Games</a></p>
+    </section>
+  </div>
+
+  <noscript>
+    <p class="sprint-noscript">Super Sprint needs JavaScript. Enable JavaScript to play.</p>
+  </noscript>
+</body>
+</html>

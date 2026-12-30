@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+
+{% block title %}<title>Games · Steve's Website</title>{% endblock %}
+
+{% block meta_description %}
+<meta name="description" content="Play browser games on Steve's Website: a top-down Super Sprint-style oval racer with you or the computer behind the wheel.">
+{% endblock %}
+
+{% block canonical %}https://www.schleising.net/games/{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="/css/right-nav.css?v1.1.0">
+<link rel="stylesheet" href="/css/games/games.css?v1.0.0">
+{% endblock %}
+
+{% block header %}
+<h3 class="header-text">Games</h3>
+{% endblock %}
+
+{% block content %}
+<section class="games-page" aria-label="Games">
+  <h3 class="games-title">Games</h3>
+  <p class="games-explainer">Browser games for signed-in players. Pick a game below — it goes full screen when you start it.</p>
+
+  <div class="games-card-grid">
+    <article class="games-card" aria-label="Super Sprint">
+      <h4 class="games-card-title">Super Sprint</h4>
+      <p class="games-card-text">A top-down oval racer in the spirit of the arcade classic. Four cars, one oval track, three laps. Race against three computer drivers — or sit back and watch four AI cars battle it out.</p>
+      <p class="games-card-text games-card-controls">Drive with the cursor keys: <strong>Up</strong> accelerates, <strong>Down</strong> brakes, <strong>Left</strong> and <strong>Right</strong> steer.</p>
+      <div class="games-card-actions">
+        <a class="btn btn-primary games-card-link" href="/games/sprint/?mode=race">Race — you + 3 rivals</a>
+        <a class="btn btn-outline-secondary games-card-link" href="/games/sprint/?mode=demo">Demo — 4 AI cars</a>
+      </div>
+    </article>
+  </div>
+</section>
+{% endblock %}
+
+{% block sidebar %}
+{% include "games/sidebar.html" %}
+{% endblock %}
+
+{% block footer %}
+Games
+{% endblock %}

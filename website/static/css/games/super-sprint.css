@@ -1,0 +1,184 @@
+/* Full-screen, standalone shell: the game canvas owns the whole viewport
+   and the site chrome (header, sidebars) is not present at all. */
+
+* {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #1e3a24;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: #f4f8fc;
+}
+
+#sprint-canvas {
+    position: fixed;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: #1e3a24;
+}
+
+.sprint-hud {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.5rem 1.5rem;
+    padding: 0.6rem 1rem;
+    background: rgba(10, 20, 32, 0.55);
+    font-size: 1.05rem;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+}
+
+.sprint-hud[hidden] {
+    display: none;
+}
+
+.sprint-hud-item {
+    margin: 0;
+    font-weight: 700;
+}
+
+.sprint-hud-standings {
+    margin: 0 0 0 0.5rem;
+    font-size: 0.9rem;
+    font-weight: 500;
+    opacity: 0.9;
+}
+
+.sprint-banner {
+    position: fixed;
+    top: 22%;
+    left: 0;
+    right: 0;
+    margin: 0;
+    text-align: center;
+    font-size: clamp(2.5rem, 9vw, 6rem);
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-shadow: 0 0.25rem 1rem rgba(0, 0, 0, 0.6);
+    pointer-events: none;
+}
+
+.sprint-banner[hidden] {
+    display: none;
+}
+
+.sprint-overlay {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    background: rgba(10, 20, 32, 0.55);
+}
+
+.sprint-overlay[hidden] {
+    display: none;
+}
+
+.sprint-panel {
+    max-width: 34rem;
+    padding: 2rem;
+    text-align: center;
+    background: #16283c;
+    border: 0.0625rem solid #3d5a7d;
+    border-radius: 0.75rem;
+    box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.5);
+}
+
+.sprint-title {
+    margin: 0 0 0.5rem;
+    font-size: 2.5rem;
+}
+
+.sprint-subtitle {
+    margin: 0 0 1rem;
+    color: #bcd2ea;
+    line-height: 1.45;
+}
+
+.sprint-controls {
+    margin: 0 0 1.25rem;
+    font-size: 1.05rem;
+}
+
+.sprint-mode-picker {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    justify-content: center;
+    margin-bottom: 1.25rem;
+}
+
+.sprint-mode-button,
+.sprint-start-button {
+    padding: 0.65rem 1.1rem;
+    font: inherit;
+    font-weight: 700;
+    border-radius: 0.5rem;
+    cursor: pointer;
+}
+
+.sprint-mode-button {
+    background: transparent;
+    color: #dbe9f7;
+    border: 0.125rem solid #3d5a7d;
+}
+
+.sprint-mode-button[aria-pressed="true"] {
+    background: #2a5b90;
+    border-color: #6ea3d8;
+    color: #ffffff;
+}
+
+.sprint-start-button {
+    display: block;
+    margin: 0 auto 1.25rem;
+    background: #2f9e5f;
+    border: 0.125rem solid #4cc47d;
+    color: #ffffff;
+    font-size: 1.15rem;
+}
+
+.sprint-note {
+    margin: 0.5rem 0;
+    color: #9db8d4;
+    font-size: 0.9rem;
+    line-height: 1.5;
+}
+
+.sprint-back-link {
+    color: #dbe9f7;
+}
+
+.sprint-results-list {
+    margin: 0 0 1.25rem;
+    padding-left: 1.5rem;
+    text-align: left;
+    line-height: 1.7;
+    font-variant-numeric: tabular-nums;
+}
+
+.sprint-noscript {
+    position: fixed;
+    inset: auto 1rem 1rem;
+    margin: 0;
+    padding: 1rem;
+    background: #16283c;
+    border-radius: 0.5rem;
+    text-align: center;
+}

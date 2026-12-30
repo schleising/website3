@@ -1,0 +1,88 @@
+from __future__ import annotations
+
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+from fastapi.templating import Jinja2Templates
+from starlette.testclient import TestClient
+
+import website.games.router as games_router_module
+from fastapi import Depends, FastAPI, Request
+
+
+def _set_anonymous_user(request: Request) -> None:
+    # Mirror the production soft-auth dependency: with no token cookie,
+    # request.state.user is None, and base.html reads it unconditionally.
+    request.state.user = None
+
+
+def _set_logged_in_user(request: Request) -> None:
+    # Any authenticated account gets access; no extra privilege flag.
+    request.state.user = SimpleNamespace(ai_available=False, can_use_tools=False)
+
+
+def _build_client(user_dependency: Any) -> TestClient:
+    games_router_module.TEMPLATES = Jinja2Templates(str(Path(__file__).resolve().parents[1] / "templates"))
+    app = FastAPI(dependencies=[Depends(user_dependency)])
+    app.include_router(games_router_module.games_router)
+    return TestClient(app, follow_redirects=False)
+
+
+class AnonymousGamesTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.client = _build_client(_set_anonymous_user)
+
+    def test_index_redirects_to_login_with_next(self) -> None:
+        response = self.client.get("/games/")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers["location"], "/account/login/?next=/games/")
+
+    def test_sprint_redirects_to_login_preserving_mode(self) -> None:
+        response = self.client.get("/games/sprint/?mode=demo")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers["location"], "/account/login/?next=/games/sprint/?mode=demo")
+
+
+class LoggedInGamesTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.client = _build_client(_set_logged_in_user)
+
+    def test_index_lists_super_sprint_card(self) -> None:
+        response = self.client.get("/games/")
+        self.assertEqual(response.status_code, 200)
+        body = response.text
+        self.assertIn("<title>Games · Steve's Website</title>", body)
+        self.assertIn("Super Sprint", body)
+        self.assertIn('href="/games/sprint/?mode=race"', body)
+        self.assertIn('href="/games/sprint/?mode=demo"', body)
+        self.assertIn("/css/games/games.css?v1.0.0", body)
+        self.assertIn("Super Sprint</a>", body)
+
+    def test_sprint_defaults_to_race_mode(self) -> None:
+        response = self.client.get("/games/sprint/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('data-game-mode="race"', response.text)
+        self.assertIn('id="sprint-canvas"', response.text)
+        self.assertIn("/js/games/super-sprint.js?v1.0.1", response.text)
+        self.assertIn("/css/games/super-sprint.css?v1.0.0", response.text)
+        # Standalone fullscreen document: no site chrome.
+        self.assertNotIn("site-header", response.text)
+        self.assertNotIn('id="sidebar"', response.text)
+
+    def test_sprint_demo_mode(self) -> None:
+        response = self.client.get("/games/sprint/?mode=demo")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('data-game-mode="demo"', response.text)
+
+    def test_sprint_invalid_mode_falls_back_to_race(self) -> None:
+        response = self.client.get("/games/sprint/?mode=banana")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('data-game-mode="race"', response.text)
+
+
+if __name__ == "__main__":
+    unittest.main()

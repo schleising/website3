@@ -1,0 +1,54 @@
+.games-page {
+    max-width: 64rem;
+    margin: 0 auto;
+}
+
+.games-title {
+    margin: 0 0 0.85rem;
+    color: var(--brand-strong);
+}
+
+.games-explainer {
+    margin: 0 0 1.5rem;
+    color: var(--text-soft);
+    line-height: 1.45;
+}
+
+.games-card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
+    gap: 1rem;
+}
+
+.games-card {
+    padding: 1.25rem;
+    background: var(--surface);
+    border: 0.0625rem solid var(--line);
+    border-radius: 0.5rem;
+    box-shadow: var(--shadow);
+}
+
+.games-card-title {
+    margin: 0 0 0.6rem;
+    color: var(--brand-strong);
+}
+
+.games-card-text {
+    margin: 0 0 0.85rem;
+    color: var(--text-soft);
+    line-height: 1.5;
+}
+
+.games-card-controls {
+    margin-bottom: 1.1rem;
+}
+
+.games-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.games-card-link {
+    text-decoration: none;
+}

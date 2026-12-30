@@ -41,6 +41,7 @@ from .football.football_db import (
     initialise_teams_cache,
 )
 from .football.router import football_router, wc_versioned_asset_response
+from .games.router import games_router
 from .markdown.router import markdown_router
 from .media.router import media_router
 from .toaster.router import toaster_router
@@ -399,6 +400,9 @@ app.include_router(cryptics_router)
 
 # Include the counter router (public)
 app.include_router(counter_router)
+
+# Games (logged-in only; guarded inside the router)
+app.include_router(games_router)
 
 # Unlisted standalone example; not linked from site navigation.
 app.include_router(toaster_router)
