@@ -19,11 +19,28 @@
 
 ## Browser Verification & Playwright MCP (Docker)
 - **Environment:** Playwright MCP runs locally on this Mac inside Docker (`http://localhost:8931/mcp`) and drives the **local test stack** at `http://127.0.0.1:8010` — never the live site.
-- **Auth (no passkeys in automation):** From a **fresh, unauthenticated** browser context, exchange the AI test token once for a normal session cookie via `POST /account/playwright/exchange/` with JSON body `{"token": "<value>"}` (same-origin fetch from a page on the test origin, e.g. `page.evaluate` with `credentials: 'same-origin'`). Success is `204` and sets the HttpOnly `token` cookie; from then on browse/click/submit like a signed-in user. Exchange while already authenticated returns `409`; invalid/expired/revoked tokens return `401`.
-  - **Key source:** read the token at test time from `website/secrets/ai-test-key.txt` (gitignored — `website/secrets/`). **Never print the key, paste it into chat/logs/screenshots, or write it into any tracked file (including this rules file).** Use `wst_<token_id>_…` fingerprints only when correlating with server logs.
+- **Auth (no passkeys in automation) — verified working 2026-12-30:** From a **fresh, unauthenticated** browser context, exchange the AI test token once for a normal session cookie via `POST /account/playwright/exchange/` with JSON body `{"token": "<value>"}` (same-origin `fetch` from a page on the test origin, with `credentials: 'same-origin'`). Success is `204` and sets the HttpOnly, Secure `token` cookie (`SameSite=Lax`, `path=/`); from then on browse/click/submit like a signed-in user. Exchange while already authenticated returns `409`; invalid/expired/revoked tokens return `401`.
+  - **Exact MCP procedure (do not improvise):** (1) Confirm the test stack is up and healthy, then start from a fresh context — a single tab on `about:blank` — and navigate to `http://127.0.0.1:8010/` first (the exchange must run same-origin from that page). (2) Read the token from `website/secrets/ai-test-key.txt` (gitignored — `website/secrets/`) with the file-reading tool. The Playwright MCP server runs in a Docker container on this Mac, so the browser/container **cannot read that host file itself** — the agent must pass the value as the second argument to `page.evaluate`. (3) Use **`browser_run_code_unsafe`**, not `browser_evaluate`: the latter takes only a `function` string and has no second-argument slot. The working shape is:
+    ```js
+    async (page) => {
+      const res = await page.evaluate(async (token) => {
+        const r = await fetch('/account/playwright/exchange/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token }),
+          credentials: 'same-origin',
+        });
+        if (!r.ok) throw new Error(`exchange failed: ${r.status}`);
+        return r.status;
+      }, '<token_value>');
+      return res; // expect 204
+    }
+    ```
+    (Optionally confirm afterwards via `page.context().cookies('http://127.0.0.1:8010')` that a `token` cookie with `httpOnly: true, secure: true` is present — report cookie flags only, never the cookie value.) (4) Verify with ordinary navigation: reload `/` and confirm the authenticated nav (e.g. Logout / Feeds / Chat present, no Login link), or load a neutral page such as `/webapps/` (200). Do **not** use `/account/notifications/`, `/account/users/`, or `/account/tokens/` as the proof — see scope note below.
+  - **Handling the secret — sole permitted exposure:** the token value may appear **only** as the second argument inside that single `browser_run_code_unsafe` call. Never print it in the final answer, paste it into chat, logs, screenshots, console output, or any tracked file (including this rules file), or interpolate it into a `browser_evaluate` function body / shell command. Everywhere else, use the `wst_<token_id>_…` fingerprint only.
   - **If the exchange fails (401/403/429), stop and ask Steve to refresh the key** — do not retry with guessed/altered values, mint a new token, or fall back to the live site.
-  - Token sessions are scope-limited (`tools`/`overseerr`/`ai`) and are blocked from user/token management (`/account/users/*`, `/account/tokens/*`) and system-notification management by design — a 404 there is expected, not a bug.
-  - If a test needs a fresh session, start a new context and re-exchange (the old session is rejected with `409`).
+  - Token sessions are scope-limited (`tools`/`overseerr`/`ai`) and are blocked from user/token management (`/account/users/*`, `/account/tokens/*`) and system-notification management by design — a 404 there is expected, not a bug. Note the authenticated nav may still *show* a Notifications link even though it 404s for token sessions; nav visibility is not proof of access.
+  - If a test needs a fresh session, start a new context (new tab from `about:blank`) and re-exchange — re-exchanging in the existing authenticated context is rejected with `409`, and a fresh context is required even if the old session has expired.
 - **When to use Playwright:** After making meaningful visual, layout, navigation, or interactive changes (HTML/CSS/JS/UI updates), verify with the Playwright MCP tools against the local stack. Skip browser checks for minor non-visual edits (e.g., comments, docs, pure refactoring). Prefer `curl`/unit tests for API-only changes.
 - **Keep context lean (local 30B model):**
   - Prefer `browser_snapshot` (accessibility tree) and console log checks for verifying DOM structure, links, headings, and interactive flows.
