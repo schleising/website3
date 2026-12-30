@@ -1,14 +1,15 @@
 import logging
 
-from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
+from fastapi import APIRouter, Request
+
+from .astronomy.router import astronomy_router
 from .converter.router import converter_router
-from .transcoder.router import transcoder_router
 from .logger.router import logger_router
 from .monitor.router import monitor_router
-from .astronomy.router import astronomy_router
+from .transcoder.router import transcoder_router
 
 # Set the base template location
 TEMPLATES = Jinja2Templates("/app/templates")

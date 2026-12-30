@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-from types import SimpleNamespace
 import unittest
+from types import SimpleNamespace
 
-from fastapi import HTTPException
 from starlette.requests import Request
 
+from fastapi import HTTPException
 from website.utils.system_notifications_access import (
     request_can_manage_system_notifications,
     require_system_notifications_access,

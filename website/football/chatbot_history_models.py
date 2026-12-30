@@ -1,26 +1,26 @@
 from __future__ import annotations
 
 from datetime import UTC, date, datetime, timedelta
-from enum import Enum
+from enum import StrEnum
 from typing import Any
 
 from pydantic import BaseModel, Field
 
 
-class FootballHistoryAction(str, Enum):
+class FootballHistoryAction(StrEnum):
     get_aggregate_stats = "get_aggregate_stats"
     get_head_to_head = "get_head_to_head"
     get_league_table = "get_league_table"
     get_match_results = "get_match_results"
 
 
-class FootballHistoryVenue(str, Enum):
+class FootballHistoryVenue(StrEnum):
     home = "home"
     away = "away"
     both = "both"
 
 
-class FootballHistoryMetric(str, Enum):
+class FootballHistoryMetric(StrEnum):
     goals_for = "goals_for"
     goals_against = "goals_against"
     goal_difference = "goal_difference"
@@ -31,14 +31,14 @@ class FootballHistoryMetric(str, Enum):
     matches_played = "matches_played"
 
 
-class FootballHistoryGroupBy(str, Enum):
+class FootballHistoryGroupBy(StrEnum):
     team = "team"
     season = "season"
     competition = "competition"
     manager = "manager"
 
 
-class FootballHistorySortOrder(str, Enum):
+class FootballHistorySortOrder(StrEnum):
     asc = "asc"
     desc = "desc"
 
@@ -87,7 +87,7 @@ class FootballHistoryRequestEnvelope(BaseModel):
     request: FootballHistoryRequestModel
 
 
-class FootballHistoryStatus(str, Enum):
+class FootballHistoryStatus(StrEnum):
     success = "success"
     error = "error"
     no_data = "no_data"

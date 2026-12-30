@@ -1,15 +1,14 @@
 from __future__ import annotations
 
-from functools import lru_cache
 import hashlib
 import ipaddress
 import socket
-from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 import xml.etree.ElementTree as ET
+from functools import lru_cache
+from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
 from defusedxml import ElementTree as DefusedElementTree
 from defusedxml.common import DefusedXmlException
-
 
 LOCAL_HOSTNAMES = {
     "localhost",

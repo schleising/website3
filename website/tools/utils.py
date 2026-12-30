@@ -1,8 +1,5 @@
-from datetime import datetime, UTC
-import logging
+from datetime import UTC, datetime
 
-from fastapi import HTTPException, status
-from starlette.requests import HTTPConnection
 
 def calculate_time_remaining(start_time: datetime | None, progress: float) -> str:
     """Calculate the time remaining for a conversion.

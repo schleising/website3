@@ -1,29 +1,23 @@
-from datetime import UTC, datetime, timedelta
 import logging
-from typing import Any, Dict, Optional, cast
-
-from fastapi import Depends, Request, status
-from fastapi.responses import JSONResponse
-from starlette.requests import HTTPConnection
-
-from fastapi.security import OAuth2
-from fastapi.openapi.models import OAuthFlows as OAuthFlowsModel
-
-from starlette.responses import RedirectResponse
-
-from pymongo.errors import DuplicateKeyError
-
-from jose import JWTError, jwt
+from datetime import UTC, datetime, timedelta
+from typing import Any, cast
 
 import bcrypt
-
+from fastapi.openapi.models import OAuthFlows as OAuthFlowsModel
+from fastapi.responses import JSONResponse
+from fastapi.security import OAuth2
+from jose import JWTError, jwt
 from pydantic import BaseModel
+from pymongo.errors import DuplicateKeyError
+from starlette.requests import HTTPConnection
+from starlette.responses import RedirectResponse
 
-from .user_model import User, UserInDB
+from fastapi import Depends, Request, status
+
 from ..utils.cookie_policy import cookie_domain_for_request
-
 from . import user_collection
 from .access_tokens import effective_session_scopes, get_access_token_by_id
+from .user_model import User, UserInDB
 
 # to get a string like this run:
 # openssl rand -hex 32
@@ -51,9 +45,9 @@ class CookieOAuth2PasswordBearer(OAuth2):
     def __init__(
         self,
         tokenUrl: str,
-        scheme_name: Optional[str] = None,
-        scopes: Optional[Dict[str, str]] = None,
-        description: Optional[str] = None,
+        scheme_name: str | None = None,
+        scopes: dict[str, str] | None = None,
+        description: str | None = None,
         auto_error: bool = True,
     ):
         if not scopes:
@@ -68,7 +62,7 @@ class CookieOAuth2PasswordBearer(OAuth2):
             auto_error=auto_error,
         )
 
-    async def __call__(self, request: HTTPConnection) -> Optional[str]:
+    async def __call__(self, request: HTTPConnection) -> str | None:
         logging.debug(f"CookieOAuth2PasswordBearer: {request}")
         scheme = "bearer"
         param = request.cookies.get("token")
@@ -76,8 +70,7 @@ class CookieOAuth2PasswordBearer(OAuth2):
         if param is None or scheme.lower() != "bearer":
             if self.auto_error:
                 return None
-            else:
-                return None
+            return None
         return param
 
 
@@ -106,12 +99,10 @@ async def get_user_in_db(username: str) -> UserInDB | None:
         if dbuser is not None:
             # If the user exists, return it with the hashed password
             return UserInDB.model_validate(dbuser)
-        else:
-            # If the user does not exist return None
-            return None
-    else:
-        # If the collectiion does not exist, return None
+        # If the user does not exist return None
         return None
+    # If the collectiion does not exist, return None
+    return None
 
 
 async def get_user(username: str) -> User | None:
@@ -122,12 +113,10 @@ async def get_user(username: str) -> User | None:
         if dbuser is not None:
             # If the user exists, return it without the hashed password
             return User.model_validate(dbuser)
-        else:
-            # If the user does not exist return None
-            return None
-    else:
-        # If the collectiion does not exist, return None
+        # If the user does not exist return None
         return None
+    # If the collectiion does not exist, return None
+    return None
 
 
 async def authenticate_user(username: str, password: str) -> User | None:
@@ -137,12 +126,11 @@ async def authenticate_user(username: str, password: str) -> User | None:
     if user is None:
         # Return None if the user is not found
         return None
-    elif not verify_password(password, user.hashed_password):
+    if not verify_password(password, user.hashed_password):
         # Return None if the password is not verified
         return None
-    else:
-        # Return the valid User without the hashed password
-        return User.model_validate(user)
+    # Return the valid User without the hashed password
+    return User.model_validate(user)
 
 
 def is_user_passkey_enrolled(user: User | UserInDB | None) -> bool:
@@ -169,19 +157,13 @@ def create_access_token(data: dict, expires_delta: timedelta | None = None):
     to_encode = data.copy()
 
     # Set the expiry time to the requested time or 15 minutes if it is not set
-    if expires_delta:
-        expire = datetime.now(tz=UTC) + expires_delta
-    else:
-        expire = datetime.now(tz=UTC) + timedelta(minutes=15)
+    expire = datetime.now(tz=UTC) + (expires_delta or timedelta(minutes=15))
 
     # Add this to the data to be encoded
     to_encode.update({"exp": expire})
 
-    # Encode the JSON Web Token
-    encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
-
     # Return the token
-    return encoded_jwt
+    return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
 
 
 async def get_current_user(
@@ -214,9 +196,8 @@ async def get_current_user(
         # If the username is not present return None
         if token_data.username is None:
             return None
-        else:
-            # Get the user from the database
-            user = await get_user(username=token_data.username)
+        # Get the user from the database
+        user = await get_user(username=token_data.username)
 
         # If the user does not exist return None
         if user is None:
@@ -255,9 +236,8 @@ async def get_current_user(
 
         # Return the user
         return user
-    else:
-        # Return None if there is no Token
-        return None
+    # Return None if there is no Token
+    return None
 
 
 async def get_current_active_user(
@@ -309,12 +289,10 @@ async def create_new_user(
         if user is not None:
             # Return the user
             return user
-        else:
-            # Return None
-            return None
-    else:
         # Return None
         return None
+    # Return None
+    return None
 
 
 def _resolve_target_url(url: str) -> str:

@@ -1,7 +1,6 @@
 from datetime import UTC, datetime
-from typing import Optional
-from fastapi.param_functions import Form
 
+from fastapi.param_functions import Form
 from pydantic import BaseModel, Field
 
 
@@ -15,7 +14,7 @@ class PasskeyCredential(BaseModel):
     sign_count: int = 0
     transports: list[str] = Field(default_factory=list)
     created_at: datetime = Field(default_factory=_utc_now)
-    last_used_at: Optional[datetime] = None
+    last_used_at: datetime | None = None
     revoked: bool = False
 
 # Class for the user
@@ -27,14 +26,14 @@ class User(BaseModel):
     can_use_tools: bool = False
     can_use_overseerr: bool = False
     ai_available: bool = False
-    token_expiry: Optional[int] = 60 * 60 * 24 * 3
-    user_handle_b64url: Optional[str] = None
+    token_expiry: int | None = 60 * 60 * 24 * 3
+    user_handle_b64url: str | None = None
     passkey_credentials: list[PasskeyCredential] = Field(default_factory=list)
 
 # The class as stored in the database with added salted and hashed password
 class UserInDB(User):
     # Legacy accounts may still carry a password hash until migration completes.
-    hashed_password: Optional[str] = None
+    hashed_password: str | None = None
 
 class CreateUserForm:
     def __init__(

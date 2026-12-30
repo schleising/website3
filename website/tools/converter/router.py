@@ -6,23 +6,12 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import unquote
 
-from fastapi import APIRouter, Request, Response, WebSocket, WebSocketDisconnect, status
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.templating import Jinja2Templates
-
 from pymongo.errors import DuplicateKeyError
 
-from .database.database import DatabaseTools
-from .messages.messages import (
-    ConvertingFilesMessage,
-    ConvertingFileData,
-    ConvertedFilesMessage,
-    CoverArtUpdatedData,
-    FilesToConvertMessage,
-    StatisticsMessage,
-    MessageTypes,
-    Message,
-)
+from fastapi import APIRouter, Request, Response, WebSocket, WebSocketDisconnect, status
+
 from ..utils import calculate_time_remaining
 from .cover_art_runtime import (
     PLACEHOLDER_ART_URL,
@@ -30,8 +19,18 @@ from .cover_art_runtime import (
     resolve_art_for_display_many,
     serve_cached_poster,
 )
-
 from .database import push_collection
+from .database.database import DatabaseTools
+from .messages.messages import (
+    ConvertedFilesMessage,
+    ConvertingFileData,
+    ConvertingFilesMessage,
+    CoverArtUpdatedData,
+    FilesToConvertMessage,
+    Message,
+    MessageTypes,
+    StatisticsMessage,
+)
 
 # Initialise the database
 database_tools = DatabaseTools()
@@ -94,11 +93,7 @@ def _remember_cover_art_refresh(task: asyncio.Task[None]) -> None:
 def _as_str_dict(value: object) -> dict[str, Any]:
     if not isinstance(value, dict):
         return {}
-    result: dict[str, Any] = {}
-    for key, item in value.items():
-        if isinstance(key, str):
-            result[key] = item
-    return result
+    return {key: item for key, item in value.items() if isinstance(key, str)}
 
 
 def _text_field(payload: Mapping[str, Any], key: str) -> str:
@@ -120,12 +115,9 @@ def _cover_art_refresh_target_ok(cache_key: str, filename: str) -> bool:
         return False
     if any(character.isspace() for character in cache_key):
         return False
-    if any(token in filename for token in ("/", "\\", "\x00")) or filename in {
-        ".",
-        "..",
-    }:
-        return False
-    return True
+    return not (
+        any(token in filename for token in ("/", "\\", "\x00")) or filename in {".", ".."}
+    )
 
 
 async def _cover_art_refresh_result(

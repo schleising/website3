@@ -5,11 +5,14 @@ from unittest.mock import patch
 
 from markdown import markdown
 
+from website.utils.markdown_preview import (
+    build_markdown_preview,
+    extract_first_mermaid_preview,
+)
 from website.utils.mermaid import (
     MermaidExtension,
     disable_mermaid_autorun_markup,
 )
-from website.utils.markdown_preview import build_markdown_preview, extract_first_mermaid_preview
 
 
 class BlogPreviewTests(unittest.TestCase):

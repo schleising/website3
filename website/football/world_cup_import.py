@@ -100,11 +100,11 @@ def _team_from_name(name: str, registry: dict[str, dict[str, object]]) -> Team:
 def _parse_openfootball_datetime(date_value: str, time_value: str | None) -> datetime:
     if time_value:
         time_part = time_value.strip().split()[0]
-        local = datetime.strptime(
+        # Naive intermediate is immediately zoned to UTC below.
+        return datetime.strptime(  # noqa: DTZ007
             f"{date_value} {time_part}",
             "%Y-%m-%d %H:%M",
-        )
-        return local.replace(tzinfo=UTC)
+        ).replace(tzinfo=UTC)
     return datetime.strptime(date_value, "%Y-%m-%d").replace(
         hour=12,
         minute=0,

@@ -1,21 +1,22 @@
 import asyncio
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
+
+from fastapi import APIRouter, Request
 
 from . import heating_changes_collection, sensor_data_collection
 from .models import (
     HeatingChange,
-    SensorDataPoints,
+    HeatingSeries,
     SensorData,
     SensorDataMessage,
-    TimeseriesDataPoint,
+    SensorDataPoints,
     TimeseriesData,
+    TimeseriesDataPoint,
     TimeseriesDataResponse,
-    HeatingSeries,
     build_heating_series,
     select_heating_changes,
 )
@@ -79,11 +80,11 @@ async def get_data() -> SensorDataPoints:
         latest_data.sort(key=lambda x: x.device_name)
 
         # Create a message for each data point
-        latest_data_messages = SensorDataPoints(
+        return SensorDataPoints(
             data=[
                 SensorDataMessage(
                     device_name=data.device_name,
-                    timestamp=data.timestamp.astimezone(timezone.utc),
+                    timestamp=data.timestamp.astimezone(UTC),
                     online=data.online,
                     temperature=data.temperature,
                     humidity=data.humidity,
@@ -93,10 +94,7 @@ async def get_data() -> SensorDataPoints:
             ]
         )
 
-        # Return the data
-        return latest_data_messages
-    else:
-        return SensorDataPoints(data=[])
+    return SensorDataPoints(data=[])
 
 
 async def _timeseries_for_device(
@@ -118,7 +116,7 @@ async def _timeseries_for_device(
         device_id=device_name.lower().replace(" ", "-"),
         data=[
             TimeseriesDataPoint(
-                timestamp=item.timestamp.astimezone(timezone.utc).isoformat(),
+                timestamp=item.timestamp.astimezone(UTC).isoformat(),
                 temp=item.temperature,
                 humidity=item.humidity,
             )
@@ -184,7 +182,7 @@ def _naive_utc(value: datetime) -> datetime:
     """Match heating_changes, which stores naive UTC timestamps."""
     if value.tzinfo is None:
         return value
-    return value.astimezone(timezone.utc).replace(tzinfo=None)
+    return value.astimezone(UTC).replace(tzinfo=None)
 
 
 # Endpoint to get the timeseries data.
@@ -218,7 +216,9 @@ async def timeseries(after: datetime | None = None) -> TimeseriesDataResponse:
     # previous period, can be filtered in the browser. `after` returns only
     # points newer than the chart already holds. Heating stays a 14-day read:
     # the series is small, and the row before the window clips the first band.
-    window_start = datetime.now() - timedelta(days=14)
+    # sensor_data / heating_changes store naive UTC timestamps, so keep the
+    # window naive UTC (explicitly converted from aware UTC) for comparisons.
+    window_start = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=14)
     since = window_start
     newer_than = False
     if after is not None:

@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-from types import SimpleNamespace
 import unittest
+from types import SimpleNamespace
 
-from fastapi import HTTPException
 from starlette.requests import Request
 
-from website.media.access import require_media_access, request_can_use_media
+from fastapi import HTTPException
+from website.media.access import request_can_use_media, require_media_access
 
 
 class MediaAccessTests(unittest.TestCase):

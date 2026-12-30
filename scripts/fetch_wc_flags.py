@@ -111,8 +111,9 @@ def _audit_existing(flag_registry: dict[str, dict[str, str]]) -> list[str]:
         for path in CREST_DIR.glob("*.svg")
         if path.stem.isdigit() and path.stem not in flag_registry
     )
-    for orphan_id in orphan_ids:
-        issues.append(f"orphan file: {orphan_id}.svg (not in wc_flag_registry.json)")
+    issues.extend(
+        f"orphan file: {orphan_id}.svg (not in wc_flag_registry.json)" for orphan_id in orphan_ids
+    )
     return issues
 
 

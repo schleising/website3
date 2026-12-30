@@ -1,9 +1,16 @@
 from datetime import datetime
-from enum import Enum
+from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    AliasChoices,
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
 
 from .world_cup_utils import WC_CREST_UNKNOWN_URL, resolve_world_cup_crest_url
 
@@ -62,7 +69,7 @@ def _normalise_optional_client_id(value) -> str | None:
     return candidate if candidate != "" else None
 
 
-class ShortName(str, Enum):
+class ShortName(StrEnum):
     accrington_fc = "Accrington F.C."
     arsenal = "Arsenal"
     aston_villa = "Aston Villa"
@@ -141,7 +148,7 @@ class ShortName(str, Enum):
                 return self.value
 
 
-class MatchStatus(str, Enum):
+class MatchStatus(StrEnum):
     scheduled = "SCHEDULED"
     timed = "TIMED"
     in_play = "IN_PLAY"
@@ -192,24 +199,15 @@ class MatchStatus(str, Enum):
 
     @property
     def is_halftime(self) -> bool:
-        if self == MatchStatus.paused:
-            return True
-        else:
-            return False
+        return self == MatchStatus.paused
 
     @property
     def has_finished(self) -> bool:
-        if self == MatchStatus.finished:
-            return True
-        else:
-            return False
+        return self == MatchStatus.finished
 
     @property
     def is_live(self) -> bool:
-        if self in [MatchStatus.in_play, MatchStatus.paused]:
-            return True
-        else:
-            return False
+        return self in (MatchStatus.in_play, MatchStatus.paused)
 
 
 class Filters(BaseModel):
@@ -423,21 +421,17 @@ class Match(BaseModel):
             if self.home_team.short_name == team_name:
                 if self.score.full_time.home > self.score.full_time.away:
                     return 3
-                elif self.score.full_time.home == self.score.full_time.away:
+                if self.score.full_time.home == self.score.full_time.away:
                     return 1
-                else:
-                    return 0
-            elif self.away_team.short_name == team_name:
+                return 0
+            if self.away_team.short_name == team_name:
                 if self.score.full_time.away > self.score.full_time.home:
                     return 3
-                elif self.score.full_time.away == self.score.full_time.home:
+                if self.score.full_time.away == self.score.full_time.home:
                     return 1
-                else:
-                    return 0
-            else:
-                return None
-        else:
+                return 0
             return None
+        return None
 
 
 class Matches(BaseModel):

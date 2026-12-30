@@ -153,8 +153,14 @@ async def _generate_title(chat: ChatDocument) -> None:
         try:
             raw = await _complete(
                 [
-                    {"role": "system", "content": "Reply with a short chat title (max 8 words). No quotes, no punctuation at the end."},
-                    {"role": "user", "content": f"User: {first_user.content}\nAssistant: {first_assistant.content[:1000]}"},
+                    {
+                        "role": "system",
+                        "content": "Reply with a short chat title (max 8 words). No quotes, no punctuation at the end.",
+                    },
+                    {
+                        "role": "user",
+                        "content": f"User: {first_user.content}\nAssistant: {first_assistant.content[:1000]}",
+                    },
                 ],
                 max_tokens=32,
                 temperature=0.3,
@@ -291,7 +297,8 @@ async def _maybe_update_profile(chat: ChatDocument) -> None:
                     {
                         "role": "user",
                         "content": (
-                            f"Existing profile:\n{profile.profile_text if profile and profile.profile_text else '(none yet)'}\n\n"
+                            f"Existing profile:\n"
+                            f"{profile.profile_text if profile and profile.profile_text else '(none yet)'}\n\n"
                             f"New evidence:\n{prompt}"
                         ),
                     },

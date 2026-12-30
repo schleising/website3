@@ -5,9 +5,19 @@ from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
-from fastapi.responses import FileResponse, HTMLResponse, Response, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
+
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Request,
+    UploadFile,
+    status,
+)
 
 from ..account.csrf import validate_csrf
 from .feed_db import (
@@ -20,14 +30,14 @@ from .feed_db import (
     get_feed_admin_context,
     get_feed_reader_context,
     get_feed_settings_context,
-    get_sidebar_feed_groups_for_reader,
     get_feed_stats,
     get_feed_stats_context,
     get_reader_live_sync,
+    get_sidebar_feed_groups_for_reader,
     get_sidebar_meta_for_reader,
     get_subscription_source_metadata,
-    list_feed_admin_rows,
     import_opml,
+    list_feed_admin_rows,
     mark_article_opened,
     mark_article_read,
     mark_article_saved,
@@ -43,8 +53,8 @@ from .feed_db import (
     validate_feed_url,
 )
 from .models import (
-    FeedAdminFeedRow,
     FeedAdminFeedListResponse,
+    FeedAdminFeedRow,
     FeedAdminUpdatesDisabledRequest,
     FeedAdminUpdatesDisabledResponse,
     FeedArticleListResponse,

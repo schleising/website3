@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 import logging
+import re
+import xml.etree.ElementTree as ET
 from datetime import UTC, datetime, timedelta
 from html import unescape
-import re
 from typing import Any, Literal, NamedTuple, cast
-import xml.etree.ElementTree as ET
 from urllib.parse import urljoin, urlparse, urlunparse
 
 import aiohttp
@@ -16,15 +16,15 @@ from pymongo import ASCENDING, DESCENDING
 from pymongo.errors import DuplicateKeyError
 
 from ..utils.html_sanitizer import sanitize_html
-from . import feed_utils
-from .feed_summary_images import strip_duplicate_summary_image
 from . import (
     feed_articles_collection,
     feed_categories_collection,
     feed_sources_collection,
+    feed_utils,
     user_article_states_collection,
     user_feed_subscriptions_collection,
 )
+from .feed_summary_images import strip_duplicate_summary_image
 from .models import (
     FeedArticleCard,
     FeedArticleListResponse,
@@ -42,7 +42,6 @@ from .models import (
     FeedStatsResponse,
     FeedStatsRow,
 )
-
 
 READ_VISIBILITY_WINDOW = timedelta(minutes=2)
 RECENTLY_READ_WINDOW = timedelta(days=7)
@@ -429,10 +428,7 @@ def format_datetime_utc_iso(value: Any) -> str:
     if not isinstance(value, datetime):
         return ""
 
-    if value.tzinfo is None:
-        normalized = value.replace(tzinfo=UTC)
-    else:
-        normalized = value.astimezone(UTC)
+    normalized = value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
 
     return normalized.isoformat().replace("+00:00", "Z")
 
@@ -2824,9 +2820,11 @@ async def list_recently_read_cards(
 
         additional_and_filters = search_filter.get("$and")
         if isinstance(additional_and_filters, list):
-            for component_filter in additional_and_filters:
-                if isinstance(component_filter, dict):
-                    lookup_pipeline.append({"$match": component_filter})
+            lookup_pipeline.extend(
+                {"$match": component_filter}
+                for component_filter in additional_and_filters
+                if isinstance(component_filter, dict)
+            )
     else:
         lookup_pipeline = [
             {"$match": {"$expr": {"$eq": ["$_id", "$$article_id"]}}},
@@ -3000,9 +2998,11 @@ async def list_saved_cards(
 
         additional_and_filters = search_filter.get("$and")
         if isinstance(additional_and_filters, list):
-            for component_filter in additional_and_filters:
-                if isinstance(component_filter, dict):
-                    lookup_pipeline.append({"$match": component_filter})
+            lookup_pipeline.extend(
+                {"$match": component_filter}
+                for component_filter in additional_and_filters
+                if isinstance(component_filter, dict)
+            )
     else:
         lookup_pipeline = [
             {"$match": {"$expr": {"$eq": ["$_id", "$$article_id"]}}},

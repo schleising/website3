@@ -4,11 +4,12 @@ import csv
 import json
 import re
 import unicodedata
-from datetime import date, datetime, timedelta, timezone
+from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import UTC, date, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
 
 if TYPE_CHECKING:
@@ -38,7 +39,7 @@ WC_TOURNAMENT_TZ = ZoneInfo("America/Los_Angeles")
 
 
 def wc_tournament_today(*, now: datetime | None = None) -> date:
-    current = now or datetime.now(timezone.utc)
+    current = now or datetime.now(UTC)
     return current.astimezone(WC_TOURNAMENT_TZ).date()
 
 
@@ -49,7 +50,7 @@ def wc_tournament_day_start_utc(day: date | None = None) -> datetime:
         tournament_day.month,
         tournament_day.day,
         tzinfo=WC_TOURNAMENT_TZ,
-    ).astimezone(timezone.utc)
+    ).astimezone(UTC)
 
 
 def wc_tournament_day_end_utc(day: date | None = None) -> datetime:
@@ -58,16 +59,16 @@ def wc_tournament_day_end_utc(day: date | None = None) -> datetime:
     return next_day_start - timedelta(microseconds=1)
 
 
-def match_on_wc_tournament_day(match: "Match", day: date | None = None) -> bool:
+def match_on_wc_tournament_day(match: Match, day: date | None = None) -> bool:
     tournament_day = day or wc_tournament_today()
     kickoff = match.utc_date
     if kickoff.tzinfo is None:
-        kickoff = kickoff.replace(tzinfo=timezone.utc)
+        kickoff = kickoff.replace(tzinfo=UTC)
     return kickoff.astimezone(WC_TOURNAMENT_TZ).date() == tournament_day
 
 
 def next_wc_tournament_midnight_utc(*, now: datetime | None = None) -> datetime:
-    current = now or datetime.now(timezone.utc)
+    current = now or datetime.now(UTC)
     local_now = current.astimezone(WC_TOURNAMENT_TZ)
     next_midnight_local = datetime(
         local_now.year,
@@ -75,7 +76,7 @@ def next_wc_tournament_midnight_utc(*, now: datetime | None = None) -> datetime:
         local_now.day,
         tzinfo=WC_TOURNAMENT_TZ,
     ) + timedelta(days=1)
-    return next_midnight_local.astimezone(timezone.utc)
+    return next_midnight_local.astimezone(UTC)
 WC_CREST_UNKNOWN_URL = "/images/football/crests/unknown_team.svg"
 WC_CREST_STATIC_DIR = (
     Path(__file__).resolve().parents[1] / "static" / "images" / "football" / "crests" / "wc"
@@ -245,7 +246,8 @@ def standings_rules_visitor_lines(edition: str) -> list[str]:
         return [
             points_rule,
             "Teams are ranked by points, then goal average (goals scored divided by goals conceded).",
-            "When two teams tied for the last qualifying place, a play-off decided who advanced — the play-off winner is listed above the loser, even if they had the worse goal average.",
+            "When two teams tied for the last qualifying place, a play-off decided who advanced "
+            "— the play-off winner is listed above the loser, even if they had the worse goal average.",
             "Q marks a direct qualifier. P marks a team that played in a group play-off.",
         ]
 
@@ -261,7 +263,8 @@ def standings_rules_visitor_lines(edition: str) -> list[str]:
         if edition_had_group_playoffs(edition):
             lines.extend(
                 [
-                    "When two teams tied for the last qualifying place, a play-off decided who advanced — the play-off winner is listed above the loser.",
+                    "When two teams tied for the last qualifying place, a play-off decided who "
+                    "advanced — the play-off winner is listed above the loser.",
                     "Q marks a direct qualifier. P marks a team that played in a group play-off.",
                 ]
             )
@@ -355,9 +358,7 @@ def edition_summary_rules_sections(edition: str) -> list[dict[str, str | list[st
                 "Top two from each group and the eight best third-placed teams "
                 "advanced to the Round of 32."
             )
-        elif year >= 1998:
-            format_lines.append("Top two from each group advanced to the knockout stage.")
-        elif year >= 1986:
+        elif year >= 1998 or year >= 1986:
             format_lines.append("Top two from each group advanced to the knockout stage.")
         elif edition_had_group_playoffs(edition):
             format_lines.append(
@@ -445,9 +446,9 @@ def group_playoff_slug_from_round(round_name: str) -> str | None:
 
 
 def _find_legacy_group_playoff_match(
-    matches: list["Match"],
-    table: list["TableItem"],
-) -> "Match | None":
+    matches: list[Match],
+    table: list[TableItem],
+) -> Match | None:
     """Older imports stored group playoffs as LAST_16 without a group field."""
     group_team_ids = {
         row.team.id for row in table if row.team.id is not None
@@ -466,11 +467,11 @@ def _find_legacy_group_playoff_match(
 
 
 def find_group_playoff_match(
-    matches: list["Match"],
+    matches: list[Match],
     group_slug: str,
     *,
-    table: list["TableItem"] | None = None,
-) -> "Match | None":
+    table: list[TableItem] | None = None,
+) -> Match | None:
     slug = normalise_group_slug(group_slug)
     group_enum = group_slug_to_enum(slug)
     playoffs = [
@@ -491,7 +492,7 @@ def edition_in_group_playoff_era(edition: str) -> bool:
     return 1930 <= year <= 1958
 
 
-def playoff_participant_team_ids(playoff_match: "Match | None") -> set[int]:
+def playoff_participant_team_ids(playoff_match: Match | None) -> set[int]:
     if playoff_match is None:
         return set()
 
@@ -502,7 +503,7 @@ def playoff_participant_team_ids(playoff_match: "Match | None") -> set[int]:
     return team_ids
 
 
-def build_group_team_ids_by_slug(matches: list["Match"]) -> dict[str, set[int]]:
+def build_group_team_ids_by_slug(matches: list[Match]) -> dict[str, set[int]]:
     group_team_ids: dict[str, set[int]] = {}
 
     for match in matches:
@@ -518,7 +519,7 @@ def build_group_team_ids_by_slug(matches: list["Match"]) -> dict[str, set[int]]:
 
 
 def is_legacy_group_playoff_match(
-    match: "Match",
+    match: Match,
     group_team_ids_by_slug: dict[str, set[int]],
 ) -> bool:
     if match.stage != "LAST_16":
@@ -529,17 +530,14 @@ def is_legacy_group_playoff_match(
     if home_id is None or away_id is None:
         return False
 
-    for team_ids in group_team_ids_by_slug.values():
-        if home_id in team_ids and away_id in team_ids:
-            return True
-    return False
+    return any(home_id in team_ids and away_id in team_ids for team_ids in group_team_ids_by_slug.values())
 
 
 def filter_group_playoffs_from_knockout_matches(
     edition: str,
-    matches: list["Match"],
-    all_matches: list["Match"],
-) -> list["Match"]:
+    matches: list[Match],
+    all_matches: list[Match],
+) -> list[Match]:
     if not edition_in_group_playoff_era(edition):
         return matches
 
@@ -552,8 +550,8 @@ def filter_group_playoffs_from_knockout_matches(
 
 
 def knockout_qualifier_team_ids_from_group(
-    table: list["TableItem"],
-    playoff_match: "Match | None",
+    table: list[TableItem],
+    playoff_match: Match | None,
     *,
     qualification_spots: int = 2,
 ) -> set[int]:
@@ -581,10 +579,10 @@ def knockout_qualifier_team_ids_from_group(
 
 def list_group_playoff_matches_for_edition(
     edition: str,
-    matches: list["Match"],
-) -> list[tuple[str, "Match"]]:
+    matches: list[Match],
+) -> list[tuple[str, Match]]:
     group_order = group_order_for_edition(edition)
-    playoffs_by_slug: dict[str, "Match"] = {}
+    playoffs_by_slug: dict[str, Match] = {}
     group_team_ids_by_slug = build_group_team_ids_by_slug(matches)
 
     for match in matches:
@@ -627,7 +625,7 @@ def _goal_average_sort_components(goals_for: int, goals_against: int) -> tuple[i
     return (1, -(goals_for / goals_against), -goals_for)
 
 
-def _sort_rows_by_goal_average(rows: list["TableItem"]) -> list["TableItem"]:
+def _sort_rows_by_goal_average(rows: list[TableItem]) -> list[TableItem]:
     return sorted(
         rows,
         key=lambda row: _goal_average_sort_components(row.goals_for, row.goals_against)
@@ -635,14 +633,14 @@ def _sort_rows_by_goal_average(rows: list["TableItem"]) -> list["TableItem"]:
     )
 
 
-def _sort_rows_by_goals_for(rows: list["TableItem"]) -> list["TableItem"]:
+def _sort_rows_by_goals_for(rows: list[TableItem]) -> list[TableItem]:
     return sorted(
         rows,
         key=lambda row: (-row.goals_for, row.team.display_name.casefold()),
     )
 
 
-def _playoff_total_goals(match: "Match") -> tuple[int, int] | None:
+def _playoff_total_goals(match: Match) -> tuple[int, int] | None:
     home_ft = match.score.full_time.home
     away_ft = match.score.full_time.away
     if home_ft is None or away_ft is None:
@@ -657,7 +655,7 @@ def _playoff_total_goals(match: "Match") -> tuple[int, int] | None:
     return home_total, away_total
 
 
-def _playoff_winner_team_id(match: "Match") -> int | None:
+def _playoff_winner_team_id(match: Match) -> int | None:
     totals = _playoff_total_goals(match)
     if totals is None:
         return None
@@ -671,11 +669,11 @@ def _playoff_winner_team_id(match: "Match") -> int | None:
 
 
 def _order_playoff_tie(
-    rows: list["TableItem"],
-    playoff_match: "Match | None",
+    rows: list[TableItem],
+    playoff_match: Match | None,
     *,
-    fallback_sort: Callable[[list["TableItem"]], list["TableItem"]],
-) -> list["TableItem"]:
+    fallback_sort: Callable[[list[TableItem]], list[TableItem]],
+) -> list[TableItem]:
     if playoff_match is None or len(rows) != 2:
         return fallback_sort(rows)
 
@@ -695,14 +693,14 @@ def _order_playoff_tie(
 
 
 def _resolve_points_tier_with_playoff(
-    rows: list["TableItem"],
+    rows: list[TableItem],
     *,
     start_position: int,
     teams_above: int,
-    playoff_match: "Match | None",
-    default_sort: Callable[[list["TableItem"]], list["TableItem"]],
-    playoff_draw_fallback: Callable[[list["TableItem"]], list["TableItem"]],
-) -> list["TableItem"]:
+    playoff_match: Match | None,
+    default_sort: Callable[[list[TableItem]], list[TableItem]],
+    playoff_draw_fallback: Callable[[list[TableItem]], list[TableItem]],
+) -> list[TableItem]:
     if len(rows) <= 1:
         return rows
 
@@ -717,19 +715,19 @@ def _resolve_points_tier_with_playoff(
 
 
 def _sort_group_table_rows_by_points_tiers(
-    table: list["TableItem"],
+    table: list[TableItem],
     edition: str,
-    playoff_match: "Match | None",
+    playoff_match: Match | None,
     *,
-    default_sort: Callable[[list["TableItem"]], list["TableItem"]],
-    playoff_draw_fallback: Callable[[list["TableItem"]], list["TableItem"]],
-) -> list["TableItem"]:
-    tiers_by_points: dict[int, list["TableItem"]] = {}
+    default_sort: Callable[[list[TableItem]], list[TableItem]],
+    playoff_draw_fallback: Callable[[list[TableItem]], list[TableItem]],
+) -> list[TableItem]:
+    tiers_by_points: dict[int, list[TableItem]] = {}
     for row in table:
         points = compute_group_table_points(row.won, row.draw, edition)
         tiers_by_points.setdefault(points, []).append(row)
 
-    ordered_rows: list["TableItem"] = []
+    ordered_rows: list[TableItem] = []
     position = 1
     teams_above = 0
 
@@ -752,9 +750,9 @@ def _sort_group_table_rows_by_points_tiers(
 
 
 def _sort_group_table_rows_1958(
-    table: list["TableItem"],
-    playoff_match: "Match | None",
-) -> list["TableItem"]:
+    table: list[TableItem],
+    playoff_match: Match | None,
+) -> list[TableItem]:
     return _sort_group_table_rows_by_points_tiers(
         table,
         "1958",
@@ -765,10 +763,10 @@ def _sort_group_table_rows_1958(
 
 
 def _sort_group_table_rows_playoff_era(
-    table: list["TableItem"],
+    table: list[TableItem],
     edition: str,
-    playoff_match: "Match | None",
-) -> list["TableItem"]:
+    playoff_match: Match | None,
+) -> list[TableItem]:
     return _sort_group_table_rows_by_points_tiers(
         table,
         edition,
@@ -791,7 +789,7 @@ def _empty_head_to_head_stats() -> _HeadToHeadStats:
 
 def compute_head_to_head_stats(
     team_ids: set[int],
-    matches: list["Match"],
+    matches: list[Match],
     *,
     group_slug: str | None = None,
     edition: str = WC_CURRENT_EDITION,
@@ -856,14 +854,14 @@ def compute_head_to_head_stats(
 
 def _unfinished_head_to_head_matches(
     team_ids: set[int],
-    matches: list["Match"],
+    matches: list[Match],
     *,
     group_slug: str,
-) -> list["Match"]:
+) -> list[Match]:
     from .models import MatchStatus
 
     group_enum = group_slug_to_enum(group_slug)
-    unfinished: list["Match"] = []
+    unfinished: list[Match] = []
     for match in matches:
         if match.stage != WC_GROUP_STAGE or match.group != group_enum:
             continue
@@ -913,7 +911,7 @@ def _apply_head_to_head_match_result(
 def project_head_to_head_stats(
     team_id: int,
     team_ids: set[int],
-    matches: list["Match"],
+    matches: list[Match],
     *,
     group_slug: str,
     edition: str = WC_CURRENT_EDITION,
@@ -1005,7 +1003,7 @@ def h2h_only_outranks(
 
 
 def _head_to_head_sort_key(
-    row: "TableItem",
+    row: TableItem,
     h2h_stats: dict[int, _HeadToHeadStats],
 ) -> tuple[int | str, ...]:
     team_id = row.team.id
@@ -1025,12 +1023,12 @@ def _head_to_head_sort_key(
 
 
 def _sort_2026_points_tier(
-    rows: list["TableItem"],
-    matches: list["Match"],
+    rows: list[TableItem],
+    matches: list[Match],
     *,
     group_slug: str,
     edition: str,
-) -> list["TableItem"]:
+) -> list[TableItem]:
     if len(rows) <= 1:
         return rows
 
@@ -1045,18 +1043,18 @@ def _sort_2026_points_tier(
 
 
 def _sort_group_table_rows_2026(
-    table: list["TableItem"],
+    table: list[TableItem],
     *,
-    edition_matches: list["Match"],
+    edition_matches: list[Match],
     group_slug: str,
     edition: str,
-) -> list["TableItem"]:
-    tiers_by_points: dict[int, list["TableItem"]] = {}
+) -> list[TableItem]:
+    tiers_by_points: dict[int, list[TableItem]] = {}
     for row in table:
         points = compute_group_table_points(row.won, row.draw, edition)
         tiers_by_points.setdefault(points, []).append(row)
 
-    ordered_rows: list["TableItem"] = []
+    ordered_rows: list[TableItem] = []
     for points in sorted(tiers_by_points.keys(), reverse=True):
         ordered_rows.extend(
             _sort_2026_points_tier(
@@ -1091,12 +1089,12 @@ def group_table_row_sort_key(
 
 
 def sort_group_table_rows(
-    table: list["TableItem"],
+    table: list[TableItem],
     edition: str,
     *,
     group_slug: str | None = None,
-    edition_matches: list["Match"] | None = None,
-) -> list["TableItem"]:
+    edition_matches: list[Match] | None = None,
+) -> list[TableItem]:
     playoff_match = (
         find_group_playoff_match(
             edition_matches,
@@ -1151,11 +1149,11 @@ def sort_group_table_rows(
     ]
 
 
-def _group_matches_into_date_buckets(matches: list["Match"]) -> list[list["Match"]]:
+def _group_matches_into_date_buckets(matches: list[Match]) -> list[list[Match]]:
     sorted_matches = sorted(matches, key=lambda match: match.utc_date)
-    date_buckets: list[list["Match"]] = []
+    date_buckets: list[list[Match]] = []
     current_date = None
-    current_bucket: list["Match"] = []
+    current_bucket: list[Match] = []
 
     for match in sorted_matches:
         match_date = match.utc_date.date()
@@ -1173,13 +1171,13 @@ def _group_matches_into_date_buckets(matches: list["Match"]) -> list[list["Match
     return date_buckets
 
 
-def group_matchday_buckets(matches: list["Match"]) -> list[tuple[int, list["Match"]]]:
+def group_matchday_buckets(matches: list[Match]) -> list[tuple[int, list[Match]]]:
     """Group fixtures into per-group Matchday 1, 2 and 3 buckets."""
     if len(matches) == 0:
         return []
 
     date_buckets = _group_matches_into_date_buckets(matches)
-    buckets: list[tuple[int, list["Match"]]] = []
+    buckets: list[tuple[int, list[Match]]] = []
     matchday = 1
     index = 0
 
@@ -1204,7 +1202,7 @@ def group_matchday_buckets(matches: list["Match"]) -> list[tuple[int, list["Matc
     return buckets
 
 
-def build_group_matchday_groups(matches: list["Match"]) -> list[dict]:
+def build_group_matchday_groups(matches: list[Match]) -> list[dict]:
     return [
         {
             "label": f"Matchday {matchday}",
@@ -1214,10 +1212,10 @@ def build_group_matchday_groups(matches: list["Match"]) -> list[dict]:
     ]
 
 
-def normalize_group_stage_matchdays(matches: list["Match"]) -> list["Match"]:
+def normalize_group_stage_matchdays(matches: list[Match]) -> list[Match]:
     """Rewrite group-stage matchday values to 1, 2 and 3 within each group."""
-    group_matches: dict[str, list["Match"]] = {}
-    other_matches: list["Match"] = []
+    group_matches: dict[str, list[Match]] = {}
+    other_matches: list[Match] = []
 
     for match in matches:
         if match.stage == WC_GROUP_STAGE and match.group is not None:
@@ -1226,10 +1224,12 @@ def normalize_group_stage_matchdays(matches: list["Match"]) -> list["Match"]:
             other_matches.append(match)
 
     normalized = list(other_matches)
-    for group_matches_list in group_matches.values():
-        for matchday, bucket_matches in group_matchday_buckets(group_matches_list):
-            for match in bucket_matches:
-                normalized.append(match.model_copy(update={"matchday": matchday}))
+    normalized.extend(
+        match.model_copy(update={"matchday": matchday})
+        for group_matches_list in group_matches.values()
+        for matchday, bucket_matches in group_matchday_buckets(group_matches_list)
+        for match in bucket_matches
+    )
 
     normalized.sort(key=lambda match: match.utc_date)
     return normalized
@@ -1438,7 +1438,7 @@ def stage_to_label(stage: str) -> str:
     return WC_STAGE_TO_LABEL.get(stage, stage.replace("_", " ").title())
 
 
-def world_cup_all_matches_bg_label(match: "Match") -> str | None:
+def world_cup_all_matches_bg_label(match: Match) -> str | None:
     """Background watermark for All Matches cards: group, play-off, or knockout round."""
     if match.stage == WC_GROUP_STAGE:
         if match.group is None:
@@ -1456,7 +1456,7 @@ def world_cup_all_matches_bg_label(match: "Match") -> str | None:
     return None
 
 
-def team_is_confirmed(team: "Team") -> bool:
+def team_is_confirmed(team: Team) -> bool:
     if team.id is None:
         return False
 
@@ -1473,15 +1473,15 @@ def team_is_confirmed(team: "Team") -> bool:
     )
 
 
-def knockout_match_has_confirmed_teams(match: "Match") -> bool:
+def knockout_match_has_confirmed_teams(match: Match) -> bool:
     return team_is_confirmed(match.home_team) and team_is_confirmed(match.away_team)
 
 
-def filter_confirmed_knockout_matches(matches: list["Match"]) -> list["Match"]:
+def filter_confirmed_knockout_matches(matches: list[Match]) -> list[Match]:
     return [match for match in matches if knockout_match_has_confirmed_teams(match)]
 
 
-def _knockout_fixture_key(match: "Match") -> tuple[str, str]:
+def _knockout_fixture_key(match: Match) -> tuple[str, str]:
     if knockout_match_has_confirmed_teams(match):
         home_id = match.home_team.id
         away_id = match.away_team.id
@@ -1492,7 +1492,7 @@ def _knockout_fixture_key(match: "Match") -> tuple[str, str]:
     return (match.stage, f"match:{match.id}")
 
 
-def filter_superseded_knockout_replays(matches: list["Match"]) -> list["Match"]:
+def filter_superseded_knockout_replays(matches: list[Match]) -> list[Match]:
     """Drop the original fixture when the same knockout tie was replayed."""
     knockout_matches = [
         match
@@ -1502,7 +1502,7 @@ def filter_superseded_knockout_replays(matches: list["Match"]) -> list["Match"]:
     if len(knockout_matches) <= 1:
         return matches
 
-    fixtures: dict[tuple[str, str], list["Match"]] = {}
+    fixtures: dict[tuple[str, str], list[Match]] = {}
     for match in knockout_matches:
         fixtures.setdefault(_knockout_fixture_key(match), []).append(match)
 
@@ -1516,7 +1516,7 @@ def filter_superseded_knockout_replays(matches: list["Match"]) -> list["Match"]:
         kept_knockout_ids.add(fixture_matches[-1].id)
         replay_knockout_ids.add(fixture_matches[-1].id)
 
-    filtered_matches: list["Match"] = []
+    filtered_matches: list[Match] = []
     for match in matches:
         if match.stage in {WC_GROUP_STAGE, WC_GROUP_PLAYOFF}:
             filtered_matches.append(match)
@@ -1540,7 +1540,7 @@ def _winner_side_from_scores(home: int, away: int) -> str | None:
     return None
 
 
-def knockout_winner_side(match: "Match") -> str | None:
+def knockout_winner_side(match: Match) -> str | None:
     from .models import MatchStatus
 
     if match.status not in {MatchStatus.finished, MatchStatus.awarded}:
@@ -1566,7 +1566,7 @@ def knockout_winner_side(match: "Match") -> str | None:
     return _winner_side_from_scores(home_ft, away_ft)
 
 
-def _world_cup_score_uses_api_extra_time_format(score: "Score") -> bool:
+def _world_cup_score_uses_api_extra_time_format(score: Score) -> bool:
     """True when extra_time holds ET-period goals only (football-data API), not cumulative."""
     regular_time = score.regular_time
     if (
@@ -1581,16 +1581,10 @@ def _world_cup_score_uses_api_extra_time_format(score: "Score") -> bool:
     if home_ft is None or away_ft is None:
         return False
 
-    if score.duration == "PENALTY_SHOOTOUT" and home_ft != away_ft:
-        return True
-
-    if score.duration == "EXTRA_TIME" and home_ft != away_ft:
-        return True
-
-    return False
+    return score.duration in ("PENALTY_SHOOTOUT", "EXTRA_TIME") and home_ft != away_ft
 
 
-def _world_cup_ninety_minute_scoreline(score: "Score") -> tuple[int | None, int | None]:
+def _world_cup_ninety_minute_scoreline(score: Score) -> tuple[int | None, int | None]:
     if _world_cup_score_uses_api_extra_time_format(score):
         regular_time = score.regular_time
         if (
@@ -1603,7 +1597,7 @@ def _world_cup_ninety_minute_scoreline(score: "Score") -> tuple[int | None, int 
     return score.full_time.home, score.full_time.away
 
 
-def _world_cup_post_extra_time_scoreline(score: "Score") -> tuple[int | None, int | None]:
+def _world_cup_post_extra_time_scoreline(score: Score) -> tuple[int | None, int | None]:
     if _world_cup_score_uses_api_extra_time_format(score):
         if score.duration == "PENALTY_SHOOTOUT":
             regular_time = score.regular_time
@@ -1643,7 +1637,7 @@ def _world_cup_post_extra_time_scoreline(score: "Score") -> tuple[int | None, in
     return score.full_time.home, score.full_time.away
 
 
-def _world_cup_match_went_to_extra_time(score: "Score") -> bool:
+def _world_cup_match_went_to_extra_time(score: Score) -> bool:
     if score.duration in {"EXTRA_TIME", "PENALTY_SHOOTOUT"}:
         return True
 
@@ -1663,7 +1657,7 @@ def _world_cup_match_went_to_extra_time(score: "Score") -> bool:
     )
 
 
-def world_cup_score_display_scoreline(score: "Score") -> tuple[int | None, int | None]:
+def world_cup_score_display_scoreline(score: Score) -> tuple[int | None, int | None]:
     """Return the scoreline to show in match cards (after ET; never penalties)."""
     home_ft = score.full_time.home
     away_ft = score.full_time.away
@@ -1676,12 +1670,12 @@ def world_cup_score_display_scoreline(score: "Score") -> tuple[int | None, int |
     return home_ft, away_ft
 
 
-def world_cup_display_score(match: "Match") -> tuple[int | None, int | None]:
+def world_cup_display_score(match: Match) -> tuple[int | None, int | None]:
     """Return the scoreline to show in match cards."""
     return world_cup_score_display_scoreline(match.score)
 
 
-def _world_cup_paused_after_regular_time(match: "Match") -> bool:
+def _world_cup_paused_after_regular_time(match: Match) -> bool:
     if match.stage in {WC_GROUP_STAGE, WC_GROUP_PLAYOFF}:
         return False
 
@@ -1695,12 +1689,12 @@ def _world_cup_paused_after_regular_time(match: "Match") -> bool:
 
     kickoff = match.utc_date
     if kickoff.tzinfo is None:
-        kickoff = kickoff.replace(tzinfo=timezone.utc)
+        kickoff = kickoff.replace(tzinfo=UTC)
 
-    return datetime.now(timezone.utc) - kickoff >= timedelta(minutes=100)
+    return datetime.now(UTC) - kickoff >= timedelta(minutes=100)
 
 
-def world_cup_match_status_display(match: "Match") -> str:
+def world_cup_match_status_display(match: Match) -> str:
     """Return match status text for cards, including live minute when available."""
     from .models import MatchStatus
 
@@ -1811,10 +1805,10 @@ def _normalise_tv_time(value: str | None) -> str:
     return re.sub(r"\s+", "", (value or "").strip())
 
 
-def _tv_kickoff_key(match: "Match") -> tuple[str, str, str]:
+def _tv_kickoff_key(match: Match) -> tuple[str, str, str]:
     kickoff = match.utc_date
     if kickoff.tzinfo is None:
-        kickoff = kickoff.replace(tzinfo=timezone.utc)
+        kickoff = kickoff.replace(tzinfo=UTC)
     local_kickoff = kickoff.astimezone(WC_KNOCKOUT_TV_TIMEZONE)
     return (
         match.stage,
@@ -1885,7 +1879,7 @@ def _load_knockout_tv_kickoff_lookup() -> dict[tuple[str, str, str], tuple[str, 
     return lookup
 
 
-def world_cup_knockout_tv_stations(match: "Match") -> tuple[str, ...]:
+def world_cup_knockout_tv_stations(match: Match) -> tuple[str, ...]:
     """UK broadcasters for a World Cup match, when listed in TV CSVs."""
     if match.stage == WC_GROUP_PLAYOFF:
         return ()
@@ -1903,7 +1897,7 @@ def world_cup_knockout_tv_stations(match: "Match") -> tuple[str, ...]:
     return _load_knockout_tv_kickoff_lookup().get(_tv_kickoff_key(match), ())
 
 
-def world_cup_knockout_tv_station(match: "Match") -> str | None:
+def world_cup_knockout_tv_station(match: Match) -> str | None:
     """Primary UK broadcaster for a knockout match, when listed."""
     stations = world_cup_knockout_tv_stations(match)
     if len(stations) == 0:
@@ -1929,7 +1923,7 @@ class WorldCupKnockoutTvLogo:
     label: str
 
 
-def world_cup_knockout_tv_logos(match: "Match") -> list[WorldCupKnockoutTvLogo]:
+def world_cup_knockout_tv_logos(match: Match) -> list[WorldCupKnockoutTvLogo]:
     logos: list[WorldCupKnockoutTvLogo] = []
     for station in world_cup_knockout_tv_stations(match):
         url = WC_KNOCKOUT_TV_LOGO_PATHS.get(station)
@@ -1945,14 +1939,14 @@ def world_cup_knockout_tv_logos(match: "Match") -> list[WorldCupKnockoutTvLogo]:
     return logos
 
 
-def world_cup_knockout_tv_logo_url(match: "Match") -> str | None:
+def world_cup_knockout_tv_logo_url(match: Match) -> str | None:
     logos = world_cup_knockout_tv_logos(match)
     if len(logos) == 0:
         return None
     return logos[0].url
 
 
-def world_cup_knockout_tv_logo_label(match: "Match") -> str | None:
+def world_cup_knockout_tv_logo_label(match: Match) -> str | None:
     logos = world_cup_knockout_tv_logos(match)
     if len(logos) == 0:
         return None
@@ -1993,7 +1987,7 @@ class _StadiumLookupData:
     by_stage_kickoff: dict[tuple[str, str, str], WorldCupStadiumVenue]
 
 
-def _world_cup_is_2026_edition_match(match: "Match") -> bool:
+def _world_cup_is_2026_edition_match(match: Match) -> bool:
     if match.competition.code != "WC":
         return False
     return str(match.season.start_date).startswith("2026")
@@ -2021,7 +2015,7 @@ def _stadium_stage_key(stage_label: str) -> str:
     }.get(stage_label, stage_label)
 
 
-def _stadium_match_feeder_key(team: "Team") -> str | None:
+def _stadium_match_feeder_key(team: Team) -> str | None:
     if team_is_confirmed(team):
         return _normalise_tv_team_name(team.display_name)
 
@@ -2106,7 +2100,7 @@ def _load_stadium_lookup() -> _StadiumLookupData:
 
 def _pick_stadium_row(
     candidates: list[_StadiumCsvRow],
-    match: "Match",
+    match: Match,
 ) -> _StadiumCsvRow | None:
     if len(candidates) == 0:
         return None
@@ -2125,7 +2119,7 @@ def _pick_stadium_row(
     return candidates[0]
 
 
-def world_cup_match_stadium_venue(match: "Match") -> WorldCupStadiumVenue | None:
+def world_cup_match_stadium_venue(match: Match) -> WorldCupStadiumVenue | None:
     """Stadium and host city for a 2026 World Cup match, when resolvable."""
     if not _world_cup_is_2026_edition_match(match):
         return None
@@ -2173,14 +2167,14 @@ def world_cup_match_stadium_venue(match: "Match") -> WorldCupStadiumVenue | None
     return None
 
 
-def world_cup_match_venue_label(match: "Match") -> str | None:
+def world_cup_match_venue_label(match: Match) -> str | None:
     venue = world_cup_match_stadium_venue(match)
     if venue is None:
         return None
     return f"{venue.stadium}, {venue.host_city}"
 
 
-def world_cup_score_annotation(match: "Match") -> str | None:
+def world_cup_score_annotation(match: Match) -> str | None:
     score = match.score
     home_score = score.full_time.home
     away_score = score.full_time.away
@@ -2359,7 +2353,7 @@ def normalise_knockout_feeder_label(text: str) -> str | None:
     return None
 
 
-def bracket_feeder_label_from_team(team: "Team") -> str | None:
+def bracket_feeder_label_from_team(team: Team) -> str | None:
     if team_is_confirmed(team):
         return None
 
@@ -2377,7 +2371,7 @@ def _feeder_signature(label: str) -> str:
     return label.strip().casefold()
 
 
-def knockout_winner_team_id(match: "Match") -> int | None:
+def knockout_winner_team_id(match: Match) -> int | None:
     side = knockout_winner_side(match)
     if side is None:
         return None
@@ -2388,7 +2382,7 @@ def knockout_winner_team_id(match: "Match") -> int | None:
     return team.id
 
 
-def knockout_winner_team(match: "Match") -> "Team | None":
+def knockout_winner_team(match: Match) -> Team | None:
     from .models import MatchStatus
 
     if match.status not in {MatchStatus.finished, MatchStatus.awarded}:
@@ -2404,7 +2398,7 @@ def knockout_winner_team(match: "Match") -> "Team | None":
     return team
 
 
-def knockout_loser_team(match: "Match") -> "Team | None":
+def knockout_loser_team(match: Match) -> Team | None:
     from .models import MatchStatus
 
     if match.status not in {MatchStatus.finished, MatchStatus.awarded}:
@@ -2428,10 +2422,10 @@ def _fixture_number_from_loser_match_label(label: str) -> int | None:
 
 
 def resolve_knockout_feeder_team(
-    team: "Team",
+    team: Team,
     *,
-    matches_by_fixture: dict[int, "Match"],
-) -> "Team | None":
+    matches_by_fixture: dict[int, Match],
+) -> Team | None:
     if team_is_confirmed(team):
         return team
 
@@ -2456,7 +2450,7 @@ def resolve_knockout_feeder_team(
     return None
 
 
-def _knockout_team_slot_changed(current: "Team", resolved: "Team | None") -> bool:
+def _knockout_team_slot_changed(current: Team, resolved: Team | None) -> bool:
     if resolved is None:
         return False
     if team_is_confirmed(resolved) and not team_is_confirmed(current):
@@ -2467,9 +2461,9 @@ def _knockout_team_slot_changed(current: "Team", resolved: "Team | None") -> boo
 
 
 def apply_knockout_feeder_teams(
-    match: "Match",
-    matches_by_fixture: dict[int, "Match"],
-) -> "Match":
+    match: Match,
+    matches_by_fixture: dict[int, Match],
+) -> Match:
     home_team = resolve_knockout_feeder_team(
         match.home_team,
         matches_by_fixture=matches_by_fixture,
@@ -2493,11 +2487,11 @@ def apply_knockout_feeder_teams(
 
 
 def merge_knockout_fixture_maps(
-    stage_matches: list[tuple[tuple[str, str, str], list["Match"]]],
+    stage_matches: list[tuple[tuple[str, str, str], list[Match]]],
     *,
-    fixture_maps: dict[str, dict[int, "Match"]] | None = None,
-    extra_matches: list[tuple[str, list["Match"]]] | None = None,
-) -> dict[int, "Match"]:
+    fixture_maps: dict[str, dict[int, Match]] | None = None,
+    extra_matches: list[tuple[str, list[Match]]] | None = None,
+) -> dict[int, Match]:
     merged: dict[int, Match] = {}
 
     if fixture_maps is not None:
@@ -2520,13 +2514,13 @@ def merge_knockout_fixture_maps(
     return merged
 
 
-def knockout_round_team_ids(match: "Match") -> tuple[int | None, int | None]:
+def knockout_round_team_ids(match: Match) -> tuple[int | None, int | None]:
     home_id = match.home_team.id if team_is_confirmed(match.home_team) else None
     away_id = match.away_team.id if team_is_confirmed(match.away_team) else None
     return home_id, away_id
 
 
-def _knockout_stage_has_fixture_order(stage: str, matches: list["Match"]) -> bool:
+def _knockout_stage_has_fixture_order(stage: str, matches: list[Match]) -> bool:
     if len(matches) <= 1:
         return True
     if stage not in WC_2026_KNOCKOUT_BRACKET_ORDER:
@@ -2545,8 +2539,8 @@ def _fixture_number_from_winner_match_label(label: str) -> int | None:
 
 def chronological_knockout_fixture_map(
     stage: str,
-    matches: list["Match"],
-) -> dict[int, "Match"]:
+    matches: list[Match],
+) -> dict[int, Match]:
     """Assign FIFA fixture numbers by sorting matches within the stage by kick-off time."""
     chrono_order = WC_2026_KNOCKOUT_CHRONOLOGICAL_ORDER.get(stage)
     if chrono_order is None:
@@ -2564,7 +2558,7 @@ def chronological_knockout_fixture_map(
 
 
 def _team_id_at_group_position(
-    group_tables: dict[str, list["TableItem"]],
+    group_tables: dict[str, list[TableItem]],
     group_letter: str,
     position: int,
 ) -> int | None:
@@ -2579,7 +2573,7 @@ def _team_id_at_group_position(
 
 def _team_ids_for_knockout_feeder_label(
     label: str,
-    group_tables: dict[str, list["TableItem"]],
+    group_tables: dict[str, list[TableItem]],
 ) -> set[int]:
     normalised = normalise_knockout_feeder_label(label)
     if normalised is None:
@@ -2616,10 +2610,10 @@ def _team_ids_for_knockout_feeder_label(
 
 
 def _match_fits_2026_knockout_fixture(
-    match: "Match",
+    match: Match,
     stage: str,
     fixture_number: int,
-    group_tables: dict[str, list["TableItem"]],
+    group_tables: dict[str, list[TableItem]],
 ) -> bool:
     fixtures = WC_2026_KNOCKOUT_FIXTURES.get(stage)
     if fixtures is None or fixture_number not in fixtures:
@@ -2642,9 +2636,9 @@ def _match_fits_2026_knockout_fixture(
 
 
 def resolve_2026_knockout_fixture_maps(
-    stage_matches: list[tuple[tuple[str, str, str], list["Match"]]],
-    group_tables: dict[str, list["TableItem"]],
-) -> dict[str, dict[int, "Match"]]:
+    stage_matches: list[tuple[tuple[str, str, str], list[Match]]],
+    group_tables: dict[str, list[TableItem]],
+) -> dict[str, dict[int, Match]]:
     """Map FIFA fixture numbers to matches using feeder labels and group standings."""
     maps: dict[str, dict[int, Match]] = {}
 
@@ -2690,10 +2684,10 @@ def resolve_2026_knockout_fixture_maps(
 
 def _knockout_fixture_map(
     stage: str,
-    matches: list["Match"],
+    matches: list[Match],
     *,
-    resolved: dict[int, "Match"] | None = None,
-) -> dict[int, "Match"]:
+    resolved: dict[int, Match] | None = None,
+) -> dict[int, Match]:
     mapping: dict[int, Match] = dict(resolved or {})
     used_ids = {match.id for match in mapping.values()}
 
@@ -2724,10 +2718,10 @@ def _knockout_fixture_map(
 
 def chronological_knockout_fixture_number(
     stage: str,
-    match: "Match",
-    matches: list["Match"],
+    match: Match,
+    matches: list[Match],
     *,
-    fixture_map: dict[int, "Match"] | None = None,
+    fixture_map: dict[int, Match] | None = None,
 ) -> int | None:
     resolved_map = fixture_map or _knockout_fixture_map(stage, matches)
     for fixture_number, mapped_match in resolved_map.items():
@@ -2738,11 +2732,11 @@ def chronological_knockout_fixture_number(
 
 def bracket_fixture_number_for_match(
     stage: str,
-    match: "Match",
-    matches: list["Match"],
+    match: Match,
+    matches: list[Match],
     *,
     bracket_index: int | None = None,
-    fixture_map: dict[int, "Match"] | None = None,
+    fixture_map: dict[int, Match] | None = None,
 ) -> int | None:
     if fixture_map is not None:
         for fixture_number, mapped_match in fixture_map.items():
@@ -2771,8 +2765,8 @@ def bracket_fixture_number_for_match(
 
 def order_stage_by_chronological_fixtures(
     stage: str,
-    matches: list["Match"],
-) -> list["Match"]:
+    matches: list[Match],
+) -> list[Match]:
     fixture_map = chronological_knockout_fixture_map(stage, matches)
     bracket_order = WC_2026_KNOCKOUT_BRACKET_ORDER.get(stage, ())
     if len(bracket_order) == 0:
@@ -2789,13 +2783,13 @@ def order_stage_by_chronological_fixtures(
 
 
 def order_knockout_round_by_fixture_feeders(
-    prev_matches: list["Match"],
-    next_ordered: list["Match"],
+    prev_matches: list[Match],
+    next_ordered: list[Match],
     *,
     prev_stage: str,
     next_stage: str,
-    fixture_maps: dict[str, dict[int, "Match"]] | None = None,
-) -> list["Match"] | None:
+    fixture_maps: dict[str, dict[int, Match]] | None = None,
+) -> list[Match] | None:
     if len(prev_matches) != 2 * len(next_ordered):
         return None
 
@@ -2811,7 +2805,7 @@ def order_knockout_round_by_fixture_feeders(
     if len(prev_fixture_map) == 0 or len(next_bracket_order) == 0:
         return None
 
-    result: list["Match | None"] = [None] * len(prev_matches)
+    result: list[Match | None] = [None] * len(prev_matches)
     used_ids: set[int] = set()
 
     for next_idx, _next_match in enumerate(next_ordered):
@@ -2837,7 +2831,7 @@ def order_knockout_round_by_fixture_feeders(
             result[2 * next_idx + slot_offset] = feeder_match
             used_ids.add(feeder_match.id)
 
-    ordered: list["Match"] = []
+    ordered: list[Match] = []
     for match in result:
         if match is None:
             return None
@@ -2846,9 +2840,9 @@ def order_knockout_round_by_fixture_feeders(
 
 
 def _order_knockout_stages_by_results(
-    stage_matches: list[tuple[tuple[str, str, str], list["Match"]]],
-) -> list[tuple[tuple[str, str, str], list["Match"]]] | None:
-    ordered_by_stage: dict[str, list["Match"]] = {}
+    stage_matches: list[tuple[tuple[str, str, str], list[Match]]],
+) -> list[tuple[tuple[str, str, str], list[Match]]] | None:
+    ordered_by_stage: dict[str, list[Match]] = {}
     last_meta, last_matches = stage_matches[-1]
     ordered_by_stage[last_meta[0]] = order_knockout_matches_for_bracket(
         last_meta[0],
@@ -2872,11 +2866,11 @@ def _order_knockout_stages_by_results(
 
 
 def _order_knockout_stages_by_fixture_feeders(
-    stage_matches: list[tuple[tuple[str, str, str], list["Match"]]],
+    stage_matches: list[tuple[tuple[str, str, str], list[Match]]],
     *,
-    fixture_maps: dict[str, dict[int, "Match"]] | None = None,
-) -> list[tuple[tuple[str, str, str], list["Match"]]]:
-    ordered_by_stage: dict[str, list["Match"]] = {}
+    fixture_maps: dict[str, dict[int, Match]] | None = None,
+) -> list[tuple[tuple[str, str, str], list[Match]]]:
+    ordered_by_stage: dict[str, list[Match]] = {}
     last_meta, last_matches = stage_matches[-1]
     ordered_by_stage[last_meta[0]] = order_knockout_matches_for_bracket(
         last_meta[0],
@@ -2907,13 +2901,13 @@ def _order_knockout_stages_by_fixture_feeders(
 
 
 def _find_bracket_feeder_match(
-    prev_matches: list["Match"],
+    prev_matches: list[Match],
     *,
     team_id: int | None,
-    team: "Team",
+    team: Team,
     prev_stage: str,
     used_ids: set[int],
-) -> "Match | None":
+) -> Match | None:
     if team_id is not None:
         winner_match = None
         participant_match = None
@@ -2947,15 +2941,15 @@ def _find_bracket_feeder_match(
 
 
 def order_knockout_round_by_next_round(
-    prev_matches: list["Match"],
-    next_ordered: list["Match"],
+    prev_matches: list[Match],
+    next_ordered: list[Match],
     *,
     prev_stage: str,
-) -> list["Match"] | None:
+) -> list[Match] | None:
     if len(prev_matches) != 2 * len(next_ordered):
         return None
 
-    result: list["Match | None"] = [None] * len(prev_matches)
+    result: list[Match | None] = [None] * len(prev_matches)
     used_ids: set[int] = set()
 
     for next_idx, next_match in enumerate(next_ordered):
@@ -2977,7 +2971,7 @@ def order_knockout_round_by_next_round(
             result[2 * next_idx + slot_offset] = feeder
             used_ids.add(feeder.id)
 
-    ordered: list["Match"] = []
+    ordered: list[Match] = []
     for match in result:
         if match is None:
             return None
@@ -2986,10 +2980,10 @@ def order_knockout_round_by_next_round(
 
 
 def order_knockout_stages_for_bracket(
-    stage_matches: list[tuple[tuple[str, str, str], list["Match"]]],
+    stage_matches: list[tuple[tuple[str, str, str], list[Match]]],
     *,
-    fixture_maps: dict[str, dict[int, "Match"]] | None = None,
-) -> list[tuple[tuple[str, str, str], list["Match"]]]:
+    fixture_maps: dict[str, dict[int, Match]] | None = None,
+) -> list[tuple[tuple[str, str, str], list[Match]]]:
     if len(stage_matches) == 0:
         return stage_matches
 
@@ -3014,7 +3008,7 @@ def order_knockout_stages_for_bracket(
     return feeder_ordered
 
 
-def identify_knockout_fixture_number(stage: str, match: "Match") -> int | None:
+def identify_knockout_fixture_number(stage: str, match: Match) -> int | None:
     fixtures = WC_2026_KNOCKOUT_FIXTURES.get(stage)
     if fixtures is None:
         return None
@@ -3035,22 +3029,24 @@ def identify_knockout_fixture_number(stage: str, match: "Match") -> int | None:
                 return fixture_number
             continue
 
-        if home_key is not None and home_key in {fixture_home_key, fixture_away_key}:
-            if away_key is None or away_key in {fixture_home_key, fixture_away_key}:
-                return fixture_number
-        if away_key is not None and away_key in {fixture_home_key, fixture_away_key}:
-            if home_key is None or home_key in {fixture_home_key, fixture_away_key}:
-                return fixture_number
+        if home_key is not None and home_key in {fixture_home_key, fixture_away_key} and (
+            away_key is None or away_key in {fixture_home_key, fixture_away_key}
+        ):
+            return fixture_number
+        if away_key is not None and away_key in {fixture_home_key, fixture_away_key} and (
+            home_key is None or home_key in {fixture_home_key, fixture_away_key}
+        ):
+            return fixture_number
 
     return None
 
 
 def order_knockout_matches_for_bracket(
     stage: str,
-    matches: list["Match"],
+    matches: list[Match],
     *,
-    fixture_map: dict[int, "Match"] | None = None,
-) -> list["Match"]:
+    fixture_map: dict[int, Match] | None = None,
+) -> list[Match]:
     bracket_order = WC_2026_KNOCKOUT_BRACKET_ORDER.get(stage)
     if bracket_order is None or len(matches) <= 1:
         return matches
@@ -3074,7 +3070,7 @@ def order_knockout_matches_for_bracket(
 
 
 def bracket_team_label(
-    team: "Team",
+    team: Team,
     *,
     stage: str,
     fixture_number: int | None,

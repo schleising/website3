@@ -1,13 +1,13 @@
+from collections.abc import Mapping
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any
 
 from bson import ObjectId
 from pymongo import DESCENDING
 
 from ..database.database import Database
 from ..tools.converter.database.models import effective_video_information_from_db
-
 
 mongodb = Database()
 mongodb.set_database("media")

@@ -3,8 +3,9 @@ from hmac import compare_digest
 from ipaddress import ip_address
 from time import monotonic
 
-from fastapi import Request
 from fastapi.responses import HTMLResponse
+
+from fastapi import Request
 
 _CSRF_COOKIE_NAME = "csrf_token"
 _CSRF_HEADER_NAME = "x-csrf-token"
@@ -111,10 +112,7 @@ def request_looks_like_scraper(request: Request) -> bool:
     sec_fetch_dest = request.headers.get("sec-fetch-dest", "").strip()
     sec_fetch_mode = request.headers.get("sec-fetch-mode", "").strip()
     accept_language = request.headers.get("accept-language", "").strip()
-    if sec_fetch_dest == "" and sec_fetch_mode == "" and accept_language == "":
-        return True
-
-    return False
+    return sec_fetch_dest == "" and sec_fetch_mode == "" and accept_language == ""
 
 
 def is_same_origin_fetch(request: Request) -> bool:

@@ -3,11 +3,10 @@ from __future__ import annotations
 import importlib
 import importlib.util
 import ipaddress
-from pathlib import Path
 import sys
 import unittest
+from pathlib import Path
 from unittest.mock import patch
-
 
 WEBSITE_ROOT = Path(__file__).resolve().parents[2]
 FEED_UTILS_PATH = WEBSITE_ROOT / "feeds" / "feed_utils.py"

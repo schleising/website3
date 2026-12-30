@@ -4,10 +4,11 @@ import logging
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from fastapi import APIRouter, Query, Request
 
 from .conversions import (
     CATEGORIES,
@@ -20,7 +21,6 @@ from .conversions import (
     parse_value,
     result_path,
 )
-
 
 TEMPLATES = Jinja2Templates("/app/templates")
 WEBSITE_ROOT = Path(__file__).resolve().parents[1]

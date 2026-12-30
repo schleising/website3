@@ -4,11 +4,10 @@ import asyncio
 import html
 import json
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import quote
 
-from fastapi import APIRouter, HTTPException, Request, status
 from fastapi.responses import (
     FileResponse,
     HTMLResponse,
@@ -19,6 +18,8 @@ from fastapi.responses import (
 )
 from fastapi.templating import Jinja2Templates
 from starlette.responses import PlainTextResponse
+
+from fastapi import APIRouter, HTTPException, Request, status
 
 from ..account.access_tokens import session_scope_allowed
 from ..account.csrf import ensure_csrf_token, validate_csrf
@@ -109,7 +110,7 @@ def require_ai_user(request: Request) -> Response | None:
 
 
 def _current_user(request: Request) -> User:
-    return getattr(request.state, "user")
+    return request.state.user
 
 
 def _base(request: Request, template: str, context: dict, status_code: int = 200) -> HTMLResponse:
@@ -135,9 +136,23 @@ def _prepared_messages(chat: ChatDocument) -> list[dict]:
     prepared = []
     for message in chat.messages:
         if message.role == "assistant":
-            prepared.append({"role": "assistant", "content": render_assistant_markdown(message.content), "model": message.model, "created_at": message.created_at})
+            prepared.append(
+                {
+                    "role": "assistant",
+                    "content": render_assistant_markdown(message.content),
+                    "model": message.model,
+                    "created_at": message.created_at,
+                }
+            )
         elif message.role == "user":
-            prepared.append({"role": "user", "content": html.escape(message.content), "model": "", "created_at": message.created_at})
+            prepared.append(
+                {
+                    "role": "user",
+                    "content": html.escape(message.content),
+                    "model": "",
+                    "created_at": message.created_at,
+                }
+            )
     return prepared
 
 
@@ -172,7 +187,7 @@ async def ai_home(request: Request):
     chats = await store.list_chats_for_user(_current_user(request).username)
     # Most recently updated first, with pinned chats floated to the top
     # (stable sort keeps the recency order within each group).
-    chats.sort(key=lambda c: c.updated_at or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
+    chats.sort(key=lambda c: c.updated_at or datetime.min.replace(tzinfo=UTC), reverse=True)
     chats.sort(key=lambda c: c.pinned, reverse=True)
     return _base(
         request,
@@ -328,7 +343,9 @@ async def _stream_generation(request: Request, chat_id: str, content: str):
             return
 
 
-def _send_error_response(request: Request, chat_id: str, exc: Exception, *, status_code: int, user_persisted: bool) -> Response:
+def _send_error_response(
+    request: Request, chat_id: str, exc: Exception, *, status_code: int, user_persisted: bool
+) -> Response:
     if _wants_json(request):
         return JSONResponse(
             {"ok": False, "error": str(exc), "user_persisted": user_persisted},
@@ -534,7 +551,9 @@ async def ai_manifest(request: Request):
     if not _is_web_app_request(request):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     path = Path(__file__).resolve().parents[1] / "static" / "manifests" / "ai" / "ai.webmanifest"
-    return FileResponse(path, media_type="application/manifest+json", headers={"Cache-Control": "public, max-age=86400"})
+    return FileResponse(
+        path, media_type="application/manifest+json", headers={"Cache-Control": "public, max-age=86400"}
+    )
 
 
 @ai_router.get("/sw.js")

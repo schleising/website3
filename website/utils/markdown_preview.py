@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import re
 
-
 _MARKDOWN_TABLE_DIVIDER_RE = re.compile(r"^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$")
 _MARKDOWN_FENCE_RE = re.compile(r"^\s*(```+|~~~+)\s*([^\s`~]*)\s*$")
 

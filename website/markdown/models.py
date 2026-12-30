@@ -1,11 +1,12 @@
 from datetime import datetime
 from enum import Enum
 from typing import Annotated, Any
-from bson import ObjectId
 
+from bson import ObjectId
 from pydantic import BaseModel, Field
 
 from ..database.models import ObjectIdPydanticAnnotation
+
 
 class MessageType(int, Enum):
     MARKDOWN_UPDATE = 1

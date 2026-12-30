@@ -2,9 +2,10 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
+
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from ..utils.system_notifications_access import require_system_notifications_access
 from .csrf import validate_csrf

@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
-from datetime import UTC, datetime
-from pathlib import Path
 import argparse
 import secrets
 import sys
+from datetime import UTC, datetime
+from pathlib import Path
 
 import bcrypt
 from pymongo import ASCENDING, MongoClient
 from pymongo.errors import DuplicateKeyError
-
 
 DEFAULT_DB_SERVER_FILE = Path(__file__).resolve().parents[1] / "website" / "database" / "db_server.txt"
 

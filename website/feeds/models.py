@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
-from typing import Any, Annotated, Literal
+from datetime import UTC, datetime
+from typing import Annotated, Any, Literal
 
 from bson import ObjectId
 from pydantic import BaseModel, ConfigDict, Field
@@ -30,8 +30,8 @@ class FeedSourceDocument(BaseModel):
     next_retry_at: datetime | None = None
     force_refresh_requested_at: datetime | None = None
     updates_disabled: bool = False
-    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
 
 class FeedArticleDocument(BaseModel):
@@ -50,7 +50,7 @@ class FeedArticleDocument(BaseModel):
     summary_html: str | None = None
     media_image_url: str | None = None
     published_at: datetime | None = None
-    fetched_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    fetched_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     is_deleted: bool = False
     deleted_at: datetime | None = None
 
@@ -66,8 +66,8 @@ class FeedCategoryDocument(BaseModel):
     muted: bool = False
     color_hex: str
     sort_order: int = 0
-    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
 
 class UserFeedSubscriptionDocument(BaseModel):
@@ -80,8 +80,8 @@ class UserFeedSubscriptionDocument(BaseModel):
     feed_id: PyObjectId
     category_id: PyObjectId
     truncate_on_display: bool = False
-    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
 
 class UserArticleStateDocument(BaseModel):
@@ -98,8 +98,8 @@ class UserArticleStateDocument(BaseModel):
     read_at: datetime | None = None
     is_saved: bool = False
     saved_at: datetime | None = None
-    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
 
 class FeedCategorySummary(BaseModel):

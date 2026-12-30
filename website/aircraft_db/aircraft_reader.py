@@ -1,7 +1,9 @@
-from typing import Any, Mapping
+from collections.abc import Mapping
+from typing import Any
 
 from . import irca_collection
 from .aircraft_model import AircraftModel
+
 
 class IrcaReader:
     def __init__(self) -> None:
@@ -14,7 +16,5 @@ class IrcaReader:
 
             if ac is not None:
                 return AircraftModel.model_validate(ac)
-            else:
-                return None
-        else:
             return None
+        return None

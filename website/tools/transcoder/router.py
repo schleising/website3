@@ -1,10 +1,10 @@
 import logging
 
 import aiohttp
-
-from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
+
+from fastapi import APIRouter, Request
 
 # Set the base template location
 TEMPLATES = Jinja2Templates("/app/templates")
@@ -27,9 +27,11 @@ async def converter(request: Request):
 @transcoder_router.get("/progress/")
 async def get_progress():
     try:
-        async with aiohttp.ClientSession() as session:
-            async with session.get("http://host.docker.internal:8020/") as response:
-                return await response.json()
+        async with (
+            aiohttp.ClientSession() as session,
+            session.get("http://host.docker.internal:8020/") as response,
+        ):
+            return await response.json()
     except Exception as e:
         logging.error(f"Error getting progress: {e}")
         return {"error": "Error getting progress"}

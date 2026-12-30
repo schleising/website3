@@ -1,15 +1,14 @@
-from datetime import UTC, datetime
-from time import monotonic
 import logging
 import re
+from datetime import UTC, datetime
+from time import monotonic
 
+from motor.motor_asyncio import AsyncIOMotorCollection
 from pymongo import ASCENDING, DESCENDING
 from pymongo.errors import DuplicateKeyError
-from motor.motor_asyncio import AsyncIOMotorCollection
 
 from ..database.database import get_data_by_date
-
-from . import pl_matches, pl_table, football_push, team_primary_colours, mongodb
+from . import football_push, mongodb, pl_matches, pl_table, team_primary_colours
 from .db_names import (
     CURRENT_PL_SEASON,
     PL_DATABASE,
@@ -18,13 +17,12 @@ from .db_names import (
 )
 from .models import (
     FormItem,
-    Match,
     LiveTableItem,
-    Team,
+    Match,
     PushSubscription,
     PushSubscriptionDocument,
+    Team,
 )
-
 
 SEASON_KEY_PATTERN = re.compile(r"^\d{4}_\d{4}$")
 SEASON_MATCH_COLLECTION_PATTERN = re.compile(r"^pl_matches_(\d{4}_\d{4})$")
@@ -624,10 +622,7 @@ async def upsert_push_subscription(subscription_doc: PushSubscriptionDocument) -
             sort=SUBSCRIPTION_DOCUMENT_SORT,
         )
 
-        if existing is not None:
-            update_filter = {"_id": existing["_id"]}
-        else:
-            update_filter = client_query
+        update_filter = {"_id": existing["_id"]} if existing is not None else client_query
 
     try:
         await football_push.update_one(

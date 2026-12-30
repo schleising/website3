@@ -1,17 +1,14 @@
-from datetime import datetime
-from typing import TypeVar
 import logging
+from datetime import datetime
 
+from bson.codec_options import CodecOptions
 from motor.motor_asyncio import (
     AsyncIOMotorClient,
-    AsyncIOMotorDatabase,
     AsyncIOMotorCollection,
+    AsyncIOMotorDatabase,
 )
 from pydantic import BaseModel
 from pymongo import ASCENDING
-from bson.codec_options import CodecOptions
-
-T = TypeVar("T", bound=BaseModel)
 
 _shared_client: AsyncIOMotorClient[dict[str, object]] | None = None
 _shared_client_server: str | None = None
@@ -34,7 +31,7 @@ def shared_motor_client(server_name: str) -> AsyncIOMotorClient[dict[str, object
 class Database:
     def __init__(self) -> None:
         """Creates a Database instance on the shared Mongo connection."""
-        with open("/app/database/db_server.txt", "r", encoding="utf8") as serverFile:
+        with open("/app/database/db_server.txt", encoding="utf8") as serverFile:
             server_name = serverFile.read().strip()
 
         self.client = shared_motor_client(server_name)
@@ -84,7 +81,7 @@ class Database:
         return database.get_collection(collection_name)
 
 
-async def get_data_by_date(
+async def get_data_by_date[T: BaseModel](
     collection: AsyncIOMotorCollection,
     date_field: str,
     date_from: datetime,

@@ -1,50 +1,51 @@
 import logging
 import os
+from collections.abc import Mapping
 from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import urlencode
 
-from starlette.types import ASGIApp, Receive, Scope, Send
-
-from fastapi import FastAPI, Request, Depends
-from fastapi.exception_handlers import http_exception_handler as fastapi_http_exception_handler
-from collections.abc import Mapping
-
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.exception_handlers import (
+    http_exception_handler as fastapi_http_exception_handler,
+)
 from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.types import ASGIApp, Receive, Scope, Send
 
-from .database.database import Database
+from fastapi import Depends, FastAPI, Request
 
 from .account.access_tokens import ensure_access_token_indexes, session_scope_allowed
-from .account.router import account_router
-from .account.admin import get_current_active_user, get_current_user, is_user_passkey_enrolled
+from .account.admin import (
+    get_current_active_user,
+    get_current_user,
+    is_user_passkey_enrolled,
+)
 from .account.csrf import CSRF_COOKIE_NAME, ensure_csrf_token
-from .utils.client_ip import client_ip_for_request, resolve_client_ip
-from .utils.cookie_policy import cookie_domain_for_request
-
-from .aircraft_db.router import aircraft_router
-
-from .markdown.router import markdown_router
-
-from .blog.router import blog_router
-
-from .football.router import football_router, wc_versioned_asset_response
+from .account.router import account_router
 from .account.system_push_db import ensure_system_push_subscription_indexes
-from .football.football_db import ensure_push_subscription_indexes, initialise_teams_cache
-
+from .ai import service as ai_service
+from .ai.router import ai_router
+from .ai.store import ensure_ai_indexes, init_ai_collections
+from .aircraft_db.router import aircraft_router
+from .blog.router import blog_router
+from .counter.router import counter_router
+from .cryptics.router import cryptics_router
+from .database.database import Database
 from .feeds.router import feeds_router
+from .football.football_db import (
+    ensure_push_subscription_indexes,
+    initialise_teams_cache,
+)
+from .football.router import football_router, wc_versioned_asset_response
+from .markdown.router import markdown_router
 from .media.router import media_router
-
+from .toaster.router import toaster_router
 from .tools.router import tools_router
 from .units.router import units_router
-from .cryptics.router import cryptics_router
-from .counter.router import counter_router
-from .toaster.router import toaster_router
-from .ai.router import ai_router
-from .ai import service as ai_service
-from .ai.store import ensure_ai_indexes, init_ai_collections
+from .utils.client_ip import client_ip_for_request, resolve_client_ip
+from .utils.cookie_policy import cookie_domain_for_request
 from .utils.nginx_errors import nginx_5xx_page_context
 
 WEBSITE_ROOT = Path(__file__).resolve().parents[1]
@@ -187,7 +188,7 @@ COLLECTION = MONGODB.get_collection("item_collection")
 
 # Close the connection when the app shuts down
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def lifespan(_app: FastAPI):
     await initialise_teams_cache()
     await ensure_push_subscription_indexes()
     await ensure_system_push_subscription_indexes()

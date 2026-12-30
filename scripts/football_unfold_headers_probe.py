@@ -17,9 +17,9 @@ import argparse
 import json
 import sys
 import time
-from datetime import date, datetime, timedelta, timezone
-from pathlib import Path
 from collections.abc import Mapping
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -101,7 +101,7 @@ def wc_api_dates(match_day: date) -> tuple[date, date]:
         match_day.month,
         match_day.day,
         tzinfo=WC_TOURNAMENT_TZ,
-    ).astimezone(timezone.utc)
+    ).astimezone(UTC)
     day_end = (day_start + timedelta(days=1) - timedelta(microseconds=1)).date()
     return day_start.date(), day_end
 
@@ -135,10 +135,7 @@ def rate_limit_response_headers(headers: Mapping[str, str]) -> dict[str, str]:
 
 
 def probe_variants() -> list[tuple[str, dict[str, str]]]:
-    variants: list[tuple[str, dict[str, str]]] = [("baseline", {})]
-    for header_name in UNFOLD_HEADERS:
-        variants.append((header_name, {header_name: "true"}))
-    return variants
+    return [("baseline", {})] + [(name, {name: "true"}) for name in UNFOLD_HEADERS]
 
 
 def output_filename(slug: str) -> str:

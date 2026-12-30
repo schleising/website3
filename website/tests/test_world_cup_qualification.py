@@ -1,14 +1,15 @@
 from __future__ import annotations
 
 import unittest
+from datetime import UTC
 
+from website.football.models import Match, TableItem, Team
 from website.football.world_cup_db import (
     _apply_current_edition_qualification_labels,
     _apply_guaranteed_qualification_labels,
     _is_guaranteed_best_third_placed,
     _ThirdPlaceStats,
 )
-from website.football.models import Match, TableItem, Team
 
 
 def _team(team_id: int, name: str) -> Team:
@@ -459,7 +460,7 @@ class WorldCupBestThirdQualificationTests(unittest.TestCase):
         )
 
     def test_q_suppressed_for_team_while_their_match_is_in_progress(self) -> None:
-        from datetime import datetime, timezone
+        from datetime import datetime
 
         leader = _team(1, "Leader")
         runner = _team(2, "Runner")
@@ -525,7 +526,7 @@ class WorldCupBestThirdQualificationTests(unittest.TestCase):
                     "winner": None,
                 },
                 "id": 99,
-                "utcDate": datetime(2026, 6, 20, 18, 0, tzinfo=timezone.utc),
+                "utcDate": datetime(2026, 6, 20, 18, 0, tzinfo=UTC),
                 "status": "IN_PLAY",
                 "minute": 80,
                 "matchday": 3,

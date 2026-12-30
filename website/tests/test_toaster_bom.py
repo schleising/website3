@@ -2,7 +2,12 @@ from __future__ import annotations
 
 import unittest
 
-from website.toaster.files import TOASTER_DIR, TOASTER_FILES, WEBSITE_ROOT, resolve_toaster_file
+from website.toaster.files import (
+    TOASTER_DIR,
+    TOASTER_FILES,
+    WEBSITE_ROOT,
+    resolve_toaster_file,
+)
 
 
 class ToasterFilesTests(unittest.TestCase):

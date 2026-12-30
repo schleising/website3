@@ -1,5 +1,6 @@
 from pydantic import BaseModel, Field
 
+
 class AircraftModel(BaseModel):
     icao24: str
     timestamp: str

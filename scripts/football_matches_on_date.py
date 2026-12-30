@@ -14,7 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -94,7 +94,7 @@ def wc_api_dates(match_day: date) -> tuple[date, date]:
         match_day.month,
         match_day.day,
         tzinfo=WC_TOURNAMENT_TZ,
-    ).astimezone(timezone.utc)
+    ).astimezone(UTC)
     day_end = (day_start + timedelta(days=1) - timedelta(microseconds=1)).date()
     return day_start.date(), day_end
 
@@ -171,7 +171,7 @@ def format_kickoff(match: dict) -> str:
     if not utc_date:
         return "??:??"
     kickoff = datetime.fromisoformat(utc_date.replace("Z", "+00:00"))
-    return kickoff.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M")
+    return kickoff.astimezone(UTC).strftime("%Y-%m-%d %H:%M")
 
 
 def format_status(match: dict) -> str:
@@ -233,11 +233,7 @@ def main() -> None:
     api_token = load_api_token()
     session = create_session(api_token)
 
-    competitions: list[str]
-    if args.competition == "both":
-        competitions = ["PL", "WC"]
-    else:
-        competitions = [args.competition]
+    competitions: list[str] = ["PL", "WC"] if args.competition == "both" else [args.competition]
 
     try:
         for index, competition in enumerate(competitions):

@@ -9,9 +9,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from fastapi import Depends, FastAPI, Request
 from fastapi.templating import Jinja2Templates
 from starlette.testclient import TestClient
+
+from fastapi import Depends, FastAPI, Request
 
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
@@ -34,21 +35,21 @@ def _install_database_stub() -> None:
         def get_collection(self, _name, **_kwargs):
             return None
 
-    setattr(module, "Database", _DummyDatabase)
+    module.Database = _DummyDatabase
     sys.modules["website.database.database"] = module
 
 
 _install_database_stub()
 
-from website.account.user_model import User  # noqa: E402
-from website.account.nginx_auth import user_can_use_ai  # noqa: E402
 import website.ai.client as ai_client  # noqa: E402
 import website.ai.context as ai_context  # noqa: E402
 import website.ai.models as ai_models  # noqa: E402
 import website.ai.router as ai_router_module  # noqa: E402
-from website.ai.render import render_assistant_markdown  # noqa: E402
 import website.ai.service as ai_service  # noqa: E402
 import website.ai.store as ai_store  # noqa: E402
+from website.account.nginx_auth import user_can_use_ai  # noqa: E402
+from website.account.user_model import User  # noqa: E402
+from website.ai.render import render_assistant_markdown  # noqa: E402
 
 
 def _make_user(ai_available: bool) -> User:
@@ -91,8 +92,9 @@ class _FakeStore:
     async def list_chats_for_user(self, owner: str) -> list[ai_models.ChatDocument]:
         if owner != "alice":
             return []
-        chats = [copy.deepcopy(c) for c in [self.chat, *self.extra_chats.values()] if c.deleted_at is None]
-        return chats
+        return [
+            copy.deepcopy(c) for c in [self.chat, *self.extra_chats.values()] if c.deleted_at is None
+        ]
 
     async def get_owned_chat(self, chat_id: str, owner: str) -> ai_models.ChatDocument | None:
         chat = self._lookup(chat_id, owner)

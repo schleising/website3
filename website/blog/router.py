@@ -1,11 +1,15 @@
 from asyncio import gather
 
-from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
-from .blog import get_blog_list, get_blog_by_id, get_blog_html, get_blog_author
-from ..utils.markdown_preview import build_markdown_preview, extract_first_mermaid_preview
+from fastapi import APIRouter, Request
+
+from ..utils.markdown_preview import (
+    build_markdown_preview,
+    extract_first_mermaid_preview,
+)
+from .blog import get_blog_author, get_blog_by_id, get_blog_html, get_blog_list
 
 TEMPLATES = Jinja2Templates("/app/templates")
 
@@ -20,7 +24,7 @@ async def get_aircraft_page(request: Request):
     card_authors = await gather(*(get_blog_author(blog) for blog in blog_list)) if blog_list else []
     blog_cards = []
     has_mermaid_previews = False
-    for blog, (first_name, last_name) in zip(blog_list, card_authors):
+    for blog, (first_name, last_name) in zip(blog_list, card_authors, strict=True):
         preview_text = build_markdown_preview(blog.text)
         mermaid_preview = extract_first_mermaid_preview(blog.text)
         if mermaid_preview is not None:

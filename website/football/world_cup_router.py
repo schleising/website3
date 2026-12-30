@@ -1,17 +1,25 @@
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+
 from ..account.csrf import validate_csrf
-from .football_utils import update_match_timezone, kickoff_utc_iso, match_status_pill_class
+from .football_utils import (
+    kickoff_utc_iso,
+    match_status_pill_class,
+    update_match_timezone,
+)
 from .models import (
+    PushSubscriptionDocument,
     SubscriptionPreferencesResponse,
     SubscriptionPreferencesUpdateRequest,
-    PushSubscriptionDocument,
 )
-from .subscription_scope import get_wc_subscribable_team_ids, merge_subscription_team_ids
+from .subscription_scope import (
+    get_wc_subscribable_team_ids,
+    merge_subscription_team_ids,
+)
 from .world_cup_db import (
     build_knockout_bracket_diagram,
     build_overview_group_playoff_sections,
@@ -22,7 +30,6 @@ from .world_cup_db import (
     infer_current_wc_edition,
     list_group_stage_summary_sections,
     prepare_group_table_for_display,
-    apply_live_qualification_labels,
     retrieve_all_edition_matches,
     retrieve_all_group_standings,
     retrieve_distinct_teams,
@@ -34,39 +41,39 @@ from .world_cup_db import (
 )
 from .world_cup_utils import (
     adjacent_group_slugs,
+    build_group_matchday_groups,
     edition_has_group_stage,
     edition_has_knockout_stage,
     edition_hides_goal_difference_column,
     edition_is_historic,
     edition_is_live,
+    edition_label,
     edition_summary_rules_sections,
     edition_summary_synopsis,
     edition_uses_goal_average,
-    edition_label,
-    format_goal_average,
-    standings_rules_visitor_lines,
-    group_order_for_edition,
     filter_confirmed_knockout_matches,
+    format_goal_average,
+    group_order_for_edition,
     group_slug_to_label,
     is_valid_round_slug,
     knockout_match_has_confirmed_teams,
     knockout_winner_side,
-    world_cup_edition_query,
-    world_cup_edition_switch_url_for_edition,
-    build_group_matchday_groups,
-    world_cup_display_score,
-    world_cup_match_status_display,
-    world_cup_knockout_tv_station,
-    world_cup_knockout_tv_logo_url,
-    world_cup_knockout_tv_logo_label,
-    world_cup_knockout_tv_logos,
-    world_cup_match_venue_label,
-    world_cup_score_annotation,
-    world_cup_all_matches_bg_label,
     normalise_group_slug,
     normalise_round_slug,
     round_slug_to_label,
     round_slug_to_stage,
+    standings_rules_visitor_lines,
+    world_cup_all_matches_bg_label,
+    world_cup_display_score,
+    world_cup_edition_query,
+    world_cup_edition_switch_url_for_edition,
+    world_cup_knockout_tv_logo_label,
+    world_cup_knockout_tv_logo_url,
+    world_cup_knockout_tv_logos,
+    world_cup_knockout_tv_station,
+    world_cup_match_status_display,
+    world_cup_match_venue_label,
+    world_cup_score_annotation,
 )
 
 world_cup_router = APIRouter()
@@ -193,10 +200,10 @@ def _subscription_router_helpers():
     from .router import (
         _assert_subscription_owner,
         _build_football_auth_links,
-        _get_current_season_teams,
         _get_current_season_key,
-        _require_logged_in_username,
+        _get_current_season_teams,
         _request_username,
+        _require_logged_in_username,
     )
 
     return {
@@ -244,17 +251,14 @@ def _build_date_groups(matches: list) -> list[dict]:
         grouped_matches.setdefault(date_key, []).append(match)
         labels[date_key] = match_date.strftime("%a %d %b")
 
-    day_groups: list[dict] = []
-    for date_key in sorted(grouped_matches):
-        day_groups.append(
-            {
-                "label": labels[date_key],
-                "anchor_id": f"wc-date-{date_key}",
-                "matches": grouped_matches[date_key],
-            }
-        )
-
-    return day_groups
+    return [
+        {
+            "label": labels[date_key],
+            "anchor_id": f"wc-date-{date_key}",
+            "matches": grouped_matches[date_key],
+        }
+        for date_key in sorted(grouped_matches)
+    ]
 
 
 def _build_overview_jump_targets(

@@ -36,7 +36,10 @@ class _Args(argparse.Namespace):
 
 def _parse_args() -> bool:
     parser = argparse.ArgumentParser(
-        description="Move git dependencies to their latest version tags, upgrade the uv lock, sync .venv, and export requirements.txt for each service."
+        description=(
+            "Move git dependencies to their latest version tags, upgrade the uv lock, "
+            "sync .venv, and export requirements.txt for each service."
+        )
     )
     _ = parser.add_argument(
         "--dry-run",
@@ -50,11 +53,7 @@ def _string_dict(value: object) -> dict[str, object] | None:
     if not isinstance(value, dict):
         return None
     raw = cast(dict[object, object], value)
-    mapped: dict[str, object] = {}
-    for key, item in raw.items():
-        if isinstance(key, str):
-            mapped[key] = item
-    return mapped
+    return {key: item for key, item in raw.items() if isinstance(key, str)}
 
 
 def _find_uv() -> str:

@@ -18,12 +18,11 @@ import sys
 import threading
 import time
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import requests
-from urllib3.util.retry import Retry
 from requests import Response, Session, status_codes
 from requests.adapters import HTTPAdapter
 from requests.exceptions import (
@@ -33,6 +32,7 @@ from requests.exceptions import (
     Timeout,
     TooManyRedirects,
 )
+from urllib3.util.retry import Retry
 
 # --- configuration switches ---------------------------------------------------
 
@@ -49,8 +49,8 @@ _RATE_LIMIT_HEADER_PREFIXES = ("x-request", "x-ratelimit", "retry-after")
 
 WC_API_BASE = "https://api.football-data.org/v4/competitions/WC"
 WC_EDITION = "2026"
-WC_TOURNAMENT_START = datetime(2026, 6, 11, tzinfo=timezone.utc)
-WC_TOURNAMENT_END = datetime(2026, 7, 19, 23, 59, 59, tzinfo=timezone.utc)
+WC_TOURNAMENT_START = datetime(2026, 6, 11, tzinfo=UTC)
+WC_TOURNAMENT_END = datetime(2026, 7, 19, 23, 59, 59, tzinfo=UTC)
 WC_TOURNAMENT_TZ = ZoneInfo("America/Los_Angeles")
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -64,7 +64,7 @@ class FootballApiRateLimiter:
     _last_request_monotonic: float | None = None
 
     @classmethod
-    def acquire(cls, url: str) -> float:
+    def acquire(cls, _url: str) -> float:
         """Wait if needed; return seconds waited (0 if none)."""
         with cls._lock:
             now = time.monotonic()
@@ -115,20 +115,20 @@ class PollOutcome:
 
 def build_live_poll_url(competition: str) -> str:
     if competition == "PL":
-        today = datetime.now(timezone.utc).date()
+        today = datetime.now(UTC).date()
         return (
             "https://api.football-data.org/v4/competitions/PL/matches"
             f"?dateFrom={today}&dateTo={today}"
         )
 
     if competition == "WC":
-        tournament_today = datetime.now(timezone.utc).astimezone(WC_TOURNAMENT_TZ).date()
+        tournament_today = datetime.now(UTC).astimezone(WC_TOURNAMENT_TZ).date()
         day_start = datetime(
             tournament_today.year,
             tournament_today.month,
             tournament_today.day,
             tzinfo=WC_TOURNAMENT_TZ,
-        ).astimezone(timezone.utc)
+        ).astimezone(UTC)
         day_end = (day_start + timedelta(days=1) - timedelta(microseconds=1)).date()
         return (
             f"{WC_API_BASE}/matches"
@@ -169,10 +169,7 @@ def perform_live_poll(
     headers: dict[str, str],
 ) -> PollOutcome:
     """Mirror backend get_request() for a single live poll GET."""
-    if is_football_data_url(url):
-        rate_wait = FootballApiRateLimiter.acquire(url)
-    else:
-        rate_wait = 0.0
+    rate_wait = FootballApiRateLimiter.acquire(url) if is_football_data_url(url) else 0.0
 
     started = time.monotonic()
     response: Response | None = None
@@ -332,7 +329,7 @@ def main() -> None:
 
     try:
         while True:
-            ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            ts = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
             outcome = perform_live_poll(url, session=session, headers=headers)
             if outcome.ok:
                 print(f"{ts} {outcome.summary}")

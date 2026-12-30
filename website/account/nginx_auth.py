@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from typing import Any
 
-
 NGINX_AUTH_REQUIRE_TOOLS = "tools"
 NGINX_AUTH_REQUIRE_OVERSEERR = "overseerr"
 NGINX_AUTH_REQUIRE_VALUES = {

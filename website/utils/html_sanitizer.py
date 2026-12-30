@@ -1,5 +1,5 @@
-from importlib import import_module
 import re
+from importlib import import_module
 from typing import Any
 
 bleach: Any = import_module("bleach")

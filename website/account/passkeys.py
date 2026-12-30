@@ -1,10 +1,8 @@
 from __future__ import annotations
 
-from base64 import urlsafe_b64decode, urlsafe_b64encode
 import json
+from base64 import urlsafe_b64decode, urlsafe_b64encode
 from typing import Any
-
-from fastapi import HTTPException, Request, status
 
 from webauthn import (
     generate_authentication_options,
@@ -20,6 +18,8 @@ from webauthn.helpers.structs import (
     ResidentKeyRequirement,
     UserVerificationRequirement,
 )  # pyright: ignore[reportMissingImports]
+
+from fastapi import HTTPException, Request, status
 
 PASSKEY_RP_NAME = "schleising.net"
 PASSKEY_PRIMARY_DOMAIN = "schleising.net"

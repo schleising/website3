@@ -1,12 +1,12 @@
-from datetime import datetime, timezone
-from enum import Enum
+from datetime import UTC, datetime
+from enum import StrEnum
 from typing import Any
 
 from pydantic import BaseModel, Field, field_validator
 
 
 # The instance type of the capability, e.g. "online" or "sensorTemperature"
-class InstanceType(str, Enum):
+class InstanceType(StrEnum):
     ONLINE = "online"
     TEMPERATURE = "sensorTemperature"
     HUMIDITY = "sensorHumidity"
@@ -142,8 +142,8 @@ class TimeseriesDataResponse(BaseModel):
 def _utc_isoformat(timestamp: datetime) -> str:
     """Format a stored UTC timestamp. A naive value is UTC, matching the collection."""
     if timestamp.tzinfo is None:
-        timestamp = timestamp.replace(tzinfo=timezone.utc)
-    return timestamp.astimezone(timezone.utc).isoformat()
+        timestamp = timestamp.replace(tzinfo=UTC)
+    return timestamp.astimezone(UTC).isoformat()
 
 
 def select_heating_changes(

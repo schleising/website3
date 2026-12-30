@@ -1,11 +1,10 @@
 import logging
 
 import aiohttp
-
-from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
 
+from fastapi import APIRouter, Request
 
 TEMPLATES = Jinja2Templates("/app/templates")
 
@@ -28,10 +27,9 @@ async def sun_times(lat: float, lon: float) -> JSONResponse:
     sunrise_api_url = f"https://api.sunrise-sunset.org/json?lat={lat}&lng={lon}&formatted=0"
 
     try:
-        async with aiohttp.ClientSession() as session:
-            async with session.get(sunrise_api_url) as response:
-                payload = await response.json()
-                return JSONResponse(status_code=response.status, content=payload)
+        async with aiohttp.ClientSession() as session, session.get(sunrise_api_url) as response:
+            payload = await response.json()
+            return JSONResponse(status_code=response.status, content=payload)
     except Exception as error:
         logging.error("Error fetching sunrise data: %s", error)
         return JSONResponse(

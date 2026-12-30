@@ -1,16 +1,16 @@
 from __future__ import annotations
 
 import logging
+import os
 from collections import deque
+from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
-import os
 from secrets import token_bytes, token_urlsafe
 from time import time
+from typing import Any
 from urllib.parse import urlencode, urlparse
-from typing import Any, Mapping
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from fastapi.templating import Jinja2Templates
@@ -19,6 +19,10 @@ from pymongo import ASCENDING, ReturnDocument
 from pymongo.errors import DuplicateKeyError
 from starlette.responses import RedirectResponse, Response
 
+from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
+
+from ..utils.cookie_policy import cookie_domain_for_request
+from ..utils.user_management_access import require_user_management_access
 from . import (
     access_token_collection,
     email_link_token_collection,
@@ -42,13 +46,13 @@ from .access_tokens import (
     is_exchange_rate_limited,
     is_playwright_session,
     list_tokens_for_user,
-    session_scope_allowed,
     parse_access_token,
     parse_duration,
     record_exchange_failure,
     record_exchange_use,
     require_cookie_session,
     revoke_access_token,
+    session_scope_allowed,
     to_public,
     token_fingerprint,
     utc_now,
@@ -57,8 +61,8 @@ from .access_tokens import (
 from .admin import (
     _set_login_cookie,
     authenticate_user,
-    get_login_response,
     get_login_json_response,
+    get_login_response,
     get_user,
     get_user_in_db,
     is_user_passkey_enrolled,
@@ -66,15 +70,10 @@ from .admin import (
 )
 from .csrf import is_same_origin_request, validate_csrf
 from .emailer import send_email
-from .passkeys import (
-    authentication_options_as_dict,
-    bytes_to_b64url,
-    registration_options_as_dict,
-    verify_authentication_response_payload,
-    verify_registration_response_payload,
-    webauthn_context_for_request,
-)
-from .user_model import PasskeyCredential, User, UserInDB
+from .next_path import build_create_url as _build_create_url
+from .next_path import build_login_url as _build_login_url
+from .next_path import redirect_target_from_next as _redirect_target_from_next
+from .next_path import safe_next_path as _safe_next_path
 from .nginx_auth import (
     NGINX_AUTH_REQUIRE_OVERSEERR,
     NGINX_AUTH_REQUIRE_TOOLS,
@@ -84,15 +83,16 @@ from .nginx_auth import (
     user_can_use_overseerr,
     user_can_use_tools,
 )
-from .next_path import (
-    build_create_url as _build_create_url,
-    build_login_url as _build_login_url,
-    redirect_target_from_next as _redirect_target_from_next,
-    safe_next_path as _safe_next_path,
-)
-from ..utils.user_management_access import require_user_management_access
-from ..utils.cookie_policy import cookie_domain_for_request
 from .notifications_router import notifications_router
+from .passkeys import (
+    authentication_options_as_dict,
+    bytes_to_b64url,
+    registration_options_as_dict,
+    verify_authentication_response_payload,
+    verify_registration_response_payload,
+    webauthn_context_for_request,
+)
+from .user_model import PasskeyCredential, User, UserInDB
 
 # Set the Jinja template location
 TEMPLATES = Jinja2Templates("/app/templates")
@@ -251,12 +251,7 @@ def _is_bot_like_create_submission(website: str, form_loaded_at: str) -> bool:
         return True
 
     elapsed = now_ts - loaded_at
-    if elapsed < SIGNUP_MIN_FORM_FILL_SECONDS:
-        return True
-    if elapsed > SIGNUP_MAX_FORM_AGE_SECONDS:
-        return True
-
-    return False
+    return elapsed < SIGNUP_MIN_FORM_FILL_SECONDS or elapsed > SIGNUP_MAX_FORM_AGE_SECONDS
 
 
 def _normalise_username(raw_username: str) -> str:
@@ -367,16 +362,13 @@ def _is_web_app_login_target(next_target: str | None) -> bool:
 
     parsed = urlparse(candidate)
     host = (parsed.hostname or "").lower()
-    if host in {
+    return host in {
         "feeds.schleising.net",
         "football.schleising.net",
         "units.schleising.net",
         "cryptics.schleising.net",
         "chat.schleising.net",
-    }:
-        return True
-
-    return False
+    }
 
 
 async def _ensure_webauthn_challenge_indexes() -> None:
@@ -1171,7 +1163,7 @@ async def request_recovery_email_verification(
 @account_router.post("/webauthn/register/begin/")
 async def webauthn_register_begin(
     request: Request,
-    payload: PasskeyRegisterBeginPayload,
+    _payload: PasskeyRegisterBeginPayload,
     _: None = Depends(validate_csrf),
 ):
     require_cookie_session(request)
@@ -1550,7 +1542,9 @@ async def webauthn_authenticate_begin(
                     {
                         "status": "error",
                         "reason": "migration_required",
-                        "migration_url": _migration_url(username, _safe_next_path(payload.next_path), "migration_required"),
+                        "migration_url": _migration_url(
+                            username, _safe_next_path(payload.next_path), "migration_required"
+                        ),
                     },
                     status_code=status.HTTP_409_CONFLICT,
                 )
@@ -2108,8 +2102,7 @@ async def protected(request: Request):
                 "is_admin": bool(getattr(user, "can_use_tools", False)),
             }
         )
-    else:
-        return JSONResponse({"error": "unauthenticated"}, status_code=401)
+    return JSONResponse({"error": "unauthenticated"}, status_code=401)
 
 
 # --- Playwright access tokens (see design/Access-Tokens.md) ---

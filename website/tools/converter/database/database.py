@@ -1,24 +1,25 @@
 import re
 from bisect import bisect_left
-from datetime import datetime, timedelta
+from collections.abc import Mapping
+from datetime import UTC, datetime, timedelta
 from statistics import median
 from time import monotonic
-from typing import Any, Mapping
+from typing import Any
 
+from media_cover_art import ArtDisplayFields
 from pymongo import ASCENDING, DESCENDING, UpdateOne
 
+from ..cover_art_runtime import (
+    resolve_art_for_display_many,
+    source_path_matching_cover_art,
+)
+from ..messages.messages import ConvertedFileData, FileToConvertData, StatisticsMessage
+from . import media_collection
 from .models import (
     ConvertedFileDataFromDb,
     FileData,
     effective_video_information_from_db,
 )
-from ..messages.messages import StatisticsMessage, ConvertedFileData, FileToConvertData
-from media_cover_art import ArtDisplayFields
-from ..cover_art_runtime import (
-    resolve_art_for_display_many,
-    source_path_matching_cover_art,
-)
-from . import media_collection
 
 _STATISTICS_CACHE_SECONDS = 30.0
 _statistics_cache: tuple[float, StatisticsMessage] | None = None
@@ -138,7 +139,7 @@ def _sum_statistics_rows(rows: list[dict[str, Any]]) -> dict[str, int]:
         "tv_in_progress",
         "conversion_errors",
     )
-    totals = {key: 0 for key in keys}
+    totals = dict.fromkeys(keys, 0)
     for row in rows:
         for key in keys:
             value = row.get(key, 0)
@@ -365,7 +366,7 @@ class DatabaseTools:
         if media_collection is None:
             return [], [], {}, {}, {}, 0.25
 
-        now = datetime.now()
+        now = datetime.now(UTC)
         if (
             self._prediction_cache_time is not None
             and now - self._prediction_cache_time < self._prediction_cache_ttl
@@ -797,8 +798,8 @@ class DatabaseTools:
         if media_collection is None:
             return []
 
-        # Find files that have been converted in the last day, sorted by the time they were converted in descending order
-        # Returning only the filename, pre_conversion_size and current_size fields
+        # Files converted in the last 7 days, sorted by conversion time descending.
+        # Returning only filename, pre_conversion_size and current_size fields
         db_file_cursor = media_collection.find(
             {
                 "conversion_required": True,
@@ -806,7 +807,7 @@ class DatabaseTools:
                 "converted": True,
                 "conversion_error": False,
                 "deleted": False,
-                "end_conversion_time": {"$gte": datetime.now() - timedelta(days=7)},
+                "end_conversion_time": {"$gte": datetime.now(UTC) - timedelta(days=7)},
             },
             sort=[("end_conversion_time", DESCENDING)],
             projection=[
@@ -839,7 +840,7 @@ class DatabaseTools:
         )
 
         # Convert the list of FileData objects to a list of file paths
-        file_list = [
+        return [
             self._create_converted_data(
                 count,
                 ConvertedFileDataFromDb.model_validate(data),
@@ -848,8 +849,6 @@ class DatabaseTools:
             )
             for count, data in enumerate(db_file_list)
         ]
-
-        return file_list
 
     async def get_files_to_convert(self) -> list[FileToConvertData]:
         if media_collection is None:
@@ -1047,7 +1046,7 @@ class DatabaseTools:
             sorted(conversions_by_backend.items(), key=lambda item: item[1], reverse=True)
         )
 
-        statistics_message = StatisticsMessage(
+        return StatisticsMessage(
             total_files=total_files,
             total_converted=total_converted,
             total_to_convert=total_to_convert,
@@ -1070,8 +1069,6 @@ class DatabaseTools:
             conversions_by_backend=conversions_by_backend,
         )
 
-        # Return the StatisticsMessage
-        return statistics_message
 
     async def retry_conversion_errors(self) -> bool:
         if media_collection is None:

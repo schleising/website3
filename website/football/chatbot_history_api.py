@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime
 from time import perf_counter
-import re
 
 import bcrypt
+
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 
 from . import football_api_keys
@@ -24,7 +25,6 @@ from .football_db import (
 )
 from .football_utils import update_match_timezone
 from .models import LiveTableItem, Match, Team
-
 
 football_history_api_router = APIRouter()
 
@@ -152,7 +152,9 @@ def _match_to_result_row(match: Match, season_key: str) -> dict[str, object]:
     }
 
 
-def _normalise_metrics_fields(data: list[dict[str, object]], group_fields: list[str], metrics: list[str]) -> list[dict[str, object]]:
+def _normalise_metrics_fields(
+    data: list[dict[str, object]], group_fields: list[str], metrics: list[str]
+) -> list[dict[str, object]]:
     normalised_rows: list[dict[str, object]] = []
 
     for row in data:
@@ -630,7 +632,6 @@ async def _build_head_to_head_data(
         bucket["matches_played"] = _to_int(bucket.get("matches_played")) + 1
 
         home_team_name = str(row.get("home_team", ""))
-        away_team_name = str(row.get("away_team", ""))
         home_goals = _to_int(row.get("home_goals"))
         away_goals = _to_int(row.get("away_goals"))
 

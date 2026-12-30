@@ -1,18 +1,16 @@
-from datetime import datetime, timedelta, UTC
 import json
 import logging
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from bson import ObjectId
-
-from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
-
 from pydantic import BaseModel, Field
 
-from ...database.models import ObjectIdPydanticAnnotation
+from fastapi import APIRouter, HTTPException, Request
 
+from ...database.models import ObjectIdPydanticAnnotation
 from . import event_collection, event_log_collection
 
 # Set the base template location
@@ -141,13 +139,12 @@ async def create_logging_type(request: Request):
             status_code=201,
             headers={"Content-Type": "application/json"},
         )
-    else:
-        # Return a 500 status code to indicate an internal server error
-        return JSONResponse(
-            content={"error": "Internal server error"},
-            status_code=500,
-            headers={"Content-Type": "application/json"},
-        )
+    # Return a 500 status code to indicate an internal server error
+    return JSONResponse(
+        content={"error": "Internal server error"},
+        status_code=500,
+        headers={"Content-Type": "application/json"},
+    )
 
 
 # POST request to log an event
@@ -206,13 +203,12 @@ async def log_event(request: Request):
             status_code=201,
             headers={"Content-Type": "application/json"},
         )
-    else:
-        # Return a 500 status code to indicate an internal server error
-        return JSONResponse(
-            content={"error": "Internal server error"},
-            status_code=500,
-            headers={"Content-Type": "application/json"},
-        )
+    # Return a 500 status code to indicate an internal server error
+    return JSONResponse(
+        content={"error": "Internal server error"},
+        status_code=500,
+        headers={"Content-Type": "application/json"},
+    )
 
 
 # Handler for the stats page
@@ -242,7 +238,7 @@ async def stats(event_type: str, request: Request):
 # Handler for the charts page
 @logger_router.get("/charts/{event_type}", response_class=HTMLResponse)
 @logger_router.get("/charts/{event_type}/", response_class=HTMLResponse)
-async def charts(event_type: str, request: Request):
+async def charts(event_type: str, _request: Request):
     logging.info(f"Logger charts page requested for {event_type}")
 
     raise HTTPException(status_code=404, detail="Not Found")
@@ -305,19 +301,18 @@ async def edit_event_type(event_id: str, request: Request):
             status_code=201,
             headers={"Content-Type": "application/json"},
         )
-    else:
-        # Return a 500 status code to indicate an internal server error
-        return JSONResponse(
-            content={"error": "Internal server error"},
-            status_code=500,
-            headers={"Content-Type": "application/json"},
-        )
+    # Return a 500 status code to indicate an internal server error
+    return JSONResponse(
+        content={"error": "Internal server error"},
+        status_code=500,
+        headers={"Content-Type": "application/json"},
+    )
 
 
 # Handler for a delete event request
 @logger_router.delete("/delete/{event_id}", response_class=JSONResponse)
 @logger_router.delete("/delete/{event_id}/", response_class=JSONResponse)
-async def delete_event(event_id: str, request: Request):
+async def delete_event(event_id: str, _request: Request):
     # Log the delete event request
     logging.info(f"Delete event requested: {event_id}")
 
@@ -347,10 +342,9 @@ async def delete_event(event_id: str, request: Request):
             status_code=204,
             headers={"Content-Type": "application/json"},
         )
-    else:
-        # Return a 500 status code to indicate an internal server error
-        return JSONResponse(
-            content={"error": "Internal server error"},
-            status_code=500,
-            headers={"Content-Type": "application/json"},
-        )
+    # Return a 500 status code to indicate an internal server error
+    return JSONResponse(
+        content={"error": "Internal server error"},
+        status_code=500,
+        headers={"Content-Type": "application/json"},
+    )

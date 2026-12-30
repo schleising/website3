@@ -8,7 +8,6 @@ import re
 import sys
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_PATH = ROOT / "website" / "static" / "data" / "cryptics" / "abbreviations.json"
 CATEGORIES = frozenset({"general", "chemistry", "roman", "chess", "compass", "foreign", "rank"})

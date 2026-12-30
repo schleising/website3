@@ -1,8 +1,9 @@
-from enum import Enum
+from enum import StrEnum
 
 from pydantic import BaseModel
 
-class MessageTypes(str, Enum):
+
+class MessageTypes(StrEnum):
     CONVERTING_FILES = "converting_files"
     FILES_TO_CONVERT = "files_to_convert"
     CONVERTED_FILES = "converted_files"

@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
 from .models import (
@@ -9,10 +9,7 @@ from .models import (
 
 def kickoff_utc_iso(value: datetime) -> str:
     """Return an ISO-8601 UTC timestamp with an explicit Z suffix for HTML/JS."""
-    if value.tzinfo is None:
-        utc_value = value.replace(tzinfo=timezone.utc)
-    else:
-        utc_value = value.astimezone(timezone.utc)
+    utc_value = value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
 
     return utc_value.replace(microsecond=0).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -60,7 +57,7 @@ def update_match_timezone(matches: list[Match]) -> list[Match]:
     for match in matches:
         utc_date = match.utc_date
         if utc_date.tzinfo is None:
-            utc_date = utc_date.replace(tzinfo=timezone.utc)
+            utc_date = utc_date.replace(tzinfo=UTC)
         match.local_date = utc_date.astimezone(local_tz)
 
     return matches

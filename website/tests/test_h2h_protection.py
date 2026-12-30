@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 import importlib.util
-from pathlib import Path
 import sys
 import unittest
+from pathlib import Path
 
 from starlette.requests import Request
 
@@ -153,7 +153,9 @@ class HeadToHeadProtectionTests(unittest.TestCase):
             [
                 (
                     "user-agent",
-                    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/148.0.0.0 Mobile/15E148 Safari/604.1",
+                    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_3 like Mac OS X) "
+                    "AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/148.0.0.0 "
+                    "Mobile/15E148 Safari/604.1",
                 ),
                 ("accept-language", "en-US,en;q=0.9"),
                 ("sec-fetch-dest", "document"),
@@ -170,7 +172,9 @@ class HeadToHeadProtectionTests(unittest.TestCase):
             [
                 (
                     "user-agent",
-                    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/148.0.0.0 Mobile/15E148 Safari/604.1",
+                    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_3 like Mac OS X) "
+                    "AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/148.0.0.0 "
+                    "Mobile/15E148 Safari/604.1",
                 ),
                 ("accept-language", "en-US,en;q=0.9"),
                 ("sec-fetch-dest", "empty"),
@@ -188,7 +192,9 @@ class HeadToHeadProtectionTests(unittest.TestCase):
             [
                 (
                     "user-agent",
-                    "Mozilla/5.0 (Linux; Android 14; Pixel 8 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Mobile Safari/537.36",
+                    "Mozilla/5.0 (Linux; Android 14; Pixel 8 Pro) "
+                    "AppleWebKit/537.36 (KHTML, like Gecko) "
+                    "Chrome/148.0.0.0 Mobile Safari/537.36",
                 ),
                 ("accept-language", "en-US,en;q=0.9"),
                 ("sec-fetch-dest", "empty"),

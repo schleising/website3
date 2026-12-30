@@ -1,16 +1,16 @@
 import logging
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+
 from ..account.csrf import validate_csrf
 from .access import require_media_access
 from .database import MediaDatabase
-
 
 TEMPLATES = Jinja2Templates("/app/templates")
 

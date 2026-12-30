@@ -9,12 +9,12 @@ from unittest.mock import AsyncMock, patch
 from urllib.parse import unquote
 
 import bcrypt
-from fastapi import HTTPException
 from fastapi.requests import Request
 from jose import jwt
 
-from website.account import access_tokens
-from website.account import admin, router as account_router
+from fastapi import HTTPException
+from website.account import access_tokens, admin
+from website.account import router as account_router
 from website.account.access_tokens import (
     AccessToken,
     check_scopes_against_user,
@@ -31,8 +31,8 @@ from website.account.access_tokens import (
     record_exchange_failure,
     require_cookie_session,
     session_scope_allowed,
-    token_fingerprint,
     to_public,
+    token_fingerprint,
     verify_access_token,
 )
 from website.account.csrf import is_same_origin_request
@@ -155,9 +155,12 @@ class _FakeCollection:
         if doc is None:
             return SimpleNamespace(deleted_count=0)
         revoked_filter = query.get("revoked_at")
-        if isinstance(revoked_filter, dict) and "$ne" in revoked_filter:
-            if doc.get("revoked_at") == revoked_filter["$ne"]:
-                return SimpleNamespace(deleted_count=0)
+        if (
+            isinstance(revoked_filter, dict)
+            and "$ne" in revoked_filter
+            and doc.get("revoked_at") == revoked_filter["$ne"]
+        ):
+            return SimpleNamespace(deleted_count=0)
         del self.documents[doc["token_id"]]
         return SimpleNamespace(deleted_count=1)
 
@@ -489,7 +492,10 @@ class PlaywrightExchangeTests(unittest.TestCase):
 
     def test_expired_revoked_and_disabled_give_401(self) -> None:
         cases = [
-            (_FakeCollection([_stored_token_doc(expires_at=datetime.now(tz=UTC) - timedelta(seconds=1))]), _make_user()),
+            (
+                _FakeCollection([_stored_token_doc(expires_at=datetime.now(tz=UTC) - timedelta(seconds=1))]),
+                _make_user(),
+            ),
             (_FakeCollection([_stored_token_doc(revoked_at=datetime.now(tz=UTC))]), _make_user()),
             (_FakeCollection([_stored_token_doc()]), _make_user(disabled=True)),
         ]
@@ -654,9 +660,9 @@ class ManagementRouteTests(unittest.TestCase):
                 AsyncMock(return_value=_make_user(can_use_overseerr=False)),
             ),
             patch.object(account_router, "access_token_collection", _FakeCollection()),
+            self.assertRaises(HTTPException) as raised,
         ):
-            with self.assertRaises(HTTPException) as raised:
-                self._call_create(request, scopes=["overseerr"])
+            self._call_create(request, scopes=["overseerr"])
         self.assertEqual(raised.exception.status_code, 422)
 
     def test_create_rejects_empty_unknown_and_bad_duration(self) -> None:

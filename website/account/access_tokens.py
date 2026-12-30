@@ -19,14 +19,15 @@ from time import time
 from typing import Any
 
 import bcrypt
-from fastapi import HTTPException, Request, status
 from pydantic import BaseModel, Field
 from pymongo import ASCENDING, DESCENDING
 
+from fastapi import HTTPException, Request, status
+
+from ..utils.client_ip import client_ip_for_request
 from . import access_token_collection
 from .nginx_auth import user_can_use_ai, user_can_use_overseerr, user_can_use_tools
 from .user_model import User
-from ..utils.client_ip import client_ip_for_request
 
 logger = logging.getLogger(__name__)
 

@@ -14,52 +14,49 @@ from . import live_wc_standings, mongodb
 from .db_names import WC_DATABASE
 from .models import LiveTableItem, Match, MatchStatus, Table, TableItem, Team
 from .world_cup_utils import (
+    WC_CREST_UNKNOWN_URL,
     WC_CURRENT_EDITION,
     WC_FORMAT_EDITION_2026,
     WC_GROUP_STAGE,
+    WC_KNOCKOUT_OVERVIEW_ORDER,
+    WC_KNOCKOUT_ROUNDS,
+    apply_knockout_feeder_teams,
+    bracket_fixture_number_for_match,
+    bracket_team_label,
+    build_group_team_ids_by_slug,
     edition_has_group_stage,
     edition_has_knockout_stage,
     edition_hides_goal_difference_column,
     edition_in_group_playoff_era,
     edition_is_live,
+    filter_confirmed_knockout_matches,
     filter_group_playoffs_from_knockout_matches,
+    filter_superseded_knockout_replays,
     find_group_playoff_match,
+    group_enum_to_slug,
+    group_index_stages_for_edition,
+    group_order_for_edition,
     group_playoff_round_label,
+    group_slug_to_enum,
+    group_slug_to_label,
+    group_stage_overview_anchor,
+    group_stages_for_edition,
+    h2h_only_outranks,
+    identify_knockout_fixture_number,
     is_final_group_stage_group,
     is_last_group_stage_group,
     is_legacy_group_playoff_match,
-    build_group_team_ids_by_slug,
     knockout_qualifier_team_ids_from_group,
     list_group_playoff_matches_for_edition,
-    playoff_participant_team_ids,
-    sort_group_table_rows,
-    project_head_to_head_stats,
-    h2h_only_outranks,
-    group_order_for_edition,
-    group_stages_for_edition,
-    group_index_stages_for_edition,
-    group_stage_overview_anchor,
-    overview_group_stages_for_edition,
-    WC_KNOCKOUT_OVERVIEW_ORDER,
-    WC_KNOCKOUT_ROUNDS,
-    bracket_team_label,
-    group_enum_to_slug,
-    group_slug_to_enum,
-    group_slug_to_label,
-    bracket_fixture_number_for_match,
-    identify_knockout_fixture_number,
-    knockout_winner_side,
-    normalise_group_slug,
-    filter_confirmed_knockout_matches,
-    filter_superseded_knockout_replays,
-    order_knockout_stages_for_bracket,
-    resolve_2026_knockout_fixture_maps,
     merge_knockout_fixture_maps,
-    apply_knockout_feeder_teams,
-    resolve_world_cup_crest_url,
+    normalise_group_slug,
+    order_knockout_stages_for_bracket,
+    overview_group_stages_for_edition,
+    playoff_participant_team_ids,
+    project_head_to_head_stats,
+    resolve_2026_knockout_fixture_maps,
+    sort_group_table_rows,
     standings_label_to_slug,
-    team_is_confirmed,
-    WC_CREST_UNKNOWN_URL,
     wc_tournament_day_end_utc,
     wc_tournament_day_start_utc,
     wc_tournament_today,
@@ -535,7 +532,6 @@ def _is_guaranteed_top_spots_h2h(
     *,
     group_slug: str,
     team_count: int,
-    qualification_spots: int,
     edition: str = WC_CURRENT_EDITION,
 ) -> bool:
     if _group_is_complete(table, team_count):
@@ -618,7 +614,6 @@ def _apply_guaranteed_qualification_labels(
                 group_matches,
                 group_slug=group_slug,
                 team_count=team_count,
-                qualification_spots=qualification_spots,
                 edition=edition,
             ):
                 table_item.position_label = "Q"
@@ -769,7 +764,6 @@ def _all_group_stages_complete(
     group_tables: Mapping[str, Sequence[TableItem]],
     *,
     group_matches_by_slug: Mapping[str, list[Match]] | None = None,
-    edition: str = WC_CURRENT_EDITION,
 ) -> bool:
     # Goal metrics apply once every group supplied here has finished; the
     # caller always passes the full set in production, while tests may pass
@@ -1518,12 +1512,9 @@ async def list_group_summaries(edition: str) -> list[WorldCupGroupSummary]:
         return []
 
     standings = await retrieve_all_group_standings(edition)
-    summaries: list[WorldCupGroupSummary] = []
-
-    for group in standings:
-        summaries.append(await _build_group_summary(edition, group))
-
-    return summaries
+    return [
+        await _build_group_summary(edition, group) for group in standings
+    ]
 
 
 async def list_group_stage_summary_sections(

@@ -83,10 +83,7 @@ async def upsert_system_push_subscription(
             sort=SUBSCRIPTION_DOCUMENT_SORT,
         )
 
-        if existing is not None:
-            update_filter = {"_id": existing["_id"]}
-        else:
-            update_filter = client_query
+        update_filter = {"_id": existing["_id"]} if existing is not None else client_query
 
     try:
         await system_push_subscriptions.update_one(

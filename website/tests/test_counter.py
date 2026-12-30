@@ -3,11 +3,11 @@ from __future__ import annotations
 import unittest
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, Request
 from fastapi.templating import Jinja2Templates
 from starlette.testclient import TestClient
 
 import website.counter.router as counter_router_module
+from fastapi import Depends, FastAPI, Request
 
 
 def _set_anonymous_user(request: Request) -> None:

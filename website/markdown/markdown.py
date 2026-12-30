@@ -1,28 +1,25 @@
 from datetime import UTC, datetime
-from bson import ObjectId
 
-from pymongo.results import UpdateResult
+from bson import ObjectId
+from fastapi.encoders import jsonable_encoder
 from pymongo.errors import DuplicateKeyError, WriteError
+from pymongo.results import UpdateResult
 
 from markdown import markdown
-
-from fastapi.encoders import jsonable_encoder
 
 from ..account.user_model import User
 from ..utils.html_sanitizer import sanitize_html
 from ..utils.mermaid import MermaidExtension
-
+from . import markdown_collection
 from .models import (
-    MarkdownDataMessage,
-    MarkdownResponse,
-    MarkdownDataToDb,
-    MarkdownDataFromDb,
     BlogId,
     BlogList,
     BlogResponse,
+    MarkdownDataFromDb,
+    MarkdownDataMessage,
+    MarkdownDataToDb,
+    MarkdownResponse,
 )
-
-from . import markdown_collection
 
 
 async def convert_to_markdown(
@@ -43,38 +40,32 @@ async def convert_to_markdown(
     data_saved = None
 
     # Check whether the data should be saved to the DB
-    if data_to_convert.save_data and user is not None:
-        if markdown_collection is not None:
-            # Create a database type
-            db_input = MarkdownDataToDb(
-                title=data_to_convert.title,
-                text=data_to_convert.text,
-                username=user.username,
-                last_updated=datetime.now(tz=UTC),
+    if data_to_convert.save_data and user is not None and markdown_collection is not None:
+        # Create a database type
+        db_input = MarkdownDataToDb(
+            title=data_to_convert.title,
+            text=data_to_convert.text,
+            username=user.username,
+            last_updated=datetime.now(tz=UTC),
+        )
+
+        try:
+            # Add the data to the database
+            result: UpdateResult = await markdown_collection.replace_one(
+                {"title": data_to_convert.title, "username": user.username},
+                jsonable_encoder(db_input),
+                upsert=True,
             )
 
-            try:
-                # Add the data to the database
-                result: UpdateResult = await markdown_collection.replace_one(
-                    {"title": data_to_convert.title, "username": user.username},
-                    jsonable_encoder(db_input),
-                    upsert=True,
-                )
-
-                # If the transaction was successful, set data_savedd to True
-                if result.modified_count > 0 or result.upserted_id is not None:
-                    data_saved = True
-                else:
-                    data_saved = False
-            except DuplicateKeyError:
-                data_saved = False
-            except WriteError:
-                data_saved = False
+            # If the transaction was successful, set data_savedd to True
+            data_saved = result.modified_count > 0 or result.upserted_id is not None
+        except DuplicateKeyError:
+            data_saved = False
+        except WriteError:
+            data_saved = False
 
     # Create a response message
-    response_msg = MarkdownResponse(markdown_text=converted_text, data_saved=data_saved)
-
-    return response_msg
+    return MarkdownResponse(markdown_text=converted_text, data_saved=data_saved)
 
 
 async def get_blog_list(user: User | None) -> BlogList:
@@ -107,13 +98,7 @@ async def get_blog_text(blog_id: str) -> BlogResponse:
         item_db = await markdown_collection.find_one({"_id": ObjectId(blog_id)})
 
         # Convert it to a response
-        if item_db is not None:
-            markdown_data = BlogResponse.model_validate(item_db)
-        else:
-            markdown_data = BlogResponse()
-
-        # Return the response
-        return markdown_data
+        return BlogResponse.model_validate(item_db) if item_db is not None else BlogResponse()
 
     # Return an empty repsonse
     return BlogResponse()

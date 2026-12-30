@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import copy
 import unittest
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from website.football.models import Match, TableItem, Team
 from website.football.world_cup_db import (
@@ -112,7 +112,7 @@ def _group_match(
     payload.update(
         {
             "id": match_id,
-            "utcDate": datetime(2026, 6, 11, 18, 0, tzinfo=timezone.utc),
+            "utcDate": datetime(2026, 6, 11, 18, 0, tzinfo=UTC),
             "status": "FINISHED" if finished else "SCHEDULED",
             "group": group,
             "homeTeam": {

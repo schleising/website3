@@ -6,11 +6,11 @@ import logging
 from pathlib import Path
 from typing import TypedDict
 
-from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from fastapi import APIRouter, Request
 
 TEMPLATES = Jinja2Templates("/app/templates")
 WEBSITE_ROOT = Path(__file__).resolve().parents[1]

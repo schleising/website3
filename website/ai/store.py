@@ -50,9 +50,15 @@ async def ensure_ai_indexes() -> None:
         await chats_collection.create_index(
             [("owner", ASCENDING), ("updated_at", DESCENDING)], name="ai_chats_owner_updated"
         )
-        await chats_collection.create_index([("owner", ASCENDING), ("title", ASCENDING)], name="ai_chats_owner_title")
-        await chats_collection.create_index([("owner", ASCENDING), ("created_at", ASCENDING)], name="ai_chats_owner_created")
-        await chats_collection.create_index([("owner", ASCENDING), ("deleted_at", ASCENDING)], name="ai_chats_owner_deleted")
+        await chats_collection.create_index(
+            [("owner", ASCENDING), ("title", ASCENDING)], name="ai_chats_owner_title"
+        )
+        await chats_collection.create_index(
+            [("owner", ASCENDING), ("created_at", ASCENDING)], name="ai_chats_owner_created"
+        )
+        await chats_collection.create_index(
+            [("owner", ASCENDING), ("deleted_at", ASCENDING)], name="ai_chats_owner_deleted"
+        )
         # No explicit index needed for user_profiles: _id (the username) is
         # implicitly unique, and MongoDB rejects `unique: true` on _id indexes.
     except Exception:

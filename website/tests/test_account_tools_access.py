@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-from types import SimpleNamespace
 import unittest
+from types import SimpleNamespace
 
-from fastapi import HTTPException
 from starlette.requests import Request
 
+from fastapi import HTTPException
 from website.utils.user_management_access import (
     request_can_manage_users,
     require_user_management_access,

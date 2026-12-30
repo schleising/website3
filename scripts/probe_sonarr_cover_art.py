@@ -50,7 +50,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
-
 DEFAULT_SONARR_URL = "http://steveds920:8989"
 DEFAULT_RADARR_URL = "http://steveds920:7878"
 DEFAULT_KEYS_FILE = (
@@ -270,10 +269,7 @@ def extract_film_identity_from_path(path: str) -> tuple[str, int | None] | None:
 
 
 def normalize_title(value: str) -> str:
-    cleaned = QUALITY_TOKENS.sub(" ", value)
-    cleaned = re.sub(r"[._]+", " ", cleaned)
-    cleaned = re.sub(r"\s+", " ", cleaned).strip().lower()
-    return cleaned
+    return re.sub(r"\s+", " ", re.sub(r"[._]+", " ", QUALITY_TOKENS.sub(" ", value))).strip().lower()
 
 
 def find_poster(images: list[dict[str, Any]] | None) -> dict[str, Any] | None:

@@ -1,14 +1,14 @@
-from fastapi import APIRouter, Request, WebSocket
+from bson.regex import Regex
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 from starlette.websockets import WebSocketDisconnect
 
-from bson.regex import Regex
+from fastapi import APIRouter, Request, WebSocket
 
+from . import irca_collection
 from .aircraft_model import AircraftModel, TailNumberLookup, TailNumbersResponse
 from .aircraft_reader import IrcaReader
-from . import irca_collection
 
 TEMPLATES = Jinja2Templates("/app/templates")
 
@@ -25,12 +25,10 @@ async def get_aircraft_page(request: Request):
 @aircraft_router.get("/tail_no/{tail_no}", response_model=AircraftModel | None)
 @aircraft_router.get("/tail_no/{tail_no}/", response_model=AircraftModel | None)
 async def get_ac(tail_no: str | None = None):
-    reader = IrcaReader()
-
-    if tail_no is not None:
-        # Get the aircraft with the registration field equal to the requested tail number
-        ac = await reader.get_ac_by_tail_no(tail_no.upper())
-        return ac
+    if tail_no is None:
+        return None
+    # Get the aircraft with the registration field equal to the requested tail number
+    return await IrcaReader().get_ac_by_tail_no(tail_no.upper())
 
 
 @aircraft_router.websocket("/ws/")

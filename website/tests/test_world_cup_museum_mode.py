@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 import importlib.util
-from pathlib import Path
 import sys
 import unittest
+from pathlib import Path
 
 WEBSITE_ROOT = Path(__file__).resolve().parents[1]
 FOOTBALL_DIR = WEBSITE_ROOT / "football"

@@ -1,17 +1,13 @@
 from bson import ObjectId
 from markdown import markdown
 
-from . import blog_collection
-
-from ..markdown.models import MarkdownDataFromDb
-
-from ..database.models import ObjectIdPydanticAnnotation
-
 from ..account import user_collection
-
 from ..account.user_model import User
+from ..markdown.models import MarkdownDataFromDb
 from ..utils.html_sanitizer import sanitize_html
 from ..utils.mermaid import MermaidExtension, disable_mermaid_autorun_markup
+from . import blog_collection
+
 
 async def get_blog_list() -> list[MarkdownDataFromDb]:
     # Check we have connected to the database
@@ -36,21 +32,14 @@ async def get_blog_by_id(id: str) -> MarkdownDataFromDb | None:
         # Get the blog
         item_db = await blog_collection.find_one({'_id': ObjectId(id)})
 
-        if item_db is not None:
-            # Convert the blog to a Markdown Data from DB object
-            blog = MarkdownDataFromDb.model_validate(item_db)
-        else:
-            # Set the blog to None
-            blog = None
+        # Return the blog, converted to a Markdown Data from DB object
+        return MarkdownDataFromDb.model_validate(item_db) if item_db is not None else None
 
-        # Return the blog
-        return blog
-    
     return None
 
 def get_blog_html(current_blog: MarkdownDataFromDb | None) -> str | None:
     # Check we got a blog
-    if current_blog != None:
+    if current_blog is not None:
         # Convert the markdown text to formatted text
         blog_html = markdown(current_blog.text, extensions=[
             'markdown.extensions.admonition',
@@ -73,10 +62,7 @@ async def get_blog_author(current_blog: MarkdownDataFromDb | None) -> tuple[str,
         user_db = await user_collection.find_one({'username': current_blog.username})
 
         # Convert the user to a User object
-        if user_db is not None:
-            user = User.model_validate(user_db)
-        else:
-            user = None
+        user = User.model_validate(user_db) if user_db is not None else None
 
         # Return the first and last names
         if user is not None:

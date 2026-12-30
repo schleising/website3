@@ -1,13 +1,12 @@
 from __future__ import annotations
 
-from datetime import UTC, date, datetime
 import importlib.util
-from pathlib import Path
 import sys
 import unittest
+from datetime import UTC, date, datetime
+from pathlib import Path
 
 from pydantic import ValidationError
-
 
 WEBSITE_ROOT = Path(__file__).resolve().parents[1]
 

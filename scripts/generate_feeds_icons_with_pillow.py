@@ -1,15 +1,15 @@
 from __future__ import annotations
 
 import argparse
-from io import BytesIO
 import struct
 import tempfile
 from dataclasses import dataclass
+from io import BytesIO
 from pathlib import Path
 from typing import Any, cast
 
-import cairosvg # type: ignore[import]
-from PIL import Image, ImageChops, ImageStat # type: ignore[import]
+import cairosvg  # type: ignore[import]
+from PIL import Image, ImageChops, ImageStat  # type: ignore[import]
 
 
 @dataclass
@@ -67,7 +67,7 @@ def _build_png_icons(svg_path: Path, output_dir: Path) -> dict[str, Path]:
 
     with tempfile.TemporaryDirectory() as temp_dir_raw:
         temp_dir = Path(temp_dir_raw)
-        for _, (size, target_path) in png_targets.items():
+        for size, target_path in png_targets.values():
             temp_reference = temp_dir / f"reference-{size}.png"
             _render_svg_with_cairosvg(svg_path, size, temp_reference)
             reference_image = _load_rgba(temp_reference)

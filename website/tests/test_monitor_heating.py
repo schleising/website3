@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import importlib.util
 import unittest
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, cast
 
@@ -139,7 +139,7 @@ class BuildHeatingSeriesTests(unittest.TestCase):
         change = MODELS.HeatingChange.model_validate(
             {
                 "device_name": "Living Room Nest",
-                "timestamp": datetime(2026, 10, 24, 17, 0, tzinfo=timezone.utc),
+                "timestamp": datetime(2026, 10, 24, 17, 0, tzinfo=UTC),
                 "hvac_status": "HEATING",
             }
         )
@@ -152,7 +152,7 @@ class BuildHeatingSeriesTests(unittest.TestCase):
             [
                 MODELS.HeatingChange(
                     device_name="Living Room Nest",
-                    timestamp=datetime(2026, 10, 24, 17, 0),
+                    timestamp=datetime(2026, 10, 24, 17, 0),  # noqa: DTZ001 - naive on purpose: tests naive-as-UTC handling
                     hvac_status="HEATING",
                 )
             ]

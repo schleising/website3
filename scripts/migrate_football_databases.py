@@ -30,6 +30,7 @@ import argparse
 import re
 import sys
 from collections.abc import Callable
+from contextlib import suppress
 from typing import Any
 
 from pymongo import MongoClient
@@ -163,10 +164,8 @@ def _copy_collection(
             target_db.drop_collection(collection_name)
             log(f"  dropped existing {target_db.name}.{collection_name}")
 
-    try:
+    with suppress(CollectionInvalid):
         target_db.create_collection(collection_name)
-    except CollectionInvalid:
-        pass
 
     target = target_db[collection_name]
     copied = 0
@@ -346,4 +345,4 @@ if __name__ == "__main__":
         raise SystemExit(main())
     except Exception as error:  # noqa: BLE001 - top-level CLI
         print(f"Error: {error}", file=sys.stderr)
-        raise SystemExit(1)
+        raise SystemExit(1) from None

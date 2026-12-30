@@ -1,64 +1,32 @@
 import asyncio
-from calendar import monthrange, month_name
-from datetime import UTC, date, datetime, timedelta
 import json
 import logging
+from calendar import month_name, monthrange
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path as FilePath
 from urllib.parse import quote, urlencode
-from ..account.csrf import validate_csrf
 from zoneinfo import ZoneInfo
+
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
+from fastapi.templating import Jinja2Templates
 
 from fastapi import (
     APIRouter,
     Depends,
     HTTPException,
+    Path,
     Query,
     Request,
     WebSocket,
     WebSocketDisconnect,
-    Path,
-    Response,
     status,
 )
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
-from fastapi.templating import Jinja2Templates
 
-from .football_db import (
-    get_available_season_keys,
-    get_competition_name_for_season,
-    get_season_label,
-    get_season_short_label,
-    infer_current_season_key,
-    retreive_matches,
-    retreive_team_matches,
-    retreive_all_teams,
-    retreive_head_to_head_matches_by_id,
-    retreive_team_primary_colours,
-    get_table_db,
-    get_table_db_for_season,
-    get_push_subscription,
-    get_push_subscription_for_username_client,
-    get_latest_push_subscription_for_username,
-    upsert_push_subscription,
-    delete_push_subscription,
-)
-
-from .football_utils import (
-    update_match_timezone,
-    kickoff_utc_iso,
-    match_status_pill_class,
-)
-from .h2h_protection import (
-    H2H_ROBOTS_HEADERS,
-    allows_expensive_h2h_lookup,
-    consume_h2h_rate_limit,
-    h2h_rejected_response,
-)
-from .world_cup_db import world_cup_nav_available
+from ..account.csrf import validate_csrf
 from .chatbot_history_api import (
+    _require_football_history_api_key,
     football_history_api_router,
     query_football_history,
-    _require_football_history_api_key,
 )
 from .chatbot_history_models import (
     FootballHistoryAction,
@@ -74,28 +42,58 @@ from .chatbot_history_models import (
     FootballHistoryStatus,
     FootballHistoryVenue,
 )
-
+from .football_db import (
+    delete_push_subscription,
+    get_available_season_keys,
+    get_competition_name_for_season,
+    get_latest_push_subscription_for_username,
+    get_push_subscription,
+    get_push_subscription_for_username_client,
+    get_season_label,
+    get_season_short_label,
+    get_table_db,
+    get_table_db_for_season,
+    infer_current_season_key,
+    retreive_all_teams,
+    retreive_head_to_head_matches_by_id,
+    retreive_matches,
+    retreive_team_matches,
+    retreive_team_primary_colours,
+    upsert_push_subscription,
+)
+from .football_utils import (
+    kickoff_utc_iso,
+    match_status_pill_class,
+    update_match_timezone,
+)
+from .h2h_protection import (
+    H2H_ROBOTS_HEADERS,
+    allows_expensive_h2h_lookup,
+    consume_h2h_rate_limit,
+    h2h_rejected_response,
+)
 from .models import (
-    MatchList,
-    LiveTableList,
     LiveTableItem,
-    WorldCupStandingsList,
-    WorldCupStandingsGroupPayload,
+    LiveTableList,
     Match,
+    MatchList,
+    PushSubscriptionDocument,
+    SimplifiedFootballData,
     SimplifiedMatch,
     SimplifiedTableRow,
-    SimplifiedFootballData,
-    Team,
-    PushSubscriptionDocument,
-    SubscriptionLookupRequest,
     SubscriptionDeleteRequest,
-    SubscriptionPreferencesUpdateRequest,
-    SubscriptionPreferencesResponse,
+    SubscriptionLookupRequest,
     SubscriptionOperationResponse,
+    SubscriptionPreferencesResponse,
+    SubscriptionPreferencesUpdateRequest,
+    Team,
+    WorldCupStandingsGroupPayload,
+    WorldCupStandingsList,
 )
 from .world_cup_db import (
-    retrieve_live_score_matches,
     retrieve_live_group_standings,
+    retrieve_live_score_matches,
+    world_cup_nav_available,
 )
 from .world_cup_utils import WC_CURRENT_EDITION
 
@@ -272,11 +270,7 @@ def _build_month_nav_links(selected_season_key: str, football_root_path: str) ->
 
 
 def _ordinal_day(day_of_month: int) -> str:
-    if 10 <= day_of_month % 100 <= 20:
-        suffix = "th"
-    else:
-        suffix = {1: "st", 2: "nd", 3: "rd"}.get(day_of_month % 10, "th")
-
+    suffix = "th" if 10 <= day_of_month % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(day_of_month % 10, "th")
     return f"{day_of_month}{suffix}"
 
 
@@ -356,7 +350,7 @@ def _build_team_month_groups(matches: list) -> list[dict]:
     month_groups: list[dict] = []
 
     for year_value, month_value in sorted(grouped_matches):
-        month_label = datetime(year_value, month_value, 1).strftime("%B %Y")
+        month_label = datetime(year_value, month_value, 1, tzinfo=UTC).strftime("%B %Y")
         month_key = (year_value, month_value)
         anchor_id = f"month-{year_value}-{month_value:02d}"
         month_groups.append(
@@ -412,8 +406,8 @@ def _today_scores_window() -> tuple[datetime, datetime]:
 def _season_matches_window(season_key: str) -> tuple[datetime, datetime]:
     season_start_year, season_end_year = _season_year_bounds(season_key)
     return (
-        datetime(season_start_year, 7, 1, 0, 0, 0),
-        datetime(season_end_year, 6, 30, 23, 59, 59),
+        datetime(season_start_year, 7, 1, 0, 0, 0, tzinfo=UTC),
+        datetime(season_end_year, 6, 30, 23, 59, 59, tzinfo=UTC),
     )
 
 
@@ -437,10 +431,7 @@ def _normalise_stats_season_range(
         return default_end_key, default_end_key
 
     sorted_keys = sorted(set(available_season_keys), key=_season_sort_year)
-    if default_end_key in sorted_keys:
-        resolved_end_key = default_end_key
-    else:
-        resolved_end_key = sorted_keys[-1]
+    resolved_end_key = default_end_key if default_end_key in sorted_keys else sorted_keys[-1]
 
     if requested_end_key in sorted_keys:
         resolved_end_key = requested_end_key
@@ -516,10 +507,7 @@ def _format_history_match_rows(rows: list[dict[str, object]]) -> list[dict[str, 
 
         home_goals = formatted_row.get("home_goals")
         away_goals = formatted_row.get("away_goals")
-        if home_goals is None or away_goals is None:
-            scoreline = "-"
-        else:
-            scoreline = f"{home_goals}-{away_goals}"
+        scoreline = "-" if home_goals is None or away_goals is None else f"{home_goals}-{away_goals}"
 
         formatted_row["kickoff_local"] = formatted_kickoff
         formatted_row["scoreline"] = scoreline
@@ -548,7 +536,9 @@ async def _query_history_api_internal(
     return await query_football_history(payload, None)
 
 
-def _build_all_matches_jump_targets(day_groups: list[dict], today_value: datetime) -> tuple[str | None, list[dict[str, str]]]:
+def _build_all_matches_jump_targets(
+    day_groups: list[dict], today_value: datetime
+) -> tuple[str | None, list[dict[str, str]]]:
     if len(day_groups) == 0:
         return (None, [])
 
@@ -833,8 +823,8 @@ async def get_months_matches(
 
     _, last_day_of_month = monthrange(year, month)
 
-    start_date = datetime(year, month, 1, 0, 0, 0)
-    end_date = datetime(year, month, last_day_of_month, 23, 59, 59)
+    start_date = datetime(year, month, 1, 0, 0, 0, tzinfo=UTC)
+    end_date = datetime(year, month, last_day_of_month, 23, 59, 59, tzinfo=UTC)
 
     matches = await retreive_matches(start_date, end_date, selected_season_key)
     matches = update_match_timezone(matches)
@@ -1227,17 +1217,11 @@ async def get_stats_page(
     h2h_query_ms: int | None = None
     aggregate_disclaimer: str | None = None
 
-    if team_parse_error:
+    if team_parse_error or selected_team_id is not None and selected_team is None:
         query_errors.append("Selected team filter is invalid.")
-    elif selected_team_id is not None and selected_team is None:
-        query_errors.append("Selected team filter is invalid.")
-    if team_a_parse_error:
+    if team_a_parse_error or selected_team_a_id is not None and selected_team_a is None:
         query_errors.append("Head to head Team A is invalid.")
-    elif selected_team_a_id is not None and selected_team_a is None:
-        query_errors.append("Head to head Team A is invalid.")
-    if team_b_parse_error:
-        query_errors.append("Head to head Team B is invalid.")
-    elif selected_team_b_id is not None and selected_team_b is None:
+    if team_b_parse_error or selected_team_b_id is not None and selected_team_b is None:
         query_errors.append("Head to head Team B is invalid.")
     if (
         selected_team_a is not None
@@ -1374,7 +1358,7 @@ async def get_stats_page(
 
             envelopes: dict[str, FootballHistoryResponseEnvelope] = {}
 
-            for (dataset_label, _), query_result in zip(query_jobs, query_results):
+            for (dataset_label, _), query_result in zip(query_jobs, query_results, strict=True):
                 if isinstance(query_result, BaseException):
                     query_errors.append(f"{dataset_label}: {query_result}")
                     continue
@@ -1529,7 +1513,7 @@ async def get_football_service_worker(request: Request):
 
 @football_router.get("/api", response_model=SimplifiedFootballData)
 @football_router.get("/api/", response_model=SimplifiedFootballData)
-async def get_simplified_matches(request: Request) -> SimplifiedFootballData:
+async def get_simplified_matches() -> SimplifiedFootballData:
     # Get live-window matches from the database.
     start_date, end_date = _live_scores_window()
     matches = await retreive_matches(start_date, end_date)
@@ -1818,7 +1802,10 @@ async def update_subscription_preferences(
     payload: SubscriptionPreferencesUpdateRequest,
     _: None = Depends(validate_csrf),
 ):
-    from .subscription_scope import get_wc_subscribable_team_ids, merge_subscription_team_ids
+    from .subscription_scope import (
+        get_wc_subscribable_team_ids,
+        merge_subscription_team_ids,
+    )
 
     current_season_key = await _get_current_season_key()
     current_teams = await _get_current_season_teams(current_season_key)

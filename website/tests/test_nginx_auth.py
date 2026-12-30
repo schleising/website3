@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 import importlib.util
-from pathlib import Path
-from types import SimpleNamespace
 import sys
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
 
 WEBSITE_ROOT = Path(__file__).resolve().parents[1]
 ACCOUNT_DIR = WEBSITE_ROOT / "account"
