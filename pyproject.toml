@@ -59,7 +59,6 @@ reportUnknownArgumentType = false
 reportUnknownMemberType = false
 reportUnknownParameterType = false
 reportUnknownVariableType = false
-reportUnknownDecoratorType = false
 reportUnknownLambdaType = false
 
 [tool.ruff]
