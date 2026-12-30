@@ -12,6 +12,8 @@ from . import client as ai_client
 from . import store
 from .context import (
     MAX_MESSAGE_CHARS,
+    PROFILE_MAX_TOKENS,
+    PROFILE_MAX_WORDS,
     PROFILE_UPDATE_EVERY_MESSAGES,
     RESERVE_TOKENS,
     SUMMARY_EVERY_MESSAGES,
@@ -227,13 +229,16 @@ async def _maybe_summarize_chat(chat: ChatDocument) -> None:
 async def _maybe_update_profile(chat: ChatDocument) -> None:
     """Rebuild the user's profile from every chat's summary + tail.
 
-    Fires when any one chat has grown by PROFILE_UPDATE_EVERY_MESSAGES
-    unseen messages. Evidence is each grown chat's rolling summary plus
-    the messages not yet folded into a summary (its tail since the
-    profile last saw it), merged into the existing profile text so
-    older context is retained. Per-chat high-water marks mean a chat
-    that hasn't grown is not re-read, and a chat whose summary just
-    advanced contributes its new summary.
+    Fires when any one chat (including a brand-new one, whose high-water
+    mark defaults to 0) has PROFILE_UPDATE_EVERY_MESSAGES unseen
+    messages — currently just one — so the profile stays current without
+    waiting for a chat to grow by a fixed batch. When no chat has grown
+    since the last rebuild, the high-water marks already match every
+    chat's length and this returns before any model call. Evidence is
+    each grown chat's rolling summary plus the messages not yet folded
+    into a summary (its tail since the profile last saw it), merged into
+    the existing profile text so older context is retained. A chat whose
+    summary just advanced contributes its new summary.
     """
     async with _background_semaphore:
         chats = await store.list_chats_for_user(chat.owner)
@@ -259,7 +264,7 @@ async def _maybe_update_profile(chat: ChatDocument) -> None:
                     f"{m.role}: {m.content}" for m in tail[-12:]
                 )
             evidence.append(block)
-        prompt = "\n\n".join(evidence)[:16000]
+        prompt = "\n\n".join(evidence)[:24000]
         try:
             text = await _complete(
                 [
@@ -269,10 +274,18 @@ async def _maybe_update_profile(chat: ChatDocument) -> None:
                             "Update the durable profile of this user from the "
                             "chat evidence below. Merge into the existing "
                             "profile (if any): keep facts that are still "
-                            "true, add new durable facts (preferences, "
-                            "interests, recurring needs, timezone), and "
+                            "true, add new durable facts (identity, "
+                            "preferences, interests, projects, work and "
+                            "routines, communication style, timezone), and "
                             "drop facts the evidence contradicts. Omit "
-                            "anything sensitive. Plain text, max 200 words."
+                            f"anything sensitive. Write up to {PROFILE_MAX_WORDS} words in "
+                            "Markdown, formatted for easy reading: open with a "
+                            "short paragraph, then use '##' headings (such as "
+                            "About, Preferences, Interests and projects, "
+                            "Work and routines, Communication style) and "
+                            "bullet lists for individual facts. Only include "
+                            "a section when the evidence supports it; do not "
+                            "invent facts to fill a section."
                         ),
                     },
                     {
@@ -283,13 +296,13 @@ async def _maybe_update_profile(chat: ChatDocument) -> None:
                         ),
                     },
                 ],
-                max_tokens=512,
+                max_tokens=1024,
                 temperature=0.3,
             )
         except Exception:
             return
         text = text.strip()
-        if not text or estimate_messages_tokens([{"role": "user", "content": text}]) > 2000:
+        if not text or estimate_messages_tokens([{"role": "user", "content": text}]) > PROFILE_MAX_TOKENS:
             return
         new_seen = dict(seen)
         for c in grown:

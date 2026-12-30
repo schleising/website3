@@ -33,7 +33,7 @@ TEMPLATES = Jinja2Templates("/app/templates")
 ai_router = APIRouter(prefix="/ai")
 AI_BASE_PATH = "/ai"
 CHAT_WEB_APP_HOST = "chat.schleising.net"
-AI_CSS_VERSION = "1.7.0"
+AI_CSS_VERSION = "1.8.0"
 AI_JS_VERSION = "1.9.0"
 
 def _request_host(request: Request) -> str:
@@ -494,11 +494,20 @@ async def view_profile(request: Request):
     if guard := require_ai_user(request):
         return guard
     profile = await store.get_profile(_current_user(request).username)
+    # Rendered through the same sanitised Markdown pipeline as assistant
+    # messages, so the structured (headed, bulleted) profile stays
+    # readable; legacy plain-text profiles render as plain paragraphs.
+    profile_html = (
+        render_assistant_markdown(profile.profile_text)
+        if profile and profile.profile_text
+        else ""
+    )
     return _base(
         request,
         "ai/profile.html",
         {
             "profile": profile,
+            "profile_html": profile_html,
             "ai_css_version": AI_CSS_VERSION,
             "ai_js_version": AI_JS_VERSION,
             **await _sidebar_context(request),

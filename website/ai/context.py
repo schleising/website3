@@ -8,12 +8,19 @@ MAX_MESSAGE_CHARS = 4_000
 # Per-chat rolling summary: once a chat has this many messages beyond the
 # last SUMMARY_KEEP_LAST_MESSAGES kept verbatim, the next batch is folded
 # into the chat's summary (previous summary included, never discarded).
-SUMMARY_KEEP_LAST_MESSAGES = 6
-SUMMARY_EVERY_MESSAGES = 6
-# Profile refresh: once any single chat has this many messages the profile
-# hasn't seen yet, rebuild the profile from every chat's summary (plus the
-# not-yet-summarized tail) instead of only the most recent messages.
-PROFILE_UPDATE_EVERY_MESSAGES = 8
+# Small batches keep the summary current without a model call per message.
+SUMMARY_KEEP_LAST_MESSAGES = 4
+SUMMARY_EVERY_MESSAGES = 2
+# Profile refresh: rebuild whenever any chat (including a brand-new one)
+# has at least one message the profile hasn't seen yet. The per-chat
+# high-water marks in service._maybe_update_profile are what stop this
+# from re-running when nothing new has arrived.
+PROFILE_UPDATE_EVERY_MESSAGES = 1
+# Profile size: long enough to be useful, still small against the
+# 48,000-token context cap. The service rejects a returned profile above
+# PROFILE_MAX_TOKENS so a runaway generation is never stored.
+PROFILE_MAX_WORDS = 400
+PROFILE_MAX_TOKENS = 3000
 
 
 def estimate_tokens(text: str) -> int:

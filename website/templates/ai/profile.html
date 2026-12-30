@@ -15,9 +15,10 @@
   <h2>What the model remembers</h2>
   <div class="ai-profile-card site-card">
   {% if profile and profile.profile_text %}
-  <p>{{ profile.profile_text }}</p>
+  {% if profile.updated_at %}<p class="ai-profile-updated"><time datetime="{{ profile.updated_at.isoformat() }}">Last updated {{ profile.updated_at.strftime('%d %b %Y, %H:%M') }} UTC</time></p>{% endif %}
+  <div class="ai-markdown ai-profile-body">{{ profile_html|safe }}</div>
   {% else %}
-  <p class="ai-empty">No profile yet. The model builds a small, durable profile from longer conversations.</p>
+  <p class="ai-empty">No profile yet. The model builds a durable profile from your chats.</p>
   {% endif %}
   </div>
   <form method="post" action="{{ ai_base_path }}/profile/clear">

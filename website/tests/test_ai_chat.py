@@ -148,7 +148,10 @@ class _FakeStore:
 
     async def upsert_profile(self, owner: str, *, profile_text: str, chat_message_counts: dict[str, int]) -> bool:
         self.profiles[owner] = ai_models.UserProfile(
-            _id=owner, profile_text=profile_text, chat_message_counts=chat_message_counts
+            _id=owner,
+            profile_text=profile_text,
+            chat_message_counts=chat_message_counts,
+            updated_at=datetime.now(tz=UTC),
         )
         return True
 
@@ -369,17 +372,27 @@ class AiServiceTests(unittest.IsolatedAsyncioTestCase):
         # Previous summary is merged in, only the unsummarized batch is sent.
         self.assertIn("PREVIOUS SUMMARY", prompt)
         self.assertIn("msg6", prompt)
-        self.assertNotIn("msg17", prompt)  # last 6 stay verbatim
+        self.assertNotIn("msg17", prompt)  # last 4 stay verbatim
         self.assertEqual(self.fake.chat.summary, "**hello** world")
-        self.assertEqual(self.fake.chat.summarized_until_message_count, 12)
+        self.assertEqual(self.fake.chat.summarized_until_message_count, 14)
         self.assertIsNotNone(self.fake.chat.summary_updated_at)
 
     async def test_summarize_chat_below_threshold_is_noop(self) -> None:
-        self._seed_messages(self.fake.chat, 11)
+        # 5 messages: only 1 beyond the 4 kept verbatim, below the batch of 2.
+        self._seed_messages(self.fake.chat, 5)
         await ai_service._maybe_summarize_chat(copy.deepcopy(self.fake.chat))
         self.assertEqual(self.seen.get("call_count", 0), 0)
         self.assertEqual(self.fake.chat.summary, "")
         self.assertEqual(self.fake.chat.summarized_until_message_count, 0)
+
+    async def test_summarize_chat_folds_on_first_batch(self) -> None:
+        # 6 messages: the first 2 beyond the verbatim tail are folded in.
+        self._seed_messages(self.fake.chat, 6)
+        await ai_service._maybe_summarize_chat(copy.deepcopy(self.fake.chat))
+        self.assertEqual(self.fake.chat.summarized_until_message_count, 2)
+        prompt = self.seen["messages"][-1]["content"]
+        self.assertIn("msg0", prompt)
+        self.assertNotIn("msg5", prompt)  # last 4 stay verbatim
 
     async def test_profile_built_from_multiple_chats_summaries(self) -> None:
         self._seed_messages(self.fake.chat, 10)
@@ -403,11 +416,39 @@ class AiServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(profile.profile_text, "**hello** world")
         self.assertEqual(profile.chat_message_counts, {"chat-1": 10, "chat-2": 8})
 
-    async def test_profile_noop_when_no_chat_grew_enough(self) -> None:
+    async def test_profile_noop_when_no_chat_grew(self) -> None:
+        # High-water mark already matches the chat length: nothing new.
         self._seed_messages(self.fake.chat, 4)
+        self.fake.profiles["alice"] = ai_models.UserProfile(
+            _id="alice", profile_text="OLD PROFILE TEXT", chat_message_counts={"chat-1": 4}
+        )
         await ai_service._maybe_update_profile(copy.deepcopy(self.fake.chat))
         self.assertEqual(self.seen.get("call_count", 0), 0)
-        self.assertNotIn("alice", self.fake.profiles)
+        self.assertEqual(self.fake.profiles["alice"].profile_text, "OLD PROFILE TEXT")
+
+    async def test_profile_updates_on_single_new_message(self) -> None:
+        self._seed_messages(self.fake.chat, 5)
+        self.fake.profiles["alice"] = ai_models.UserProfile(
+            _id="alice", profile_text="OLD PROFILE TEXT", chat_message_counts={"chat-1": 4}
+        )
+        await ai_service._maybe_update_profile(copy.deepcopy(self.fake.chat))
+        self.assertEqual(self.seen.get("call_count", 0), 1)
+        # The prompt asks for a longer, Markdown-formatted profile.
+        system_prompt = self.seen["messages"][0]["content"]
+        self.assertIn("Markdown", system_prompt)
+        self.assertIn(str(ai_context.PROFILE_MAX_WORDS), system_prompt)
+        profile = self.fake.profiles["alice"]
+        self.assertEqual(profile.profile_text, "**hello** world")
+        self.assertEqual(profile.chat_message_counts, {"chat-1": 5})
+        self.assertIsNotNone(profile.updated_at)
+
+    async def test_profile_updates_for_brand_new_chat(self) -> None:
+        other = ai_models.ChatDocument(_id="chat-2", owner="alice", title="Garden chat")
+        self._seed_messages(other, 2)
+        self.fake.extra_chats["chat-2"] = other
+        await ai_service._maybe_update_profile(copy.deepcopy(other))
+        self.assertEqual(self.seen.get("call_count", 0), 1)
+        self.assertEqual(self.fake.profiles["alice"].chat_message_counts, {"chat-2": 2})
 
 
 
@@ -710,6 +751,20 @@ class AiRouterTests(unittest.TestCase):
     def test_profile_page_and_clear(self) -> None:
         self.assertEqual(self.client.get("/ai/profile/").status_code, 200)
         self.assertEqual(self.client.post("/ai/profile/clear", follow_redirects=False).status_code, 303)
+
+    def test_profile_page_shows_formatted_profile_and_update_time(self) -> None:
+        self.fake.profiles["alice"] = ai_models.UserProfile(
+            _id="alice",
+            profile_text="Intro line.\n\n## Preferences\n- Likes tea.\n- <script>alert(1)</script>",
+            updated_at=datetime(2026, 12, 30, 9, 15, tzinfo=UTC),
+        )
+        response = self.client.get("/ai/profile/")
+        self.assertEqual(response.status_code, 200)
+        # Markdown rendered to HTML, update time shown, raw markup escaped.
+        self.assertIn("<h2>Preferences</h2>", response.text)
+        self.assertIn("<li>Likes tea.</li>", response.text)
+        self.assertIn("Last updated 30 Dec 2026, 09:15 UTC", response.text)
+        self.assertNotIn("<script>alert(1)</script>", response.text)
 
     def test_manifest_and_service_worker(self) -> None:
         manifest = self.client.get("/ai/manifest.webmanifest")

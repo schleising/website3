@@ -565,6 +565,37 @@
   overflow-wrap: anywhere;
 }
 
+.ai-profile-updated {
+  margin-bottom: 0.75rem;
+  font-size: 0.9rem;
+  color: var(--text-soft);
+}
+
+.ai-profile-body {
+  overflow-wrap: anywhere;
+}
+
+/* .ai-profile-card p (above) would flatten the Markdown spacing, so
+   restore it for the rendered profile body only. */
+.ai-profile-body p,
+.ai-profile-body ul,
+.ai-profile-body ol {
+  margin: 0 0 0.75rem;
+}
+
+.ai-profile-body :last-child {
+  margin-bottom: 0;
+}
+
+.ai-profile-body h2 {
+  font-size: 1.1rem;
+  margin: 1rem 0 0.4rem;
+}
+
+.ai-profile-body h2:first-child {
+  margin-top: 0;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
