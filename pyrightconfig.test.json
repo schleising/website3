@@ -1,6 +1,0 @@
-{
-  "venvPath": ".",
-  "venv": ".venv",
-  "extraPaths": [".", "backend/src"],
-  "include": ["website", "backend/src"]
-}

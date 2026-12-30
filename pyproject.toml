@@ -12,6 +12,10 @@ backend = [
     "pywebpush",
     "requests",
 ]
+dev = [
+    "basedpyright>=1.40.3",
+    "ruff>=0.17.8",
+]
 fastapi = [
     "aiohttp",
     "bcrypt",
@@ -40,7 +44,51 @@ default-groups = "all"
 media-cover-art = { git = "https://github.com/schleising/media-cover-art.git", tag = "v0.1.6" }
 
 [tool.pyright]
+# Strict mode, except the reportUnknown* family: untyped third-party
+# libraries (pymongo, motor, requests, ...) return Any, and flagging every
+# propagation of that Any is noise. Missing annotations, argument mismatches,
+# private access, and similar real defects are still reported as errors.
+typeCheckingMode = "strict"
+pythonVersion = "3.15"
 venvPath = "."
 venv = ".venv"
 extraPaths = [".", "backend/src"]
 include = ["website", "backend/src"]
+reportDeprecated = "warning"
+reportUnknownArgumentType = false
+reportUnknownMemberType = false
+reportUnknownParameterType = false
+reportUnknownVariableType = false
+reportUnknownDecoratorType = false
+reportUnknownLambdaType = false
+
+[tool.ruff]
+target-version = "py315"
+line-length = 120
+src = [".", "backend/src"]
+exclude = ["design", "Screenshots"]
+
+[tool.ruff.lint]
+# Correctness and style rules. PL (complexity / magic numbers), TRY
+# (exception-message style) and SLF (private access) are deliberately not
+# enabled: the codebase uses lazy imports, global state, and cross-module
+# private helpers by design.
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "PERF", "DTZ", "ARG", "C4", "RET"]
+# B008 (call in parameter default) is idiomatic for FastAPI Depends()/Form()/
+# File() declarations; excluding it keeps those signatures lint-clean.
+ignore = ["B008"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["ARG"]
+# Deliberate late imports: after sys.path setup, TypeVar definition, or
+# sub-router registration at the end of the module.
+"backend/src/dyn_dns/__init__.py" = ["E402"]
+"backend/src/football/__init__.py" = ["E402"]
+"backend/src/football/world_cup.py" = ["E402"]
+"backend/src/system_push/__init__.py" = ["E402"]
+"website/football/router.py" = ["E402"]
+"backend/src/tests/test_periodic_updates.py" = ["E402"]
+"website/tests/test_converter_cover_art_refresh.py" = ["E402"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["website", "backend"]
