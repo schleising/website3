@@ -9,9 +9,15 @@
     var WORLD_H = 1000;
     var TRACK_CX = 800;
     var TRACK_CY = 500;
-    var TRACK_RX = 620;
-    var TRACK_RY = 330;
-    var ROAD_HALF_WIDTH = 52;
+    /* Indianapolis-style oval: two long straights, two short straights and
+       four quarter-circle corners. Corner centres sit LONG_HALF / SHORT_HALF
+       in from the middle, so the long straights are 2 * LONG_HALF long, the
+       short straights 2 * SHORT_HALF, and each corner has radius CORNER_R. */
+    var LONG_HALF = 430;
+    var SHORT_HALF = 190;
+    var CORNER_R = 150;
+    var ROAD_HALF_WIDTH = 72;
+    var KERB_WIDTH = 12;
     var SAMPLE_COUNT = 720;
     var TOTAL_LAPS = 3;
 
@@ -37,18 +43,60 @@
     var resultsList = document.getElementById("sprint-results-list");
 
     /* Precompute the centreline as a polyline so cars can be located by
-       nearest sample, which also gives lap progress for free. */
-    var samples = [];
-    for (var i = 0; i < SAMPLE_COUNT; i++) {
-        var t = (i / SAMPLE_COUNT) * Math.PI * 2;
-        samples.push({
-            x: TRACK_CX + TRACK_RX * Math.cos(t),
-            y: TRACK_CY + TRACK_RY * Math.sin(t),
-            angle: Math.atan2(TRACK_RY * Math.cos(t), -TRACK_RX * Math.sin(t))
-        });
+       nearest sample, which also gives lap progress for free. The oval is
+       walked clockwise starting on the right-hand straight (sample 0, heading
+       south), through the bottom-right, bottom-left, top-left and top-right
+       corners. Corners are flagged so kerbs can be painted on them. */
+    var cornerArc = (Math.PI / 2) * CORNER_R;
+    var trackSegments = [
+        { kind: "straight", x: TRACK_CX + LONG_HALF + CORNER_R, y: TRACK_CY, angle: Math.PI / 2, length: SHORT_HALF },
+        { kind: "corner", cx: TRACK_CX + LONG_HALF, cy: TRACK_CY + SHORT_HALF, theta: 0, length: cornerArc },
+        { kind: "straight", x: TRACK_CX + LONG_HALF, y: TRACK_CY + SHORT_HALF + CORNER_R, angle: Math.PI, length: 2 * LONG_HALF },
+        { kind: "corner", cx: TRACK_CX - LONG_HALF, cy: TRACK_CY + SHORT_HALF, theta: Math.PI / 2, length: cornerArc },
+        { kind: "straight", x: TRACK_CX - LONG_HALF - CORNER_R, y: TRACK_CY + SHORT_HALF, angle: -Math.PI / 2, length: 2 * SHORT_HALF },
+        { kind: "corner", cx: TRACK_CX - LONG_HALF, cy: TRACK_CY - SHORT_HALF, theta: Math.PI, length: cornerArc },
+        { kind: "straight", x: TRACK_CX - LONG_HALF, y: TRACK_CY - SHORT_HALF - CORNER_R, angle: 0, length: 2 * LONG_HALF },
+        { kind: "corner", cx: TRACK_CX + LONG_HALF, cy: TRACK_CY - SHORT_HALF, theta: Math.PI * 1.5, length: cornerArc },
+        { kind: "straight", x: TRACK_CX + LONG_HALF + CORNER_R, y: TRACK_CY - SHORT_HALF, angle: Math.PI / 2, length: SHORT_HALF }
+    ];
+    var trackLength = 0;
+    for (var s = 0; s < trackSegments.length; s++) {
+        trackSegments[s].start = trackLength;
+        trackLength += trackSegments[s].length;
     }
 
-    var view = { scale: 1, offsetX: 0, offsetY: 0, dpr: 1 };
+    function pointAtDistance(distance) {
+        var d = ((distance % trackLength) + trackLength) % trackLength;
+        for (var i = 0; i < trackSegments.length; i++) {
+            var seg = trackSegments[i];
+            if (d < seg.start + seg.length || i === trackSegments.length - 1) {
+                var local = d - seg.start;
+                if (seg.kind === "straight") {
+                    return {
+                        x: seg.x + Math.cos(seg.angle) * local,
+                        y: seg.y + Math.sin(seg.angle) * local,
+                        angle: seg.angle,
+                        corner: false
+                    };
+                }
+                var theta = seg.theta + local / CORNER_R;
+                return {
+                    x: seg.cx + CORNER_R * Math.cos(theta),
+                    y: seg.cy + CORNER_R * Math.sin(theta),
+                    angle: theta + Math.PI / 2,
+                    corner: true
+                };
+            }
+        }
+        return pointAtDistance(0);
+    }
+
+    var samples = [];
+    for (var i = 0; i < SAMPLE_COUNT; i++) {
+        samples.push(pointAtDistance((i / SAMPLE_COUNT) * trackLength));
+    }
+
+    var view = { scale: 1, offsetX: 0, offsetY: 0, dpr: 1, cssWidth: 0, cssHeight: 0 };
     var keys = { up: false, down: false, left: false, right: false };
     var cars = [];
     var gameState = "menu"; // menu | countdown | racing | paused | finished
@@ -60,6 +108,7 @@
     var lastFrameAt = 0;
     var standingsTimer = 0;
     var grassCanvas = null;
+    var furnitureCanvas = null;
 
     function clamp(value, min, max) {
         return Math.max(min, Math.min(max, value));
@@ -109,15 +158,122 @@
         return offscreen;
     }
 
+    /* Track furniture, pre-rendered once onto a transparent offscreen
+       canvas and drawn between the grass and the road: a pit building and
+       grandstand on the straights, trees inside and outside the oval, an
+       infield lake and a small clubhouse. Deterministic so the circuit
+       looks the same on every load. */
+    function makeFurnitureCanvas() {
+        var offscreen = document.createElement("canvas");
+        offscreen.width = WORLD_W;
+        offscreen.height = WORLD_H;
+        var g = offscreen.getContext("2d");
+        var rng = 987654321;
+        function next() {
+            rng = (rng * 1103515245 + 12345) % 2147483648;
+            return rng / 2147483648;
+        }
+        function drawTree(x, y, r) {
+            g.fillStyle = "#6b4423";
+            g.fillRect(x - 2, y + r * 0.4, 4, r * 0.7);
+            var shades = ["#2c7a33", "#35913a", "#276d2b"];
+            for (var layer = 0; layer < 3; layer++) {
+                g.fillStyle = shades[layer];
+                g.beginPath();
+                g.arc(x, y - layer * r * 0.28, r * (1 - layer * 0.18), 0, Math.PI * 2);
+                g.fill();
+            }
+        }
+        /* Infield trees: keep them clear of the run-off apron and the lake. */
+        var attempts = 0;
+        var placed = 0;
+        while (placed < 60 && attempts < 600) {
+            attempts++;
+            var x = 340 + next() * 920;
+            var y = 280 + next() * 440;
+            if (nearestSample(x, y).distance < ROAD_HALF_WIDTH + 62) { continue; }
+            if (((x - 800) / 150) * ((x - 800) / 150) + ((y - 500) / 90) * ((y - 500) / 90) < 1) { continue; }
+            drawTree(x, y, 13 + next() * 9);
+            placed++;
+        }
+        /* Trees outside the oval, along the left and right edges. */
+        for (var side = 0; side < 2; side++) {
+            for (var n = 0; n < 22; n++) {
+                var tx = side === 0 ? 18 + next() * 92 : WORLD_W - 18 - next() * 92;
+                var ty = 170 + next() * 660;
+                drawTree(tx, ty, 12 + next() * 8);
+            }
+        }
+        /* Infield lake. */
+        g.fillStyle = "#3f7fb8";
+        g.beginPath();
+        g.ellipse(800, 500, 120, 62, 0, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = "rgba(255,255,255,0.25)";
+        g.beginPath();
+        g.ellipse(770, 482, 55, 18, -0.3, 0, Math.PI * 2);
+        g.fill();
+        /* Infield clubhouse. */
+        g.fillStyle = "#e8e2d4";
+        g.fillRect(340, 478, 84, 44);
+        g.fillStyle = "#8a4b2a";
+        g.beginPath();
+        g.moveTo(334, 478);
+        g.lineTo(382, 448);
+        g.lineTo(430, 478);
+        g.closePath();
+        g.fill();
+        g.fillStyle = "#33475e";
+        g.fillRect(352, 492, 14, 16);
+        g.fillRect(392, 492, 14, 16);
+        /* Pit building along the top straight. */
+        g.fillStyle = "#d8dee6";
+        g.fillRect(460, 14, 680, 40);
+        g.fillStyle = "#2f4a66";
+        g.fillRect(452, 8, 696, 12);
+        g.fillStyle = "#f4f8fc";
+        for (var w = 0; w < 18; w++) { g.fillRect(478 + w * 37, 26, 22, 12); }
+        g.fillStyle = "#5a6675";
+        for (var d = 0; d < 12; d++) { g.fillRect(478 + d * 55, 42, 38, 12); }
+        g.fillStyle = "#d0342c";
+        g.fillRect(770, 22, 60, 10);
+        g.fillStyle = "#ffffff";
+        g.font = "bold 8px sans-serif";
+        g.textAlign = "center";
+        g.fillText("PIT", 800, 30);
+        /* Main grandstand along the bottom straight: stepped seating with
+           spectators under a roof. */
+        var seatColors = ["#c8d4e0", "#aebfd2", "#93aac2"];
+        var specColors = ["#d0342c", "#e8b62a", "#2f6fd0", "#f4f8fc", "#2f9e5f", "#e67f22"];
+        for (var tier = 0; tier < 3; tier++) {
+            var ty2 = 950 + tier * 12;
+            g.fillStyle = seatColors[tier];
+            g.fillRect(480, ty2, 640, 12);
+            for (var px = 492; px < 1112; px += 9) {
+                g.fillStyle = specColors[Math.floor(next() * specColors.length)];
+                g.fillRect(px, ty2 + 3, 4, 6);
+            }
+        }
+        g.fillStyle = "#33475e";
+        g.fillRect(472, 938, 656, 10);
+        return offscreen;
+    }
+
     function resize() {
+        /* Entering fullscreen does not reliably fire a window resize, and the
+           inline pixel size set here would otherwise stay at the windowed
+           size. Size from the fullscreen element when one is active. */
+        var host = document.fullscreenElement || window;
+        view.cssWidth = host.clientWidth || window.innerWidth;
+        view.cssHeight = host.clientHeight || window.innerHeight;
         view.dpr = window.devicePixelRatio || 1;
-        canvas.width = Math.round(window.innerWidth * view.dpr);
-        canvas.height = Math.round(window.innerHeight * view.dpr);
-        canvas.style.width = window.innerWidth + "px";
-        canvas.style.height = window.innerHeight + "px";
-        view.scale = Math.min(window.innerWidth / WORLD_W, window.innerHeight / WORLD_H);
-        view.offsetX = (window.innerWidth - WORLD_W * view.scale) / 2;
-        view.offsetY = (window.innerHeight - WORLD_H * view.scale) / 2;
+        canvas.width = Math.round(view.cssWidth * view.dpr);
+        canvas.height = Math.round(view.cssHeight * view.dpr);
+        canvas.style.width = view.cssWidth + "px";
+        canvas.style.height = view.cssHeight + "px";
+        view.scale = Math.min(view.cssWidth / WORLD_W, view.cssHeight / WORLD_H);
+        view.offsetX = (view.cssWidth - WORLD_W * view.scale) / 2;
+        view.offsetY = (view.cssHeight - WORLD_H * view.scale) / 2;
     }
     var CAR_DEFS = [
         { name: "You", color: "#d0342c", dark: "#8f1d18", isPlayer: true, skill: 1.0, maxSpeed: MAX_SPEED },
@@ -212,8 +368,8 @@
             car.speed = Math.max(limit, car.speed - (car.onTrack ? 140 : 420) * dt);
         }
         var speedFactor = clamp(Math.abs(car.speed) / 130, 0, 1);
-        var highSpeedGrip = 1 - 0.45 * clamp(Math.abs(car.speed) / MAX_SPEED, 0, 1);
-        car.heading += 2.5 * speedFactor * highSpeedGrip * input.steer * dt;
+        var highSpeedGrip = 1 - 0.35 * clamp(Math.abs(car.speed) / MAX_SPEED, 0, 1);
+        car.heading += 4.0 * speedFactor * highSpeedGrip * input.steer * dt;
         car.x += Math.cos(car.heading) * car.speed * dt;
         car.y += Math.sin(car.heading) * car.speed * dt;
 
@@ -302,24 +458,86 @@
         ctx.restore();
     }
 
+    /* Red/white rumble strips flanking each corner: one on the outside of
+       the corner and one at the apex. The track runs clockwise, so the apex
+       side is the right-hand side of the heading. Blocks alternate colour
+       every few samples for the classic striped look. */
+    function drawCornerKerbs() {
+        var offset = ROAD_HALF_WIDTH + KERB_WIDTH / 2;
+        ctx.lineWidth = KERB_WIDTH;
+        ctx.lineCap = "butt";
+        for (var i = 0; i < SAMPLE_COUNT; i++) {
+            var a = samples[i];
+            var b = sampleAt(i + 1);
+            if (!a.corner && !b.corner) { continue; }
+            var angle = (a.angle + b.angle) / 2;
+            var rightX = -Math.sin(angle);
+            var rightY = Math.cos(angle);
+            var block = Math.floor(i / 11) % 2 === 0;
+            var color = block ? "#d0342c" : "#f4f8fc";
+            for (var side = -1; side <= 1; side += 2) {
+                ctx.strokeStyle = color;
+                ctx.beginPath();
+                ctx.moveTo(a.x + rightX * offset * side, a.y + rightY * offset * side);
+                ctx.lineTo(b.x + rightX * offset * side, b.y + rightY * offset * side);
+                ctx.stroke();
+            }
+        }
+    }
+
+    function traceEdge(offset) {
+        ctx.beginPath();
+        for (var i = 0; i <= SAMPLE_COUNT; i++) {
+            var s = sampleAt(i);
+            var nx = Math.cos(s.angle + Math.PI / 2);
+            var ny = Math.sin(s.angle + Math.PI / 2);
+            if (i === 0) { ctx.moveTo(s.x + nx * offset, s.y + ny * offset); }
+            else { ctx.lineTo(s.x + nx * offset, s.y + ny * offset); }
+        }
+        ctx.closePath();
+    }
+
     function drawTrack() {
         ctx.drawImage(grassCanvas, 0, 0);
+        ctx.drawImage(furnitureCanvas, 0, 0);
+        /* Gravel run-off apron around the whole circuit, under the kerbs. */
         traceCentreline();
-        ctx.strokeStyle = "#e8eef6";
-        ctx.lineWidth = ROAD_HALF_WIDTH * 2 + 8;
+        ctx.strokeStyle = "#b3a68f";
+        ctx.lineWidth = ROAD_HALF_WIDTH * 2 + 26;
         ctx.lineJoin = "round";
         ctx.stroke();
+        drawCornerKerbs();
         traceCentreline();
-        ctx.strokeStyle = "#3a3f46";
+        ctx.strokeStyle = "#2f333a";
         ctx.lineWidth = ROAD_HALF_WIDTH * 2;
         ctx.stroke();
-        traceCentreline();
-        ctx.setLineDash([30, 28]);
+        traceEdge(ROAD_HALF_WIDTH - 3);
         ctx.strokeStyle = "#f4f8fc";
-        ctx.lineWidth = 4;
+        ctx.lineWidth = 3;
         ctx.stroke();
-        ctx.setLineDash([]);
+        traceEdge(-(ROAD_HALF_WIDTH - 3));
+        ctx.stroke();
         drawStartLine();
+        drawStartGantry();
+    }
+
+    function drawStartGantry() {
+        var s = samples[0];
+        var half = ROAD_HALF_WIDTH + 9;
+        ctx.save();
+        ctx.translate(s.x, s.y);
+        ctx.rotate(s.angle);
+        ctx.fillStyle = "#8a95a3";
+        ctx.fillRect(-3, -half - 3, 6, 6);
+        ctx.fillRect(-3, half - 3, 6, 6);
+        ctx.fillStyle = "#182338";
+        ctx.fillRect(-7, -half, 14, half * 2);
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 11px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("START / FINISH", 0, 1);
+        ctx.restore();
     }
 
     function drawCar(car) {
@@ -354,10 +572,13 @@
     }
 
     function draw() {
-        ctx.setTransform(view.dpr, 0, 0, view.dpr, view.offsetX * view.dpr, view.offsetY * view.dpr);
+        /* Scale the world to fit the viewport; without view.scale the
+           1600x1000 world is drawn 1:1 and cropped on smaller screens. */
+        ctx.setTransform(view.dpr * view.scale, 0, 0, view.dpr * view.scale,
+            view.offsetX * view.dpr, view.offsetY * view.dpr);
         ctx.fillStyle = "#1e3a24";
         ctx.fillRect(-view.offsetX / view.scale, -view.offsetY / view.scale,
-            window.innerWidth / view.scale, window.innerHeight / view.scale);
+            view.cssWidth / view.scale, view.cssHeight / view.scale);
         drawTrack();
         var ordered = cars.slice().sort(function (a, b) { return a.index - b.index; });
         for (var i = 0; i < ordered.length; i++) {
@@ -521,8 +742,19 @@
     document.addEventListener("keydown", onKey);
     document.addEventListener("keyup", onKeyUp);
     window.addEventListener("resize", resize);
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener("resize", resize);
+    }
     document.addEventListener("fullscreenchange", function () {
+        /* The fullscreen element's size may not be final when the event
+           fires, so re-size once now and once more on the next frame. */
+        resize();
+        requestAnimationFrame(resize);
         if (!document.fullscreenElement && gameState === "racing") { pauseRace(); }
+    });
+    document.addEventListener("webkitfullscreenchange", function () {
+        resize();
+        requestAnimationFrame(resize);
     });
     document.getElementById("sprint-mode-race").addEventListener("click", function () { setMode("race"); });
     document.getElementById("sprint-mode-demo").addEventListener("click", function () { setMode("demo"); });
@@ -532,6 +764,7 @@
     document.getElementById("sprint-race-again").addEventListener("click", startRace);
 
     grassCanvas = makeGrassBackground();
+    furnitureCanvas = makeFurnitureCanvas();
     setMode(mode);
     resetCars();
     resize();
