@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 import string
 from secrets import choice
+from typing import Any
 
 from markdown.extensions import Extension
 from markdown.preprocessors import Preprocessor
@@ -65,9 +66,9 @@ class MermaidPreprocessor(Preprocessor):
 
 
 class MermaidExtension(Extension):
-    def extendMarkdown(self, md) -> None:
+    def extendMarkdown(self, md: Any) -> None:
         md.preprocessors.register(MermaidPreprocessor(md), "mermaid", 35)
 
 
-def makeExtension(**kwargs) -> MermaidExtension:
+def makeExtension(**kwargs: Any) -> MermaidExtension:
     return MermaidExtension(**kwargs)

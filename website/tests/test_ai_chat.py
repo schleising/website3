@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+import httpx
 from fastapi.templating import Jinja2Templates
 from starlette.testclient import TestClient
 
@@ -26,13 +27,13 @@ def _install_database_stub() -> None:
     module = types.ModuleType("website.database.database")
 
     class _DummyDatabase:
-        def set_database(self, _name):
+        def set_database(self, _name: str) -> dict[str, Any]:
             return {}
 
-        def get_database(self, _name):
+        def get_database(self, _name: str) -> dict[str, Any]:
             return {}
 
-        def get_collection(self, _name, **_kwargs):
+        def get_collection(self, _name: str, **_kwargs: Any) -> None:
             return None
 
     module.__dict__["Database"] = _DummyDatabase
@@ -499,7 +500,7 @@ class AiRouterTests(unittest.TestCase):
         ) = self._client_originals
         ai_service.reset_service_state()
 
-    def _collect_sse_events(self, response) -> list[tuple[str, dict[str, Any]]]:
+    def _collect_sse_events(self, response: httpx.Response) -> list[tuple[str, dict[str, Any]]]:
         events: list[tuple[str, dict[str, Any]]] = []
         event_name = ""
         for line in response.iter_lines():

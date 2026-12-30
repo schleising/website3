@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import unittest
+from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any, TypedDict, Unpack
@@ -12,6 +13,7 @@ from urllib.parse import unquote
 import bcrypt
 from fastapi.requests import Request
 from jose import jwt
+from starlette.responses import Response
 
 from fastapi import HTTPException
 from website.account import access_tokens, admin
@@ -87,11 +89,11 @@ def _make_user(
 
 
 def _make_request(
-    headers=None,
-    body=b"",
-    method="POST",
-    client_host="192.168.65.1",
-):
+    headers: Iterable[tuple[str, str]] | None = None,
+    body: bytes = b"",
+    method: str = "POST",
+    client_host: str = "192.168.65.1",
+) -> Request:
     encoded_headers = [
         ("host", "www.schleising.net"),
         *((name, value) for name, value in (headers or [])),
@@ -122,13 +124,13 @@ def _make_request(
 
 
 class _FakeFindCursor:
-    def __init__(self, documents):
+    def __init__(self, documents: list[dict[str, Any]]):
         self._documents = documents
 
-    def sort(self, *args, **kwargs):
+    def sort(self, *args: Any, **kwargs: Any) -> _FakeFindCursor:
         return self
 
-    async def to_list(self, length=None):
+    async def to_list(self, length: int | None = None) -> list[dict[str, Any]]:
         return list(self._documents)
 
     def __aiter__(self):
@@ -142,11 +144,11 @@ class _FakeFindCursor:
 class _FakeCollection:
     """Minimal async collection honouring token_id / revoked_at filters."""
 
-    def __init__(self, documents=None):
+    def __init__(self, documents: list[dict[str, Any]] | None = None):
         self.documents = {doc["token_id"]: dict(doc) for doc in (documents or [])}
         self.inserted = []
 
-    def find(self, query=None):
+    def find(self, query: dict[str, Any] | None = None) -> _FakeFindCursor:
         docs = list(self.documents.values())
         if query and "$or" in query:
             docs = [
@@ -156,7 +158,7 @@ class _FakeCollection:
             ]
         return _FakeFindCursor(docs)
 
-    async def find_one(self, query):
+    async def find_one(self, query: dict[str, Any]) -> dict[str, Any] | None:
         doc = self.documents.get(query.get("token_id"))
         if doc is None:
             return None
@@ -164,7 +166,7 @@ class _FakeCollection:
             return None
         return dict(doc)
 
-    async def count_documents(self, query):
+    async def count_documents(self, query: dict[str, Any]) -> int:
         now = datetime.now(tz=UTC)
         count = 0
         for doc in self.documents.values():
@@ -178,7 +180,7 @@ class _FakeCollection:
             count += 1
         return count
 
-    async def delete_one(self, query):
+    async def delete_one(self, query: dict[str, Any]) -> SimpleNamespace:
         doc = self.documents.get(query.get("token_id"))
         if doc is None:
             return SimpleNamespace(deleted_count=0)
@@ -192,12 +194,12 @@ class _FakeCollection:
         del self.documents[doc["token_id"]]
         return SimpleNamespace(deleted_count=1)
 
-    async def insert_one(self, document):
+    async def insert_one(self, document: dict[str, Any]) -> SimpleNamespace:
         self.inserted.append(document)
         self.documents[document["token_id"]] = dict(document)
         return SimpleNamespace(inserted_id=document["token_id"])
 
-    async def update_one(self, query, update):
+    async def update_one(self, query: dict[str, Any], update: dict[str, Any]) -> SimpleNamespace:
         doc = self.documents.get(query.get("token_id"))
         if doc is None:
             return SimpleNamespace(matched_count=0)
@@ -210,7 +212,9 @@ class _FakeCollection:
         return SimpleNamespace(matched_count=1)
 
 
-def _stored_token_doc(token_id="9f2ac41d", secret="s" * 43, **overrides):
+def _stored_token_doc(
+    token_id: str = "9f2ac41d", secret: str = "s" * 43, **overrides: Any
+) -> dict[str, Any]:
     doc = {
         "token_id": token_id,
         "username": "alice",
@@ -298,7 +302,9 @@ class ScopeValidationTests(unittest.TestCase):
 
 
 class VerifyAccessTokenTests(unittest.TestCase):
-    def _verify(self, collection, full_token, now=None):
+    def _verify(
+        self, collection: _FakeCollection, full_token: str, now: datetime | None = None
+    ) -> Any:
         with patch.object(access_tokens, "access_token_collection", collection):
             return asyncio.run(verify_access_token(full_token, now=now))
 
@@ -333,7 +339,7 @@ class VerifyAccessTokenTests(unittest.TestCase):
 
 
 class SessionHelperTests(unittest.TestCase):
-    def _request_with_state(self, **state):
+    def _request_with_state(self, **state: Any) -> Request:
         request = _make_request(method="GET")
         for key, value in state.items():
             setattr(request.state, key, value)
@@ -411,7 +417,7 @@ class ExchangeRateLimiterTests(unittest.TestCase):
 
 
 class DeleteAccessTokenTests(unittest.TestCase):
-    def _delete(self, collection, token_id="9f2ac41d"):
+    def _delete(self, collection: _FakeCollection, token_id: str = "9f2ac41d") -> bool:
         with patch.object(access_tokens, "access_token_collection", collection):
             return asyncio.run(delete_access_token(token_id))
 
@@ -436,11 +442,11 @@ class DeleteAccessTokenTests(unittest.TestCase):
             self.assertFalse(asyncio.run(delete_access_token("9f2ac41d")))
 
 
-def _exchange_body(token):
+def _exchange_body(token: str) -> bytes:
     return json.dumps({"token": token}).encode("utf-8")
 
 
-def _cookie_jwt(response):
+def _cookie_jwt(response: Response) -> str:
     # _set_login_cookie first clears the old cookie (Max-Age=0, empty value),
     # then sets the real one — pick the non-empty one.
     for name, value in response.raw_headers:
@@ -451,7 +457,7 @@ def _cookie_jwt(response):
     raise AssertionError(f"no token cookie in {response.raw_headers!r}")
 
 
-def _decode(payload_jwt):
+def _decode(payload_jwt: str) -> dict[str, Any]:
     return jwt.decode(payload_jwt, admin.SECRET_KEY, algorithms=[admin.ALGORITHM])
 
 
@@ -459,7 +465,9 @@ class PlaywrightExchangeTests(unittest.TestCase):
     def setUp(self) -> None:
         exchange_failures_by_ip.clear()
 
-    def _call(self, request, user=_make_user(), collection=None):
+    def _call(
+        self, request: Request, user: User = _make_user(), collection: _FakeCollection | None = None
+    ) -> Any:
         collection = collection if collection is not None else _FakeCollection(
             [_stored_token_doc()]
         )
@@ -599,7 +607,7 @@ class PlaywrightExchangeTests(unittest.TestCase):
 
 
 class PerRequestTokenEnforcementTests(unittest.TestCase):
-    def _mint(self, **claims):
+    def _mint(self, **claims: Any) -> str:
         data = {"sub": "alice"}
         data.update(claims)
         return admin.create_access_token(data=data, expires_delta=timedelta(hours=1))
@@ -620,7 +628,9 @@ class PerRequestTokenEnforcementTests(unittest.TestCase):
         values.update(overrides)
         return AccessToken(**values)
 
-    def _current_user(self, token_jwt, stored_token):
+    def _current_user(
+        self, token_jwt: str, stored_token: AccessToken | None
+    ) -> tuple[User | None, Request]:
         request = _make_request(method="GET")
         with (
             patch.object(admin, "get_user", AsyncMock(return_value=_make_user())),
@@ -667,14 +677,14 @@ class PerRequestTokenEnforcementTests(unittest.TestCase):
 
 
 class ManagementRouteTests(unittest.TestCase):
-    def _cookie_request(self, user=None):
+    def _cookie_request(self, user: User | None = None) -> Request:
         request = _make_request(method="GET")
         request.state.user = user or _make_user()
         request.state.auth_method = "cookie"
         request.state.csrf_token = "csrf"
         return request
 
-    def _call_create(self, request, **kwargs):
+    def _call_create(self, request: Request, **kwargs: Any) -> Any:
         kwargs.setdefault("username", "alice")
         kwargs.setdefault("name", "playwright")
         kwargs.setdefault("scopes", ["tools"])

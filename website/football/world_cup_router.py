@@ -14,6 +14,7 @@ from .football_utils import (
     update_match_timezone,
 )
 from .models import (
+    Match,
     PushSubscriptionDocument,
     SubscriptionPreferencesResponse,
     SubscriptionPreferencesUpdateRequest,
@@ -103,14 +104,14 @@ _filters["kickoff_utc_iso"] = kickoff_utc_iso
 _filters["match_status_pill_class"] = match_status_pill_class
 
 
-def _redirect_to_world_cup_overview(context: dict) -> RedirectResponse:
+def _redirect_to_world_cup_overview(context: dict[str, Any]) -> RedirectResponse:
     overview_url = (
         f"{context['football_root_path']}world-cup/{context['edition_query']}"
     )
     return RedirectResponse(url=overview_url, status_code=302)
 
 
-def _assign_edition_switch_path(context: dict, switch_path: str) -> None:
+def _assign_edition_switch_path(context: dict[str, Any], switch_path: str) -> None:
     context["edition_switch_path"] = switch_path
     context["current_edition_url"] = world_cup_edition_switch_url_for_edition(
         switch_path,
@@ -123,7 +124,7 @@ async def _build_world_cup_context(
     requested_edition: str | None,
     *,
     show_edition_selector: bool = True,
-) -> dict:
+) -> dict[str, Any]:
     # Lazy import: .router imports this module at its bottom, so a top-level
     # import here would be circular.
     from .router import _build_football_mode_context
@@ -198,17 +199,17 @@ async def _build_world_cup_context(
 
 
 
-def _build_matchday_groups(matches: list) -> list[dict]:
+def _build_matchday_groups(matches: list[Match]) -> list[dict[str, Any]]:
     if len(matches) > 0 and matches[0].stage == "GROUP_STAGE":
         return build_group_matchday_groups(matches)
 
-    grouped_matches: dict[int, list] = {}
+    grouped_matches: dict[int, list[Match]] = {}
 
     for match in matches:
         matchday = match.matchday if match.matchday is not None else 0
         grouped_matches.setdefault(matchday, []).append(match)
 
-    day_groups: list[dict] = []
+    day_groups: list[dict[str, Any]] = []
     for matchday in sorted(grouped_matches):
         label = f"Matchday {matchday}" if matchday > 0 else "Fixtures"
         day_groups.append(
@@ -221,8 +222,8 @@ def _build_matchday_groups(matches: list) -> list[dict]:
     return day_groups
 
 
-def _build_date_groups(matches: list) -> list[dict]:
-    grouped_matches: dict[str, list] = {}
+def _build_date_groups(matches: list[Match]) -> list[dict[str, Any]]:
+    grouped_matches: dict[str, list[Match]] = {}
     labels: dict[str, str] = {}
 
     for match in matches:
@@ -242,12 +243,12 @@ def _build_date_groups(matches: list) -> list[dict]:
 
 
 def _build_overview_jump_targets(
-    knockout_sections: list,
-    group_stage_sections: list,
+    knockout_sections: list[Any],
+    group_stage_sections: list[Any],
     *,
     has_group_playoffs: bool = False,
-) -> list[dict]:
-    jump_targets: list[dict] = []
+) -> list[dict[str, Any]]:
+    jump_targets: list[dict[str, Any]] = []
 
     for section in knockout_sections:
         slug = section["slug"] if isinstance(section, dict) else section.slug
@@ -327,7 +328,7 @@ async def get_world_cup_overview(
         selected_edition,
     )
 
-    overview_knockout_sections: list[dict] = []
+    overview_knockout_sections: list[dict[str, Any]] = []
     for round_section in knockout_rounds:
         matches = filter_confirmed_knockout_matches(
             update_match_timezone(round_section.matches)
@@ -361,9 +362,9 @@ async def get_world_cup_overview(
             }
         )
 
-    overview_group_stage_sections: list[dict] = []
+    overview_group_stage_sections: list[dict[str, Any]] = []
     for stage_section in group_stage_sections:
-        overview_blocks: list[dict] = []
+        overview_blocks: list[dict[str, Any]] = []
         for block in stage_section.blocks:
             matches = update_match_timezone(block.matches)
             overview_blocks.append(
@@ -383,7 +384,7 @@ async def get_world_cup_overview(
             }
         )
 
-    overview_group_playoff_sections: list[dict] = []
+    overview_group_playoff_sections: list[dict[str, Any]] = []
     for playoff_section in group_playoff_sections:
         matches = update_match_timezone(playoff_section.matches)
         overview_group_playoff_sections.append(
@@ -464,7 +465,7 @@ async def get_world_cup_playoffs(
 
     selected_edition = context["selected_edition"]
     playoff_sections = await build_overview_group_playoff_sections(selected_edition)
-    playoff_groups: list[dict] = []
+    playoff_groups: list[dict[str, Any]] = []
 
     for playoff_section in playoff_sections:
         matches = update_match_timezone(playoff_section.matches)
@@ -538,7 +539,7 @@ async def get_world_cup_group(
     edition_query = context["edition_query"]
     prev_slug, next_slug = adjacent_group_slugs(slug, selected_edition)
 
-    def _group_nav_target(group_slug_value: str) -> dict:
+    def _group_nav_target(group_slug_value: str) -> dict[str, Any]:
         return {
             "slug": group_slug_value,
             "label": group_slug_to_label(group_slug_value),

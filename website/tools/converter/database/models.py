@@ -102,7 +102,7 @@ class Stream(BaseModel):
     initial_padding: int | None = None
     display_aspect_ratio: str | None = None
     sample_aspect_ratio: str | None = None
-    side_data_list: list[dict] | None = None
+    side_data_list: list[dict[str, Any]] | None = None
     divx_packed: str | None = None
     quarter_sample: str | None = None
 

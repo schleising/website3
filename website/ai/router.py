@@ -6,6 +6,7 @@ import json
 import logging
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 from urllib.parse import quote
 
 from fastapi.responses import (
@@ -113,7 +114,9 @@ def _current_user(request: Request) -> User:
     return request.state.user
 
 
-def _base(request: Request, template: str, context: dict, status_code: int = 200) -> HTMLResponse:
+def _base(
+    request: Request, template: str, context: dict[str, Any], status_code: int = 200
+) -> HTMLResponse:
     ensure_csrf_token(request)
     return TEMPLATES.TemplateResponse(
         request,
@@ -132,8 +135,8 @@ def _redirect(request: Request, suffix: str) -> RedirectResponse:
     return RedirectResponse(f"{_ai_base_path(request)}{suffix}", status_code=status.HTTP_303_SEE_OTHER)
 
 
-def _prepared_messages(chat: ChatDocument) -> list[dict]:
-    prepared = []
+def _prepared_messages(chat: ChatDocument) -> list[dict[str, Any]]:
+    prepared: list[dict[str, Any]] = []
     for message in chat.messages:
         if message.role == "assistant":
             prepared.append(
@@ -156,7 +159,12 @@ def _prepared_messages(chat: ChatDocument) -> list[dict]:
     return prepared
 
 
-async def _sidebar_context(request: Request, *, current_chat_id: str | None = None, chats: list | None = None) -> dict:
+async def _sidebar_context(
+    request: Request,
+    *,
+    current_chat_id: str | None = None,
+    chats: list[ChatDocument] | None = None,
+) -> dict[str, Any]:
     """Chat-list context for templates/ai/sidebar.html (right sidebar)."""
     owner = _current_user(request).username
     return {
@@ -168,7 +176,9 @@ async def _sidebar_context(request: Request, *, current_chat_id: str | None = No
     }
 
 
-def _chat_context(chat: ChatDocument, *, error: str | None = None, generation_in_flight: bool = False) -> dict:
+def _chat_context(
+    chat: ChatDocument, *, error: str | None = None, generation_in_flight: bool = False
+) -> dict[str, Any]:
     return {
         "chat": chat,
         "messages": _prepared_messages(chat),
@@ -267,11 +277,11 @@ def _wants_stream(request: Request) -> bool:
     return "text/event-stream" in request.headers.get("accept", "").lower()
 
 
-def _sse_event(event: str, payload: dict) -> str:
+def _sse_event(event: str, payload: dict[str, Any]) -> str:
     return f"event: {event}\ndata: {json.dumps(payload)}\n\n"
 
 
-def _stream_error_payload(exc: Exception) -> dict:
+def _stream_error_payload(exc: Exception) -> dict[str, Any]:
     # Mirrors _send_error_response's user_persisted mapping: only an
     # upstream failure happens after the user message was appended.
     return {
@@ -289,7 +299,7 @@ async def _stream_generation(request: Request, chat_id: str, content: str):
     disconnects, this generator stops consuming but the task keeps
     running and /status + /cancel still apply.
     """
-    queue: asyncio.Queue = asyncio.Queue()
+    queue: asyncio.Queue[tuple[str, Any]] = asyncio.Queue()
 
     async def _run() -> None:
         try:
@@ -307,9 +317,9 @@ async def _stream_generation(request: Request, chat_id: str, content: str):
         else:
             await queue.put(("done", chat))
 
-    generation = asyncio.create_task(_run())
+    generation: asyncio.Task[None] = asyncio.create_task(_run())
 
-    def _consume_detached_exception(task: asyncio.Task) -> None:
+    def _consume_detached_exception(task: asyncio.Task[None]) -> None:
         # _run catches service errors itself; only an unexpected escape
         # (e.g. a cancelled queue.put) can leave an exception here.
         if not task.cancelled():
@@ -380,10 +390,12 @@ async def send_message_route(request: Request, chat_id: str):
     # handler task, but the generation must keep running so returning to the
     # chat shows the spinner and the eventual reply. The task registers
     # itself in service._in_flight_tasks, which /cancel and /status use.
-    generation = asyncio.create_task(service.send_message(_current_user(request).username, chat_id, content))
+    generation: asyncio.Task[ChatDocument] = asyncio.create_task(
+        service.send_message(_current_user(request).username, chat_id, content)
+    )
     detached = False
 
-    def _consume_detached_exception(task: asyncio.Task) -> None:
+    def _consume_detached_exception(task: asyncio.Task[ChatDocument]) -> None:
         if detached and not task.cancelled():
             exc = task.exception()
             if exc is not None:

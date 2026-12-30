@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
 if TYPE_CHECKING:
@@ -1202,7 +1202,7 @@ def group_matchday_buckets(matches: list[Match]) -> list[tuple[int, list[Match]]
     return buckets
 
 
-def build_group_matchday_groups(matches: list[Match]) -> list[dict]:
+def build_group_matchday_groups(matches: list[Match]) -> list[dict[str, Any]]:
     return [
         {
             "label": f"Matchday {matchday}",

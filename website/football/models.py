@@ -61,7 +61,7 @@ def football_api_field(snake_name: str, api_alias: str, **kwargs: Any) -> Any:
     )
 
 
-def _normalise_optional_client_id(value) -> str | None:
+def _normalise_optional_client_id(value: Any) -> str | None:
     if value is None:
         return None
 
@@ -215,7 +215,7 @@ class Filters(BaseModel):
 
     @field_validator("season", mode="before")
     @classmethod
-    def _coerce_season(cls, value) -> str:
+    def _coerce_season(cls, value: Any) -> str:
         return str(value)
 
 
@@ -247,7 +247,7 @@ class Team(BaseModel):
 
     @field_validator("short_name", mode="before")
     @classmethod
-    def _coerce_short_name(cls, value) -> ShortName | str | None:
+    def _coerce_short_name(cls, value: Any) -> ShortName | str | None:
         if value is None:
             return None
 
@@ -472,12 +472,12 @@ class PushSubscriptionDocument(BaseModel):
 
     @field_validator("client_id", mode="before")
     @classmethod
-    def normalise_client_id(cls, value):
+    def normalise_client_id(cls, value: Any) -> str | None:
         return _normalise_optional_client_id(value)
 
     @model_validator(mode="before")
     @classmethod
-    def normalise_legacy_shape(cls, data):
+    def normalise_legacy_shape(cls, data: Any) -> Any:
         if not isinstance(data, dict):
             return data
 
@@ -511,7 +511,7 @@ class SubscriptionClientIdentity(BaseModel):
 
     @field_validator("client_id", mode="before")
     @classmethod
-    def normalise_client_id(cls, value):
+    def normalise_client_id(cls, value: Any) -> str | None:
         return _normalise_optional_client_id(value)
 
 

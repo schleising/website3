@@ -3,6 +3,7 @@ from __future__ import annotations
 import copy
 import unittest
 from datetime import UTC, datetime
+from typing import Any
 
 from website.football.models import Match, TableItem, Team
 from website.football.world_cup_db import (
@@ -11,7 +12,7 @@ from website.football.world_cup_db import (
 )
 from website.football.world_cup_utils import sort_group_table_rows
 
-_MATCH_TEMPLATE: dict = {
+_MATCH_TEMPLATE: dict[str, Any] = {
     "area": {"id": 1, "name": "World", "code": "INT", "flag": None},
     "competition": {
         "id": 2000,

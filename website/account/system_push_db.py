@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 from datetime import UTC, datetime
+from typing import Any
 
 from pymongo import ASCENDING, DESCENDING
 from pymongo.errors import DuplicateKeyError
@@ -12,7 +13,7 @@ from .system_push_models import PushSubscription, SystemPushSubscriptionDocument
 SUBSCRIPTION_DOCUMENT_SORT = [("updated_at", DESCENDING), ("created_at", DESCENDING)]
 
 
-def _subscription_query(subscription: PushSubscription) -> dict:
+def _subscription_query(subscription: PushSubscription) -> dict[str, str]:
     return {"subscription.endpoint": subscription.endpoint}
 
 
@@ -24,7 +25,7 @@ def _normalise_subscription_client_id(client_id: str | None) -> str | None:
     return candidate if candidate != "" else None
 
 
-def _subscription_client_query(username: str | None, client_id: str | None) -> dict | None:
+def _subscription_client_query(username: str | None, client_id: str | None) -> dict[str, str] | None:
     if not isinstance(username, str):
         return None
 
@@ -75,7 +76,7 @@ async def upsert_system_push_subscription(
         subscription_doc.username,
         subscription_doc.client_id,
     )
-    update_filter: dict = _subscription_query(subscription_doc.subscription)
+    update_filter: dict[str, Any] = _subscription_query(subscription_doc.subscription)
 
     if client_query is not None:
         existing = await system_push_subscriptions.find_one(
@@ -199,7 +200,7 @@ async def delete_system_push_subscription(
         logging.error("No DB connection for system push subscriptions")
         return False
 
-    delete_filters: list[dict] = []
+    delete_filters: list[dict[str, str]] = []
 
     if subscription is not None:
         delete_filters.append(_subscription_query(subscription))

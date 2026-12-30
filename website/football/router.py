@@ -293,15 +293,15 @@ def _format_match_day_label(day_value: datetime, today_value: datetime) -> str:
     return f"{day_value.strftime('%A')}, {_ordinal_day(day_value.day)} {day_value.strftime('%B')}"
 
 
-def _build_live_day_groups(matches: list, today_value: datetime) -> list[dict]:
-    grouped_matches: dict[date, list] = {}
+def _build_live_day_groups(matches: list[Match], today_value: datetime) -> list[dict[str, Any]]:
+    grouped_matches: dict[date, list[Match]] = {}
 
     for match in matches:
         match_datetime = match.local_date if match.local_date is not None else match.utc_date
         match_day = match_datetime.date()
         grouped_matches.setdefault(match_day, []).append(match)
 
-    live_day_groups: list[dict] = []
+    live_day_groups: list[dict[str, Any]] = []
 
     for day_offset in range(-LIVE_DAYS_BEFORE_TODAY, LIVE_DAYS_AFTER_TODAY + 1):
         day_datetime = today_value + timedelta(days=day_offset)
@@ -317,15 +317,17 @@ def _build_live_day_groups(matches: list, today_value: datetime) -> list[dict]:
     return live_day_groups
 
 
-def _build_match_day_groups(matches: list, today_value: datetime) -> list[dict]:
-    grouped_matches: dict[date, list] = {}
+def _build_match_day_groups(
+    matches: list[Match], today_value: datetime
+) -> list[dict[str, Any]]:
+    grouped_matches: dict[date, list[Match]] = {}
 
     for match in matches:
         match_datetime = match.local_date if match.local_date is not None else match.utc_date
         match_day = match_datetime.date()
         grouped_matches.setdefault(match_day, []).append(match)
 
-    day_groups: list[dict] = []
+    day_groups: list[dict[str, Any]] = []
 
     for day_key in sorted(grouped_matches):
         day_datetime = datetime.combine(day_key, datetime.min.time())
@@ -343,8 +345,8 @@ def _build_match_day_groups(matches: list, today_value: datetime) -> list[dict]:
     return day_groups
 
 
-def _build_team_month_groups(matches: list) -> list[dict]:
-    grouped_matches: dict[tuple[int, int], list] = {}
+def _build_team_month_groups(matches: list[Match]) -> list[dict[str, Any]]:
+    grouped_matches: dict[tuple[int, int], list[Match]] = {}
     today_value = datetime.now(tz=LONDON_TZ)
     current_month_key = (today_value.year, today_value.month)
 
@@ -353,7 +355,7 @@ def _build_team_month_groups(matches: list) -> list[dict]:
         month_key = (match_datetime.year, match_datetime.month)
         grouped_matches.setdefault(month_key, []).append(match)
 
-    month_groups: list[dict] = []
+    month_groups: list[dict[str, Any]] = []
 
     for year_value, month_value in sorted(grouped_matches):
         month_label = datetime(year_value, month_value, 1, tzinfo=UTC).strftime("%B %Y")
@@ -372,7 +374,9 @@ def _build_team_month_groups(matches: list) -> list[dict]:
     return month_groups
 
 
-def _build_team_matches_current_anchor(month_groups: list[dict], today_value: datetime) -> str | None:
+def _build_team_matches_current_anchor(
+    month_groups: list[dict[str, Any]], today_value: datetime
+) -> str | None:
     if len(month_groups) == 0:
         return None
 
@@ -543,7 +547,7 @@ async def _query_history_api_internal(
 
 
 def _build_all_matches_jump_targets(
-    day_groups: list[dict], today_value: datetime
+    day_groups: list[dict[str, Any]], today_value: datetime
 ) -> tuple[str | None, list[dict[str, str]]]:
     if len(day_groups) == 0:
         return (None, [])
@@ -590,7 +594,7 @@ async def _build_football_season_context(
     show_selector: bool = True,
     *,
     season_switch_path: str | None = None,
-) -> dict:
+) -> dict[str, Any]:
     mode_context = _build_football_mode_context(request)
     football_root_path = str(mode_context["football_root_path"])
     table_root_url = f"{football_root_path}table/"
@@ -1019,7 +1023,7 @@ async def _build_h2h_page_context(
     team_b: int | None,
     *,
     include_matches: bool,
-) -> dict:
+) -> dict[str, Any]:
     season_context = await _build_football_season_context(
         request, None, show_selector=False
     )

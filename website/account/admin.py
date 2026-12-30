@@ -10,7 +10,7 @@ from jose import JWTError, jwt
 from pydantic import BaseModel
 from pymongo.errors import DuplicateKeyError
 from starlette.requests import HTTPConnection
-from starlette.responses import RedirectResponse
+from starlette.responses import RedirectResponse, Response
 
 from fastapi import Depends, Request, status
 
@@ -152,7 +152,7 @@ def is_user_passkey_migration_required(user: UserInDB | None) -> bool:
     return has_legacy_password and not is_user_passkey_enrolled(user)
 
 
-def create_access_token(data: dict, expires_delta: timedelta | None = None):
+def create_access_token(data: dict[str, Any], expires_delta: timedelta | None = None):
     # Copy the data to be encoded
     to_encode = data.copy()
 
@@ -172,7 +172,7 @@ async def get_current_user(
     # FastAPI injects it; a Union annotation is treated as a pydantic field.
     # The None default is therefore intentional and only valid for direct
     # callers (e.g. website/index.py).
-    request: Request | None = None,
+    request: Request = None,  # pyright: ignore[reportArgumentType]
 ) -> User | None:
     # Check whether there is a token
     if token is not None:
@@ -219,13 +219,13 @@ async def get_current_user(
             )
             if expires_at <= datetime.now(tz=UTC):
                 return None
-            if request is not None:
+            if request is not None:  # pyright: ignore[reportUnnecessaryComparison]
                 request.state.auth_method = "playwright_token"
                 request.state.playwright_token_id = token_id
                 request.state.session_scopes = effective_session_scopes(
                     access_token.scopes, user
                 )
-        elif request is not None:
+        elif request is not None:  # pyright: ignore[reportUnnecessaryComparison]
             request.state.auth_method = "cookie"
             request.state.playwright_token_id = None
             request.state.session_scopes = None
@@ -317,14 +317,14 @@ def _create_access_token_for_user(
     return create_access_token(data=data, expires_delta=expires_delta)
 
 
-def _clear_existing_token_variants(response) -> None:
+def _clear_existing_token_variants(response: Response) -> None:
     # Clear host-only and shared-domain token variants before setting a fresh token.
     response.delete_cookie(key="token", path="/")
     response.delete_cookie(key="token", path="/", domain=".schleising.net")
 
 
 def _set_login_cookie(
-    response,
+    response: Response,
     user: User,
     request: Request,
     extra_claims: dict[str, Any] | None = None,

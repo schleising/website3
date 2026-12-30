@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import unittest
+from typing import Any
 
 from website.football.models import Match, TableItem, Team
 from website.football.world_cup_utils import (
@@ -27,7 +28,7 @@ _KNOCKOUT_FEEDER_STAGES = (
     ("SEMI_FINALS", "FINAL"),
 )
 
-_MATCH_TEMPLATE: dict = {
+_MATCH_TEMPLATE: dict[str, Any] = {
     "area": {"id": 1, "name": "World", "code": "INT", "flag": None},
     "competition": {
         "id": 2000,
@@ -74,8 +75,8 @@ def _knockout_match(
     fixture: int,
     stage: str,
     utc_date: str,
-    home_team: dict | None = None,
-    away_team: dict | None = None,
+    home_team: dict[str, Any] | None = None,
+    away_team: dict[str, Any] | None = None,
 ) -> Match:
     payload = copy.deepcopy(_MATCH_TEMPLATE)
     payload.update(
@@ -298,8 +299,8 @@ def _finished_knockout_match(
     fixture: int,
     stage: str,
     utc_date: str,
-    home_team: dict,
-    away_team: dict,
+    home_team: dict[str, Any],
+    away_team: dict[str, Any],
     home_score: int,
     away_score: int,
 ) -> Match:

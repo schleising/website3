@@ -1930,7 +1930,8 @@ async def update_managed_user(
         return_document=ReturnDocument.AFTER,
     )
 
-    if updated_document is None:
+    # Motor's stub omits the runtime None returned when no document matches.
+    if updated_document is None:  # pyright: ignore[reportUnnecessaryComparison]
         return RedirectResponse("/account/users/", status_code=status.HTTP_303_SEE_OTHER)
 
     updated_user = User.model_validate(updated_document)
@@ -1978,8 +1979,9 @@ async def delete_managed_user(
     )
 
     request_user = getattr(request.state, "user", None)
+    # Motor's stub omits the runtime None returned when no document matches.
     is_current_user = (
-        deleted_document is not None
+        deleted_document is not None  # pyright: ignore[reportUnnecessaryComparison]
         and isinstance(request_user, User)
         and request_user.username == target_username
     )

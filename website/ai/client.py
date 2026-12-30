@@ -7,6 +7,7 @@ import os
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import httpx
 
@@ -109,7 +110,7 @@ async def resolve_model(config: AiConfig | None = None) -> str:
 
 
 async def complete_chat_completion(
-    messages: list[dict],
+    messages: list[dict[str, Any]],
     *,
     max_tokens: int,
     model: str | None = None,
@@ -168,7 +169,7 @@ async def complete_chat_completion(
 
 
 async def stream_chat_completion(
-    messages: list[dict],
+    messages: list[dict[str, Any]],
     *,
     max_tokens: int,
     model: str | None = None,

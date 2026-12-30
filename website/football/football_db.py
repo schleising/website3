@@ -2,6 +2,7 @@ import logging
 import re
 from datetime import UTC, datetime
 from time import monotonic
+from typing import Any
 
 from motor.motor_asyncio import AsyncIOMotorCollection
 from pymongo import ASCENDING, DESCENDING
@@ -242,7 +243,7 @@ async def get_available_season_keys() -> list[str]:
 
 def _get_match_collection_for_season(
     season_key: str | None = None,
-) -> AsyncIOMotorCollection | None:
+) -> AsyncIOMotorCollection[dict[str, Any]] | None:
     if season_key is not None and SEASON_KEY_PATTERN.match(season_key) is not None:
         return mongodb.get_collection(
             _season_matches_collection_name(season_key),
@@ -254,7 +255,7 @@ def _get_match_collection_for_season(
 
 def _get_table_collection_for_season(
     season_key: str | None = None,
-) -> AsyncIOMotorCollection | None:
+) -> AsyncIOMotorCollection[dict[str, Any]] | None:
     if season_key is not None and SEASON_KEY_PATTERN.match(season_key) is not None:
         return mongodb.get_collection(
             _season_table_collection_name(season_key),
@@ -264,11 +265,13 @@ def _get_table_collection_for_season(
     return pl_table
 
 
-async def _get_match_collections(include_all_seasons: bool = False) -> list[AsyncIOMotorCollection]:
+async def _get_match_collections(
+    include_all_seasons: bool = False,
+) -> list[AsyncIOMotorCollection[dict[str, Any]]]:
     if not include_all_seasons:
         return [pl_matches] if pl_matches is not None else []
 
-    collections: list[AsyncIOMotorCollection] = []
+    collections: list[AsyncIOMotorCollection[dict[str, Any]]] = []
 
     for season_key in await get_available_season_keys():
         collection = mongodb.get_collection(
@@ -284,11 +287,13 @@ async def _get_match_collections(include_all_seasons: bool = False) -> list[Asyn
     return collections
 
 
-async def _get_table_collections(include_all_seasons: bool = False) -> list[AsyncIOMotorCollection]:
+async def _get_table_collections(
+    include_all_seasons: bool = False,
+) -> list[AsyncIOMotorCollection[dict[str, Any]]]:
     if not include_all_seasons:
         return [pl_table] if pl_table is not None else []
 
-    collections: list[AsyncIOMotorCollection] = []
+    collections: list[AsyncIOMotorCollection[dict[str, Any]]] = []
 
     for season_key in await get_available_season_keys():
         collection = mongodb.get_collection(
@@ -554,7 +559,7 @@ async def get_table_db_for_season(season_key: str | None = None) -> list[LiveTab
     return table_list
 
 
-def _subscription_query(subscription: PushSubscription) -> dict:
+def _subscription_query(subscription: PushSubscription) -> dict[str, str]:
     return {"subscription.endpoint": subscription.endpoint}
 
 
@@ -566,7 +571,7 @@ def _normalise_subscription_client_id(client_id: str | None) -> str | None:
     return candidate if candidate != "" else None
 
 
-def _subscription_client_query(username: str | None, client_id: str | None) -> dict | None:
+def _subscription_client_query(username: str | None, client_id: str | None) -> dict[str, str] | None:
     if not isinstance(username, str):
         return None
 
@@ -614,7 +619,7 @@ async def upsert_push_subscription(subscription_doc: PushSubscriptionDocument) -
         subscription_doc.username,
         subscription_doc.client_id,
     )
-    update_filter: dict = _subscription_query(subscription_doc.subscription)
+    update_filter: dict[str, Any] = _subscription_query(subscription_doc.subscription)
 
     if client_query is not None:
         existing = await football_push.find_one(
@@ -759,7 +764,7 @@ async def delete_push_subscription(
         logging.error("No DB connection")
         return False
 
-    delete_filters: list[dict] = []
+    delete_filters: list[dict[str, str]] = []
 
     if subscription is not None:
         delete_filters.append(_subscription_query(subscription))

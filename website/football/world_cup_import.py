@@ -9,6 +9,7 @@ from typing import Any
 from urllib.request import urlopen
 
 from pydantic import BaseModel, Field
+from pymongo.collection import Collection
 from pymongo.operations import UpdateOne
 
 from .models import (
@@ -449,8 +450,8 @@ def compute_group_standings(matches: list[Match], edition: str) -> list[WorldCup
 def write_edition_to_mongo(
     edition: str,
     *,
-    matches_collection,
-    standings_collection,
+    matches_collection: Collection[dict[str, Any]],
+    standings_collection: Collection[dict[str, Any]] | None,
     drop_existing: bool = False,
 ) -> tuple[int, int]:
     matches = openfootball_matches_to_models(edition)

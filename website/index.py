@@ -1,8 +1,9 @@
 import logging
 import os
-from collections.abc import Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import TypedDict
 from urllib.parse import urlencode
 
 from fastapi.exception_handlers import (
@@ -12,6 +13,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.responses import Response
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from fastapi import Depends, FastAPI, Request
@@ -57,7 +59,7 @@ class RealIPMiddleware:
     Works over Unix sockets or TCP proxies.
     """
 
-    def __init__(self, app: ASGIApp, trusted_proxies=None):
+    def __init__(self, app: ASGIApp, trusted_proxies: list[str] | None = None):
         self.app = app
         # List of trusted proxy IPs/CIDRs allowed to set forwarded IP headers.
         self.trusted_proxies = trusted_proxies or []
@@ -238,8 +240,14 @@ def _build_migration_redirect_target(path: str, query: str) -> str:
     return f"/account/migrate/?{urlencode({'result': 'migration_required', 'next': next_path})}"
 
 
+class _CookieDomainKwargs(TypedDict, total=False):
+    domain: str
+
+
 @app.middleware("http")
-async def csrf_cookie_middleware(request: Request, call_next):
+async def csrf_cookie_middleware(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+):
     csrf_token = ensure_csrf_token(request)
     request.state.csrf_token = csrf_token
 
@@ -247,25 +255,27 @@ async def csrf_cookie_middleware(request: Request, call_next):
 
     existing = request.cookies.get(CSRF_COOKIE_NAME)
     if existing != csrf_token:
-        cookie_kwargs: dict[str, str | bool] = {
-            "key": CSRF_COOKIE_NAME,
-            "value": csrf_token,
-            "secure": True,
-            "httponly": False,
-            "samesite": "lax",
-            "path": "/",
-        }
         cookie_domain = cookie_domain_for_request(request)
+        domain_kwargs: _CookieDomainKwargs = {}
         if cookie_domain is not None:
-            cookie_kwargs["domain"] = cookie_domain
-
-        response.set_cookie(**cookie_kwargs)
+            domain_kwargs["domain"] = cookie_domain
+        response.set_cookie(
+            CSRF_COOKIE_NAME,
+            csrf_token,
+            secure=True,
+            httponly=False,
+            samesite="lax",
+            path="/",
+            **domain_kwargs,
+        )
 
     return response
 
 
 @app.middleware("http")
-async def football_html_cache_control_middleware(request: Request, call_next):
+async def football_html_cache_control_middleware(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+):
     response = await call_next(request)
 
     if not request.url.path.startswith("/football"):
@@ -282,7 +292,9 @@ async def football_html_cache_control_middleware(request: Request, call_next):
 
 
 @app.middleware("http")
-async def feeds_dynamic_cache_control_middleware(request: Request, call_next):
+async def feeds_dynamic_cache_control_middleware(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+):
     response = await call_next(request)
 
     path = request.url.path
@@ -301,7 +313,9 @@ async def feeds_dynamic_cache_control_middleware(request: Request, call_next):
 
 
 @app.middleware("http")
-async def ai_dynamic_cache_control_middleware(request: Request, call_next):
+async def ai_dynamic_cache_control_middleware(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+):
     response = await call_next(request)
 
     path = request.url.path
@@ -318,7 +332,9 @@ async def ai_dynamic_cache_control_middleware(request: Request, call_next):
 
 
 @app.middleware("http")
-async def passkey_migration_middleware(request: Request, call_next):
+async def passkey_migration_middleware(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+):
     path = request.url.path
     if _is_passkey_migration_exempt_path(path):
         return await call_next(request)
@@ -343,7 +359,9 @@ async def passkey_migration_middleware(request: Request, call_next):
 
 
 @app.middleware("http")
-async def access_log_middleware(request: Request, call_next):
+async def access_log_middleware(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+):
     response = await call_next(request)
     http_version = str(request.scope.get("http_version", "1.1"))
     user_agent = request.headers.get("user-agent", "").strip() or "-"
@@ -416,7 +434,7 @@ async def tools_service_worker() -> FileResponse:
 
 
 @app.exception_handler(RequestValidationError)
-async def validation_exception_handler(request, exc):
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
     return _error_template_response(
         request,
         "error.html",

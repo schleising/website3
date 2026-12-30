@@ -4,7 +4,7 @@ import asyncio
 import logging
 import re
 from collections import defaultdict, deque
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Coroutine
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -33,7 +33,7 @@ _SYSTEM_PROMPT = (
     "run tools unless the conversation shows that happened."
 )
 _background_semaphore = asyncio.Semaphore(1)
-_background_tasks: set[asyncio.Task] = set()
+_background_tasks: set[asyncio.Task[None]] = set()
 # chat_id -> asyncio.Task running send_message for it. Held so the
 # /cancel endpoint can cancel an in-flight generation from another request.
 _in_flight_tasks: dict[str, asyncio.Task[Any]] = {}
@@ -101,7 +101,7 @@ def _check_rate_limit(username: str) -> None:
     entries.append(now)
 
 
-def _schedule_background(coro) -> None:
+def _schedule_background(coro: Coroutine[Any, Any, None]) -> None:
     task = asyncio.create_task(coro)
     _background_tasks.add(task)
     task.add_done_callback(_background_tasks.discard)
@@ -112,7 +112,9 @@ async def await_ai_background_tasks() -> None:
         await asyncio.gather(*list(_background_tasks), return_exceptions=True)
 
 
-async def _complete(messages: list[dict], *, max_tokens: int, temperature: float = 0.7) -> str:
+async def _complete(
+    messages: list[dict[str, Any]], *, max_tokens: int, temperature: float = 0.7
+) -> str:
     try:
         return await ai_client.complete_chat_completion(
             messages, max_tokens=max_tokens, temperature=temperature
@@ -124,7 +126,7 @@ async def _complete(messages: list[dict], *, max_tokens: int, temperature: float
 
 
 async def _stream_complete(
-    messages: list[dict], *, max_tokens: int, temperature: float = 0.7
+    messages: list[dict[str, Any]], *, max_tokens: int, temperature: float = 0.7
 ) -> AsyncIterator[str]:
     """Yield content deltas from the streaming upstream call.
 
@@ -317,7 +319,9 @@ async def _maybe_update_profile(chat: ChatDocument) -> None:
         await store.upsert_profile(chat.owner, profile_text=text, chat_message_counts=new_seen)
 
 
-async def _prepare_send(username: str, chat_id: str, content: str) -> tuple[ChatDocument, list[dict]]:
+async def _prepare_send(
+    username: str, chat_id: str, content: str
+) -> tuple[ChatDocument, list[dict[str, Any]]]:
     """Validate, persist the user message, and build the upstream context.
 
     Registers the current task in _in_flight_tasks; callers must release
@@ -348,7 +352,7 @@ async def _prepare_send(username: str, chat_id: str, content: str) -> tuple[Chat
         raise ChatNotFoundError("Chat not found.")
     chat.messages.append(user_message)
     profile = await store.get_profile(username)
-    head: list[dict] = [{"role": "system", "content": _SYSTEM_PROMPT}]
+    head: list[dict[str, Any]] = [{"role": "system", "content": _SYSTEM_PROMPT}]
     if profile and profile.profile_text:
         head.append({"role": "system", "content": f"Known information about the user:\n{profile.profile_text}"})
     if chat.summary:

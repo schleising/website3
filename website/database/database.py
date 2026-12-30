@@ -1,5 +1,6 @@
 import logging
 from datetime import datetime
+from typing import Any
 
 from bson.codec_options import CodecOptions
 from motor.motor_asyncio import (
@@ -35,9 +36,9 @@ class Database:
             server_name = serverFile.read().strip()
 
         self.client = shared_motor_client(server_name)
-        self.current_db: AsyncIOMotorDatabase | None = None
+        self.current_db: AsyncIOMotorDatabase[dict[str, Any]] | None = None
 
-    def set_database(self, db_name: str) -> AsyncIOMotorDatabase:
+    def set_database(self, db_name: str) -> AsyncIOMotorDatabase[dict[str, Any]]:
         """Set the database within the Mongo instance
 
         Args:
@@ -50,13 +51,13 @@ class Database:
 
         return self.current_db
 
-    def get_database(self, db_name: str) -> AsyncIOMotorDatabase:
+    def get_database(self, db_name: str) -> AsyncIOMotorDatabase[dict[str, Any]]:
         """Return a database handle without changing ``current_db``."""
         return self.client[db_name]
 
     def get_collection(
         self, collection_name: str, db_name: str | None = None, tz_aware: bool = False
-    ) -> AsyncIOMotorCollection | None:
+    ) -> AsyncIOMotorCollection[dict[str, Any]] | None:
         """Gets a collection object given the name of the collection and, optionally, the name of the database
 
         Args:
@@ -82,7 +83,7 @@ class Database:
 
 
 async def get_data_by_date[T: BaseModel](
-    collection: AsyncIOMotorCollection,
+    collection: AsyncIOMotorCollection[dict[str, Any]],
     date_field: str,
     date_from: datetime,
     date_to: datetime,

@@ -5,7 +5,9 @@ import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
+from motor.motor_asyncio import AsyncIOMotorCollection
 from pydantic import BaseModel, Field
 from pymongo import ASCENDING
 
@@ -249,7 +251,7 @@ def _get_live_standings_collection(edition: str):
 
 
 async def _retrieve_group_standings_from_collection(
-    collection, edition: str
+    collection: AsyncIOMotorCollection[dict[str, Any]] | None, edition: str
 ) -> list[WorldCupGroupStandings]:
     if collection is None:
         return []

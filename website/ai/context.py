@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+from typing import Any
 
 MAX_CONTEXT_TOKENS = 48_000
 RESERVE_TOKENS = 4_096
@@ -28,21 +29,21 @@ def estimate_tokens(text: str) -> int:
     return math.ceil(len(text or "") / 3)
 
 
-def estimate_message_tokens(message: dict) -> int:
+def estimate_message_tokens(message: dict[str, Any]) -> int:
     return estimate_tokens(str(message.get("content", ""))) + 4
 
 
-def estimate_messages_tokens(messages: list[dict]) -> int:
+def estimate_messages_tokens(messages: list[dict[str, Any]]) -> int:
     return sum(estimate_message_tokens(m) for m in messages)
 
 
 def build_context(
-    messages: list[dict],
+    messages: list[dict[str, Any]],
     *,
-    head_messages: list[dict] | None = None,
+    head_messages: list[dict[str, Any]] | None = None,
     budget_tokens: int = MAX_CONTEXT_TOKENS - RESERVE_TOKENS,
     start_index: int = 0,
-) -> tuple[list[dict], int]:
+) -> tuple[list[dict[str, Any]], int]:
     """Return (selected_messages, estimated_tokens), trimming oldest first.
 
     Head messages (system prompt / profile / summary) are always kept and
@@ -50,7 +51,7 @@ def build_context(
     until the budget would be exceeded.
     """
     head = list(head_messages or [])
-    selected: list[dict] = []
+    selected: list[dict[str, Any]] = []
     used = estimate_messages_tokens(head)
     for message in reversed(messages[start_index:]):
         cost = estimate_message_tokens(message)
