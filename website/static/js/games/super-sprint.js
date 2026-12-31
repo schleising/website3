@@ -49,6 +49,7 @@
     var resultsOverlay = document.getElementById("sprint-results");
     var resultsSummary = document.getElementById("sprint-results-summary");
     var resultsList = document.getElementById("sprint-results-list");
+    var soundButton = document.getElementById("sprint-sound-toggle");
 
     /* Circuits are authored as closed polygons of [x, y, cornerRadius]
        vertices. Every vertex is filleted into a circular corner, so a
@@ -263,6 +264,38 @@
     var countdownShown = "";
     var goHideAt = 0;
     var pausedFrom = null;
+    var wasPlayerFirst = false;
+    var soundMuted = readStoredMute();
+
+    function audio() {
+        return typeof SprintAudio !== "undefined" ? SprintAudio : null;
+    }
+
+    function readStoredMute() {
+        try { return window.localStorage.getItem("super-sprint-muted") === "1"; }
+        catch (error) { return false; }
+    }
+
+    function storeMute() {
+        try { window.localStorage.setItem("super-sprint-muted", soundMuted ? "1" : "0"); }
+        catch (error) { /* Private mode etc.: the toggle still works for this session. */ }
+    }
+
+    function applyMute() {
+        storeMute();
+        var a = audio();
+        if (a) { a.setMuted(soundMuted); }
+        if (soundButton) {
+            soundButton.textContent = soundMuted ? "🔇" : "🔊";
+            soundButton.setAttribute("aria-pressed", String(soundMuted));
+            soundButton.setAttribute("aria-label", soundMuted ? "Unmute sound" : "Mute sound");
+        }
+    }
+
+    function toggleMute() {
+        soundMuted = !soundMuted;
+        applyMute();
+    }
     var pausedAt = 0;
     var raceStartedAt = 0;
     var raceTime = 0;
@@ -1108,6 +1141,11 @@
         pauseOverlay.hidden = true;
         hud.hidden = true;
         menuOverlay.hidden = false;
+        var a = audio();
+        if (a) {
+            a.stopEngine();
+            a.stopCrowd();
+        }
     }
 
     /* Mini-map of one circuit, drawn from its own centreline geometry so
@@ -1219,6 +1257,15 @@
         pausedFrom = null;
         countdownEndsAt = performance.now() + 3000;
         gameState = "countdown";
+        wasPlayerFirst = false;
+        /* The Start click / Enter key is a user gesture, so the audio
+           context can be created here; idle engine during the countdown. */
+        var a = audio();
+        if (a) {
+            a.ensure();
+            a.setMuted(soundMuted);
+            a.setEngine(0, false);
+        }
     }
 
     function pauseRace() {
@@ -1227,11 +1274,15 @@
         pausedAt = performance.now();
         gameState = "paused";
         pauseOverlay.hidden = false;
+        var a = audio();
+        if (a) { a.pause(); }
     }
 
     function resumeRace() {
         if (gameState !== "paused") { return; }
         pauseOverlay.hidden = true;
+        var a = audio();
+        if (a) { a.resume(); }
         if (pausedFrom === "countdown") {
             /* Hold the countdown still while paused, then carry on from
                exactly where it stopped. */
@@ -1246,6 +1297,12 @@
     function finishRace() {
         gameState = "finished";
         showBanner("");
+        var a = audio();
+        if (a) {
+            a.stopEngine();
+            a.stopCrowd();
+            a.cheer(mode === "demo" ? 0.7 : (standings()[0].def.isPlayer ? 1 : 0.6));
+        }
         var finalOrder = standings();
         var winner = finalOrder[0];
         if (mode === "demo") {
@@ -1272,6 +1329,14 @@
             parts.push((i + 1) + ". " + order[i].def.name);
         }
         hudStandings.textContent = parts.join("  ·  ");
+        if (mode === "race" && order.length > 0) {
+            var playerFirst = order[0].def.isPlayer;
+            if (playerFirst && !wasPlayerFirst) {
+                var cheerAudio = audio();
+                if (cheerAudio) { cheerAudio.cheer(0.6); }
+            }
+            wasPlayerFirst = playerFirst;
+        }
     }
     function tick(now) {
         var dt = Math.min((now - lastFrameAt) / 1000, 0.05);
@@ -1280,7 +1345,11 @@
             var remaining = countdownEndsAt - now;
             if (remaining > 0) {
                 var label = remaining > 2000 ? "3" : remaining > 1000 ? "2" : "1";
-                if (label !== countdownShown) { showBanner(label); }
+                if (label !== countdownShown) {
+                    showBanner(label);
+                    var pipAudio = audio();
+                    if (pipAudio) { pipAudio.pip(false); }
+                }
             } else {
                 /* The race starts the instant GO! appears: input is
                    accepted from this frame, and the banner just lingers
@@ -1290,6 +1359,11 @@
                 for (var i = 0; i < cars.length; i++) { cars[i].lapStartedAt = now; }
                 showBanner("GO!");
                 goHideAt = now + 700;
+                var goAudio = audio();
+                if (goAudio) {
+                    goAudio.go();
+                    goAudio.startCrowd();
+                }
             }
         } else if (gameState === "racing") {
             raceTime = (now - raceStartedAt) / 1000;
@@ -1301,6 +1375,14 @@
             }
             resolveCollisions();
             for (var k = 0; k < cars.length; k++) { clampToTrack(cars[k]); }
+            var engineAudio = audio();
+            if (engineAudio) {
+                var focusCar = mode === "demo" ? standings()[0] : cars[0];
+                if (focusCar) {
+                    var ratio = Math.abs(focusCar.speed) / focusCar.def.maxSpeed;
+                    engineAudio.setEngine(ratio, ratio < 0.95);
+                }
+            }
             standingsTimer += dt;
             if (standingsTimer >= 0.2) {
                 standingsTimer = 0;
@@ -1340,6 +1422,8 @@
             else if (gameState === "paused") { resumeRace(); }
         } else if (key === "Enter" && gameState === "menu") {
             startRace();
+        } else if (key === "m" || key === "M") {
+            toggleMute();
         } else {
             handled = false;
         }
@@ -1365,6 +1449,10 @@
     document.getElementById("sprint-resume").addEventListener("click", resumeRace);
     document.getElementById("sprint-restart").addEventListener("click", startRace);
     document.getElementById("sprint-race-again").addEventListener("click", showMenu);
+    if (soundButton) {
+        soundButton.addEventListener("click", toggleMute);
+    }
+    applyMute();
 
     var initialTrack = trackById(new URLSearchParams(window.location.search).get("track")) || TRACKS[0];
     buildTrackPicker();
