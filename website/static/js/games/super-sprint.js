@@ -489,12 +489,8 @@
     }
 
     function resize() {
-        /* Entering fullscreen does not reliably fire a window resize, and the
-           inline pixel size set here would otherwise stay at the windowed
-           size. Size from the fullscreen element when one is active. */
-        var host = document.fullscreenElement || window;
-        view.cssWidth = host.clientWidth || window.innerWidth;
-        view.cssHeight = host.clientHeight || window.innerHeight;
+        view.cssWidth = window.innerWidth;
+        view.cssHeight = window.innerHeight;
         view.dpr = window.devicePixelRatio || 1;
         canvas.width = Math.round(view.cssWidth * view.dpr);
         canvas.height = Math.round(view.cssHeight * view.dpr);
@@ -1090,14 +1086,6 @@
         document.getElementById("sprint-mode-demo").setAttribute("aria-pressed", String(mode === "demo"));
     }
 
-    function requestFullscreen() {
-        if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
-            document.documentElement.requestFullscreen().catch(function () {
-                /* Fullscreen is a nicety: the game fills the viewport anyway. */
-            });
-        }
-    }
-
     function trackById(id) {
         for (var i = 0; i < TRACKS.length; i++) {
             if (TRACKS[i].id === id) { return TRACKS[i]; }
@@ -1120,9 +1108,6 @@
         pauseOverlay.hidden = true;
         hud.hidden = true;
         menuOverlay.hidden = false;
-        if (document.fullscreenElement && document.exitFullscreen) {
-            document.exitFullscreen().catch(function () { /* Best effort only. */ });
-        }
     }
 
     /* Mini-map of one circuit, drawn from its own centreline geometry so
@@ -1234,7 +1219,6 @@
         pausedFrom = null;
         countdownEndsAt = performance.now() + 3000;
         gameState = "countdown";
-        requestFullscreen();
     }
 
     function pauseRace() {
@@ -1375,17 +1359,6 @@
     if (window.visualViewport) {
         window.visualViewport.addEventListener("resize", resize);
     }
-    document.addEventListener("fullscreenchange", function () {
-        /* The fullscreen element's size may not be final when the event
-           fires, so re-size once now and once more on the next frame. */
-        resize();
-        requestAnimationFrame(resize);
-        if (!document.fullscreenElement && gameState === "racing") { pauseRace(); }
-    });
-    document.addEventListener("webkitfullscreenchange", function () {
-        resize();
-        requestAnimationFrame(resize);
-    });
     document.getElementById("sprint-mode-race").addEventListener("click", function () { setMode("race"); });
     document.getElementById("sprint-mode-demo").addEventListener("click", function () { setMode("demo"); });
     document.getElementById("sprint-start").addEventListener("click", startRace);

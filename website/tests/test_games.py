@@ -73,13 +73,13 @@ class LoggedInGamesTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn('data-game-mode="race"', response.text)
         self.assertIn('id="sprint-canvas"', response.text)
-        self.assertIn("/js/games/super-sprint.js?v1.0.20", response.text)
-        self.assertIn("/css/games/super-sprint.css?v1.0.5", response.text)
+        self.assertIn("/js/games/super-sprint.js?v1.0.22", response.text)
+        self.assertIn("/css/games/super-sprint.css?v1.0.7", response.text)
         self.assertIn('id="sprint-track-picker"', response.text)
         self.assertIn('id="sprint-race-again"', response.text)
         self.assertIn("Back to track selection", response.text)
         self.assertNotIn("sprint-track-select", response.text)
-        # Standalone fullscreen document: no site chrome.
+        # Standalone viewport-filling document: no site chrome.
         self.assertNotIn("site-header", response.text)
         self.assertNotIn('id="sidebar"', response.text)
 

@@ -26,17 +26,6 @@ body {
     background: #1e3a24;
 }
 
-html:fullscreen,
-body:fullscreen {
-    width: 100%;
-    height: 100%;
-}
-
-:fullscreen #sprint-canvas {
-    width: 100%;
-    height: 100%;
-}
-
 .sprint-hud {
     position: fixed;
     top: 0;
