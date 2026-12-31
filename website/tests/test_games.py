@@ -57,9 +57,10 @@ class LoggedInGamesTests(unittest.TestCase):
         body = response.text
         self.assertIn("<title>Games · Steve's Website</title>", body)
         self.assertIn("Super Sprint", body)
-        self.assertIn('href="/games/sprint/?mode=race"', body)
-        self.assertIn('href="/games/sprint/?mode=demo"', body)
-        self.assertIn("/css/games/games.css?v1.0.2", body)
+        self.assertIn('href="/games/sprint/"', body)
+        self.assertNotIn('href="/games/sprint/?mode=', body)
+        self.assertNotIn("games-card-actions", body)
+        self.assertIn("/css/games/games.css?v1.0.3", body)
         self.assertIn("/images/games/super-sprint.png?v1.0.1", body)
         self.assertIn('width="640" height="360"', body)
         self.assertIn("games-card-image", body)

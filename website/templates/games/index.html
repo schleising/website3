@@ -10,7 +10,7 @@
 
 {% block head %}
 <link rel="stylesheet" href="/css/right-nav.css?v1.1.0">
-<link rel="stylesheet" href="/css/games/games.css?v1.0.2">
+<link rel="stylesheet" href="/css/games/games.css?v1.0.3">
 {% endblock %}
 
 {% block header %}
@@ -23,16 +23,12 @@
   <p class="games-explainer">Browser games for signed-in players. Pick a game below — it goes full screen when you start it.</p>
 
   <div class="games-card-grid">
-    <article class="games-card" aria-label="Super Sprint">
+    <a class="games-card" href="/games/sprint/" aria-label="Play Super Sprint">
       <img class="games-card-image" src="/images/games/super-sprint.png?v1.0.1" alt="Super Sprint gameplay: four cars racing on a figure-eight circuit with a bridge crossing" width="640" height="360">
       <h4 class="games-card-title">Super Sprint</h4>
       <p class="games-card-text">A top-down oval racer in the spirit of the arcade classic. Four cars, one oval track, three laps. Race against three computer drivers — or sit back and watch four AI cars battle it out.</p>
       <p class="games-card-text games-card-controls">Drive with the cursor keys: <strong>Up</strong> accelerates, <strong>Down</strong> brakes, <strong>Left</strong> and <strong>Right</strong> steer.</p>
-      <div class="games-card-actions">
-        <a class="btn btn-primary games-card-link" href="/games/sprint/?mode=race">Race — you + 3 rivals</a>
-        <a class="btn btn-outline-secondary games-card-link" href="/games/sprint/?mode=demo">Demo — 4 AI cars</a>
-      </div>
-    </article>
+    </a>
   </div>
 </section>
 {% endblock %}

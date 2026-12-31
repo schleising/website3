@@ -1,3 +1,3 @@
 {% set current_path = request.url.path %}
 <a href="/games/" class="sub-level-nav{% if current_path == '/games/' or current_path == '/games' %} is-current{% endif %}"{% if current_path == '/games/' or current_path == '/games' %} aria-current="page"{% endif %}>Games</a>
-<a href="/games/sprint/?mode=race" class="sub-level-nav{% if current_path.startswith('/games/sprint') %} is-current{% endif %}" data-nav-prefix="/games/sprint/"{% if current_path.startswith('/games/sprint') %} aria-current="page"{% endif %}>Super Sprint</a>
+<a href="/games/sprint/" class="sub-level-nav{% if current_path.startswith('/games/sprint') %} is-current{% endif %}" data-nav-prefix="/games/sprint/"{% if current_path.startswith('/games/sprint') %} aria-current="page"{% endif %}>Super Sprint</a>
