@@ -50,8 +50,9 @@
           vertices: [[330, 160, 140], [330, 840, 120], [640, 840, 100],
                      [640, 380, 100], [950, 380, 100], [950, 840, 120],
                      [1260, 840, 140], [1260, 160, 130]] },
-        { id: "figure-eight", name: "Figure Eight (bridge)", bridgeEdges: [0],
-          vertices: [[120, 160, 60], [1480, 840, 60], [120, 840, 60], [1480, 160, 60]] }
+        { id: "figure-eight", name: "Figure Eight (bridge)", bridgeEdges: [1],
+          vertices: [[220, 180, 120], [480, 180, 90], [1120, 820, 90], [1380, 820, 120],
+                     [1380, 180, 120], [1120, 180, 90], [480, 820, 90], [220, 820, 120]] }
     ];
     var currentTrack = TRACKS[0];
     var pendingTrackId = null;
