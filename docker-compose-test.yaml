@@ -17,7 +17,7 @@ services:
       fastapi:
         condition: service_healthy
     ports:
-      - "127.0.0.1:8010:80"
+      - "8010:80"
     volumes:
       - ./test/nginx/nginx-test.conf:/etc/nginx/nginx.conf:ro
       # nginx serves static files directly (FastAPI has no StaticFiles
