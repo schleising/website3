@@ -17,9 +17,11 @@
     var MAX_SPEED = 430;
     var ACCEL = 290;
     var BRAKE_DECEL = 560;
+    var REVERSE_ACCEL = 170;
+    var REVERSE_MAX_SPEED = 90;
     var GRASS_MAX_SPEED = 120;
     var CAR_RADIUS = 17;
-    var CAR_WIDTH = 18;
+    var CAR_WIDTH = 20;
     /* A car counts as on track while its centre stays within the asphalt
        (plus a little slack for the discrete centreline samples). It may
        stray at most one car width beyond the asphalt edge before the
@@ -36,6 +38,8 @@
     var hudSpeed = document.getElementById("sprint-hud-speed");
     var hudStandings = document.getElementById("sprint-hud-standings");
     var banner = document.getElementById("sprint-banner");
+    var lapBanner = document.getElementById("sprint-lap-banner");
+    var lapBannerHideAt = 0;
     var menuOverlay = document.getElementById("sprint-menu");
     var pauseOverlay = document.getElementById("sprint-pause");
     var resultsOverlay = document.getElementById("sprint-results");
@@ -592,9 +596,16 @@
         } else if (input.throttle) {
             car.speed += ACCEL * (car.def.isPlayer ? 1 : car.def.skill) * dt;
         } else if (input.brake) {
-            car.speed = Math.max(0, car.speed - BRAKE_DECEL * dt);
-        } else {
+            /* Braking past a standstill engages reverse, capped low. */
+            if (car.speed > 0) {
+                car.speed = Math.max(0, car.speed - BRAKE_DECEL * dt);
+            } else {
+                car.speed = Math.max(-REVERSE_MAX_SPEED, car.speed - REVERSE_ACCEL * dt);
+            }
+        } else if (car.speed >= 0) {
             car.speed = Math.max(0, car.speed - car.speed * 0.35 * dt - 18 * dt);
+        } else {
+            car.speed = Math.min(0, car.speed - car.speed * 0.35 * dt + 18 * dt);
         }
         var located = nearestSampleNear(car.x, car.y, car.sampleIndex);
         car.onTrack = located.distance <= ON_TRACK_LIMIT;
@@ -602,7 +613,8 @@
         if (car.speed > limit) {
             car.speed = Math.max(limit, car.speed - (car.onTrack ? 140 : 900) * dt);
         }
-        var speedFactor = clamp(Math.abs(car.speed) / 130, 0, 1);
+        /* Signed, so steering inverts in reverse as it should. */
+        var speedFactor = clamp(car.speed / 130, -1, 1);
         var highSpeedGrip = 1 - 0.35 * clamp(Math.abs(car.speed) / MAX_SPEED, 0, 1);
         var grip = car.onTrack ? highSpeedGrip : highSpeedGrip * 0.55;
         car.heading += 4.0 * speedFactor * grip * input.steer * dt;
@@ -622,9 +634,14 @@
                 if (car.lap > TOTAL_LAPS) {
                     car.finished = true;
                     car.finishTime = raceTime;
+                } else if (car.def.isPlayer && mode === "race") {
+                    showLapBanner("Lap " + car.lap + " of " + TOTAL_LAPS, now);
                 }
             } else {
                 car.crossedStart = true;
+                if (car.def.isPlayer && mode === "race") {
+                    showLapBanner("Lap 1 of " + TOTAL_LAPS, now);
+                }
             }
         }
         car.sampleIndex = found.index;
@@ -865,32 +882,90 @@
 
     function drawCar(car) {
         ctx.save();
+        /* The player's car pulses from opaque to partially transparent
+           through the start countdown, then stays fully opaque. */
+        if (car.def.isPlayer && mode === "race" && gameState === "countdown") {
+            ctx.globalAlpha = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(performance.now() / 120));
+        }
         ctx.translate(car.x, car.y);
         ctx.rotate(car.heading);
+        /* Soft shadow, nudged back and to the side. */
         ctx.fillStyle = "rgba(0,0,0,0.3)";
-        ctx.fillRect(-15, -7, 34, 18);
+        ctx.beginPath();
+        ctx.roundRect(-22, -8, 46, 16, 7);
+        ctx.fill();
+        /* Four exposed tyres, wider than the chassis. */
+        ctx.fillStyle = "#101010";
+        ctx.beginPath();
+        ctx.roundRect(8, -14, 11, 5, 2); ctx.fill();
+        ctx.roundRect(8, 9, 11, 5, 2); ctx.fill();
+        ctx.beginPath();
+        ctx.roundRect(-19, -15, 11, 6, 2); ctx.fill();
+        ctx.roundRect(-19, 9, 11, 6, 2); ctx.fill();
+        /* Front wing, with endplates. */
+        ctx.fillStyle = car.def.dark;
+        ctx.fillRect(20, -11, 4, 22);
         ctx.fillStyle = "#111111";
-        ctx.fillRect(-14, -13, 9, 6);
-        ctx.fillRect(-14, 7, 9, 6);
-        ctx.fillRect(7, -13, 9, 6);
-        ctx.fillRect(7, 7, 9, 6);
+        ctx.fillRect(23, -12, 2, 24);
+        ctx.fillRect(20, -12, 2, 4);
+        ctx.fillRect(20, 8, 2, 4);
+        /* Nose cone tapering to the front, with the team stripe. */
         ctx.fillStyle = car.def.color;
         ctx.beginPath();
-        ctx.roundRect(-18, -9, 36, 18, 6);
+        ctx.moveTo(20, 0);
+        ctx.lineTo(10, -4.5);
+        ctx.lineTo(4, -5.5);
+        ctx.lineTo(4, 5.5);
+        ctx.lineTo(10, 4.5);
+        ctx.closePath();
         ctx.fill();
         ctx.fillStyle = car.def.dark;
-        ctx.fillRect(-6, -7, 13, 14);
-        ctx.fillStyle = "#cfe2f5";
-        ctx.fillRect(-4, -6, 6, 12);
+        ctx.fillRect(12, -1.5, 6, 3);
+        /* Sidepods. */
+        ctx.fillStyle = car.def.color;
+        ctx.fillRect(-11, -9.5, 15, 4);
+        ctx.fillRect(-11, 5.5, 15, 4);
         ctx.fillStyle = car.def.dark;
-        ctx.fillRect(-20, -12, 4, 24);
-        if (car.def.isPlayer && mode === "race") {
-            ctx.strokeStyle = "#ffffff";
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.arc(0, 0, 24, 0, Math.PI * 2);
-            ctx.stroke();
-        }
+        ctx.fillRect(-11, -9.5, 4, 4);
+        ctx.fillRect(-11, 5.5, 4, 4);
+        /* Engine cover, then the rear wing on a pylon. */
+        ctx.fillStyle = car.def.dark;
+        ctx.beginPath();
+        ctx.moveTo(4, -5.5);
+        ctx.lineTo(-20, -4.5);
+        ctx.lineTo(-20, 4.5);
+        ctx.lineTo(4, 5.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = car.def.color;
+        ctx.fillRect(-20, -4.5, 6, 9);
+        ctx.fillStyle = "#111111";
+        ctx.fillRect(-19, -2, 2, 4);
+        ctx.fillStyle = car.def.dark;
+        ctx.fillRect(-24, -12, 4, 24);
+        /* Cockpit opening, driver helmet and halo. */
+        ctx.fillStyle = "#1a1a1a";
+        ctx.beginPath();
+        ctx.roundRect(-6, -4.5, 9, 9, 4);
+        ctx.fill();
+        ctx.fillStyle = "#f2f2f2";
+        ctx.beginPath();
+        ctx.arc(-3.5, 0, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#e4572e";
+        ctx.beginPath();
+        ctx.arc(-3.5, 0, 3.2, -2.4, -0.7);
+        ctx.arc(-3.5, 0, 1.6, -0.7, -2.4, true);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = "#d9d9d9";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(-2.5, 0, 5.4, Math.PI * 0.55, Math.PI * 1.45);
+        ctx.stroke();
+        /* Airbox intake ahead of the cockpit. */
+        ctx.fillStyle = "#111111";
+        ctx.fillRect(3, -2.5, 3, 5);
         ctx.restore();
     }
 
@@ -920,7 +995,7 @@
         hudPosition.textContent = mode === "demo" ? "Leader P" + rank : "P" + rank;
         hudLap.textContent = "Lap " + Math.min(focus.lap, TOTAL_LAPS) + "/" + TOTAL_LAPS;
         hudTime.textContent = formatTime(raceTime);
-        hudSpeed.textContent = Math.round(focus.speed * 0.16) + " mph";
+        hudSpeed.textContent = Math.round(Math.abs(focus.speed) * 0.16) + " mph";
     }
     function showBanner(text) {
         if (text === "") {
@@ -931,6 +1006,12 @@
             banner.textContent = text;
         }
         countdownShown = text;
+    }
+
+    function showLapBanner(text, nowSeconds) {
+        lapBanner.textContent = text;
+        lapBanner.hidden = false;
+        lapBannerHideAt = nowSeconds + 1.8;
     }
 
     function setMode(nextMode) {
@@ -969,6 +1050,8 @@
         resultsOverlay.hidden = true;
         hud.hidden = false;
         hudStandings.textContent = "";
+        lapBanner.hidden = true;
+        lapBannerHideAt = 0;
         countdownEndsAt = performance.now() + 3600;
         gameState = "countdown";
         requestFullscreen();
@@ -1044,8 +1127,12 @@
                 standingsTimer = 0;
                 updateStandingsText();
             }
-            var focusCar = mode === "demo" ? standings()[0] : cars[0];
-            if (focusCar && focusCar.finished) { finishRace(); }
+            if (lapBannerHideAt && nowSeconds >= lapBannerHideAt) {
+                lapBanner.hidden = true;
+                lapBannerHideAt = 0;
+            }
+            /* The race runs until the last car has crossed the line. */
+            if (cars.every(function (car) { return car.finished; })) { finishRace(); }
         }
         draw();
         if (gameState === "racing" || gameState === "countdown" || gameState === "finished") {

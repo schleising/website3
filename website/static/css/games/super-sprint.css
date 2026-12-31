@@ -87,6 +87,54 @@ body:fullscreen {
     display: none;
 }
 
+.sprint-lap-banner {
+    position: fixed;
+    top: 34%;
+    left: 0;
+    right: 0;
+    margin: 0;
+    text-align: center;
+    font-size: clamp(2.75rem, 10vw, 7rem);
+    font-weight: 800;
+    font-style: italic;
+    letter-spacing: 0.04em;
+    color: #ffe066;
+    text-shadow:
+        0 0 1.5rem rgba(255, 224, 102, 0.55),
+        0 0.25rem 0.75rem rgba(0, 0, 0, 0.65);
+    pointer-events: none;
+    animation:
+        sprint-lap-pop 0.35s ease-out,
+        sprint-lap-pulse 0.7s ease-in-out 0.35s infinite;
+}
+
+.sprint-lap-banner[hidden] {
+    display: none;
+}
+
+@keyframes sprint-lap-pop {
+    from {
+        transform: scale(0.6);
+        opacity: 0;
+    }
+
+    to {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+
+@keyframes sprint-lap-pulse {
+    0%,
+    100% {
+        transform: scale(1);
+    }
+
+    50% {
+        transform: scale(1.07);
+    }
+}
+
 .sprint-overlay {
     position: fixed;
     inset: 0;
