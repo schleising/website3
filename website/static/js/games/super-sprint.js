@@ -17,8 +17,15 @@
     var MAX_SPEED = 430;
     var ACCEL = 290;
     var BRAKE_DECEL = 560;
-    var GRASS_MAX_SPEED = 235;
+    var GRASS_MAX_SPEED = 120;
     var CAR_RADIUS = 17;
+    var CAR_WIDTH = 18;
+    /* A car counts as on track while its centre stays within the asphalt
+       (plus a little slack for the discrete centreline samples). It may
+       stray at most one car width beyond the asphalt edge before the
+       wall pushes it back onto the margin. */
+    var ON_TRACK_LIMIT = ROAD_HALF_WIDTH + 4;
+    var TRACK_LIMIT = ROAD_HALF_WIDTH + CAR_WIDTH;
 
     var canvas = document.getElementById("sprint-canvas");
     var ctx = canvas.getContext("2d");
@@ -563,6 +570,22 @@
     function playerInput() {
         return { throttle: keys.up, brake: keys.down, steer: (keys.left ? -1 : 0) + (keys.right ? 1 : 0) };
     }
+    /* Hard wall: push a car back onto the margin (TRACK_LIMIT from the
+       centreline) if it has strayed more than one car width off the
+       track. The heading is left alone, so the car slides along the
+       margin instead of bouncing. */
+    function clampToTrack(car) {
+        var found = nearestSampleNear(car.x, car.y, car.sampleIndex);
+        car.sampleIndex = found.index;
+        car.onTrack = found.distance <= ON_TRACK_LIMIT;
+        if (found.distance > TRACK_LIMIT) {
+            var spot = sampleAt(found.index);
+            var scale = TRACK_LIMIT / found.distance;
+            car.x = spot.x + (car.x - spot.x) * scale;
+            car.y = spot.y + (car.y - spot.y) * scale;
+        }
+    }
+
     function updateCar(car, input, dt, now) {
         if (car.finished) {
             car.speed = Math.max(0, car.speed - 200 * dt);
@@ -574,21 +597,22 @@
             car.speed = Math.max(0, car.speed - car.speed * 0.35 * dt - 18 * dt);
         }
         var located = nearestSampleNear(car.x, car.y, car.sampleIndex);
-        car.onTrack = located.distance <= ROAD_HALF_WIDTH + 4;
+        car.onTrack = located.distance <= ON_TRACK_LIMIT;
         var limit = car.onTrack ? car.def.maxSpeed : GRASS_MAX_SPEED;
         if (car.speed > limit) {
-            car.speed = Math.max(limit, car.speed - (car.onTrack ? 140 : 420) * dt);
+            car.speed = Math.max(limit, car.speed - (car.onTrack ? 140 : 900) * dt);
         }
         var speedFactor = clamp(Math.abs(car.speed) / 130, 0, 1);
         var highSpeedGrip = 1 - 0.35 * clamp(Math.abs(car.speed) / MAX_SPEED, 0, 1);
-        car.heading += 4.0 * speedFactor * highSpeedGrip * input.steer * dt;
+        var grip = car.onTrack ? highSpeedGrip : highSpeedGrip * 0.55;
+        car.heading += 4.0 * speedFactor * grip * input.steer * dt;
         car.x += Math.cos(car.heading) * car.speed * dt;
         car.y += Math.sin(car.heading) * car.speed * dt;
 
         var found = nearestSampleNear(car.x, car.y, car.sampleIndex);
         var prevFromStart = (car.sampleIndex - startIndex + SAMPLE_COUNT) % SAMPLE_COUNT;
         var newFromStart = (found.index - startIndex + SAMPLE_COUNT) % SAMPLE_COUNT;
-        if (found.distance <= ROAD_HALF_WIDTH + 4 &&
+        if (found.distance <= ON_TRACK_LIMIT &&
             prevFromStart > SAMPLE_COUNT - 40 && newFromStart < 40 && !car.finished &&
             now - car.lastCrossAt > 3) {
             car.lastCrossAt = now;
@@ -604,7 +628,7 @@
             }
         }
         car.sampleIndex = found.index;
-        car.onTrack = found.distance <= ROAD_HALF_WIDTH + 4;
+        clampToTrack(car);
     }
 
     function resolveCollisions() {
@@ -1014,6 +1038,7 @@
                 updateCar(car, input, dt, nowSeconds);
             }
             resolveCollisions();
+            for (var k = 0; k < cars.length; k++) { clampToTrack(cars[k]); }
             standingsTimer += dt;
             if (standingsTimer >= 0.2) {
                 standingsTimer = 0;
