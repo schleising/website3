@@ -1,10 +1,13 @@
 # Local test stack -- isolated from docker-compose.yaml via a distinct
 # project name (own network + *_test volumes), so `docker compose -f
 # docker-compose-test.yaml up` never touches the live stack's data.
-# Site: http://127.0.0.1:8010 (loopback only; Secure cookies work there
-# as a potentially-trustworthy origin). Subdomain webapp/gated hosts
-# resolve via Host header -- add 127.0.0.1 entries to /etc/hosts for a
-# browser, or use curl -H 'Host: feeds.schleising.net'.
+# Site: http://127.0.0.1:8010 from the Mac host (curl etc.; loopback only,
+# and 127.0.0.1 is a potentially-trustworthy origin so Secure cookies work).
+# From inside the playwright-mcp container the same port must be reached as
+# http://host.docker.internal:8010 -- 127.0.0.1 there is the container
+# itself. Subdomain webapps are tested via path-prefixed routes on :8010
+# (e.g. /feeds/), never via /etc/hosts or Host-header workarounds; see
+# .clinerules/workflow.md.
 name: website-test
 
 services:
