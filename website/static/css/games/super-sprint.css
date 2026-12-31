@@ -215,8 +215,9 @@ body {
     position: fixed;
     inset: 0;
     display: flex;
-    align-items: center;
+    align-items: safe center;
     justify-content: center;
+    overflow-y: auto;
     padding: 1rem;
     background: rgba(10, 20, 32, 0.55);
 }
@@ -280,6 +281,11 @@ body {
     color: #ffffff;
 }
 
+.sprint-mode-button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
 .sprint-panel--menu {
     max-width: 38rem;
 }
@@ -334,11 +340,7 @@ body {
     margin-top: 0.4rem;
 }
 
-@media (max-width: 30rem) {
-    .sprint-track-picker {
-        grid-template-columns: minmax(0, 1fr);
-    }
-}
+
 
 
 .sprint-start-button {
@@ -377,4 +379,70 @@ body {
     background: #16283c;
     border-radius: 0.5rem;
     text-align: center;
+}
+
+/* Compact menu on phones / small tablets: keep the track tiles in
+   two columns (a single column made four full-width thumbnails
+   taller than the viewport) and tighten the panel so every control
+   fits without scrolling. */
+@media (max-width: 44rem) {
+    .sprint-overlay {
+        align-items: flex-start;
+    }
+
+    .sprint-panel {
+        width: 100%;
+        padding: 1.25rem 1rem;
+    }
+
+    .sprint-title {
+        font-size: 1.75rem;
+    }
+
+    .sprint-subtitle {
+        margin-bottom: 0.6rem;
+    }
+
+    /* Keyboard controls only; mobile is demo-only. */
+    .sprint-controls {
+        display: none;
+    }
+
+    .sprint-mode-picker {
+        gap: 0.4rem;
+        margin-bottom: 0.75rem;
+    }
+
+    .sprint-mode-button,
+    .sprint-start-button {
+        padding: 0.55rem 0.8rem;
+    }
+
+    .sprint-mode-button {
+        font-size: 0.9rem;
+    }
+
+    .sprint-track-picker {
+        gap: 0.4rem;
+        margin-bottom: 0.75rem;
+    }
+
+    .sprint-track-option {
+        padding: 0.35rem;
+    }
+
+    .sprint-track-name {
+        margin-top: 0.25rem;
+        font-size: 0.9rem;
+    }
+
+    .sprint-start-button {
+        margin-bottom: 0.75rem;
+        font-size: 1.05rem;
+    }
+
+    .sprint-note {
+        margin: 0.35rem 0;
+        font-size: 0.85rem;
+    }
 }

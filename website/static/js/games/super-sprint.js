@@ -259,7 +259,13 @@
     var keys = { up: false, down: false, left: false, right: false };
     var cars = [];
     var gameState = "menu"; // menu | countdown | racing | paused | finished
-    var mode = document.documentElement.dataset.gameMode === "demo" ? "demo" : "race";
+    /* Race mode needs a keyboard, so touch-only / small-screen devices
+       get Demo mode only. A coarse primary pointer (phones, tablets)
+       always counts; a touch-capable narrow window counts too, but a
+       wide touchscreen desktop (fine pointer) can still race. */
+    var isMobileDevice = window.matchMedia("(pointer: coarse)").matches ||
+        ("ontouchstart" in window && window.innerWidth < 768);
+    var mode = isMobileDevice || document.documentElement.dataset.gameMode === "demo" ? "demo" : "race";
     var countdownEndsAt = 0;
     var countdownShown = "";
     var goHideAt = 0;
@@ -1158,6 +1164,7 @@
     }
 
     function setMode(nextMode) {
+        if (isMobileDevice && nextMode === "race") { return; }
         mode = nextMode === "demo" ? "demo" : "race";
         document.documentElement.dataset.gameMode = mode;
         document.getElementById("sprint-mode-race").setAttribute("aria-pressed", String(mode === "race"));
@@ -1491,7 +1498,13 @@
     if (window.visualViewport) {
         window.visualViewport.addEventListener("resize", resize);
     }
-    document.getElementById("sprint-mode-race").addEventListener("click", function () { setMode("race"); });
+    var raceModeButton = document.getElementById("sprint-mode-race");
+    if (isMobileDevice) {
+        raceModeButton.disabled = true;
+        raceModeButton.setAttribute("aria-disabled", "true");
+        raceModeButton.textContent = "Race — needs a keyboard";
+    }
+    raceModeButton.addEventListener("click", function () { setMode("race"); });
     document.getElementById("sprint-mode-demo").addEventListener("click", function () { setMode("demo"); });
     document.getElementById("sprint-start").addEventListener("click", startRace);
     document.getElementById("sprint-resume").addEventListener("click", resumeRace);
