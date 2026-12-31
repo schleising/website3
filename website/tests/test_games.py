@@ -35,15 +35,24 @@ class AnonymousGamesTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.client = _build_client(_set_anonymous_user)
 
-    def test_index_redirects_to_login_with_next(self) -> None:
+    def test_index_serves_games_card(self) -> None:
         response = self.client.get("/games/")
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.headers["location"], "/account/login/?next=/games/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("<title>Games · Steve's Website</title>", response.text)
+        self.assertIn("Super Sprint", response.text)
+        self.assertIn('href="/games/sprint/"', response.text)
 
-    def test_sprint_redirects_to_login_preserving_mode(self) -> None:
+    def test_sprint_serves_race_mode_with_no_player_name(self) -> None:
+        response = self.client.get("/games/sprint/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('data-game-mode="race"', response.text)
+        # No logged-in username: the game falls back to "You".
+        self.assertIn('data-player-name=""', response.text)
+
+    def test_sprint_demo_mode(self) -> None:
         response = self.client.get("/games/sprint/?mode=demo")
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.headers["location"], "/account/login/?next=/games/sprint/?mode=demo")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('data-game-mode="demo"', response.text)
 
 
 class LoggedInGamesTests(unittest.TestCase):
@@ -76,7 +85,7 @@ class LoggedInGamesTests(unittest.TestCase):
         self.assertIn('id="sprint-canvas"', response.text)
         self.assertIn("/js/games/super-sprint.js?v1.0.26", response.text)
         self.assertIn("/js/games/super-sprint-audio.js?v1.0.3", response.text)
-        self.assertIn("/css/games/super-sprint.css?v1.0.9", response.text)
+        self.assertIn("/css/games/super-sprint.css?v1.1.0", response.text)
         self.assertIn('id="sprint-track-picker"', response.text)
         self.assertIn('id="sprint-race-again"', response.text)
         self.assertIn('id="sprint-sound-toggle"', response.text)
