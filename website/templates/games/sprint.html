@@ -7,8 +7,8 @@
   <meta name="description" content="Super Sprint: a top-down oval racer. Drive with the cursor keys against three computer rivals, or watch a four-car AI demo.">
   <link rel="canonical" href="https://www.schleising.net/games/sprint/">
   <link rel="icon" type="image/svg+xml" sizes="any" href="/icons/favicon.svg?v1.5.1" />
-  <link rel="stylesheet" href="/css/games/super-sprint.css?v1.0.4">
-  <script defer src="/js/games/super-sprint.js?v1.0.18"></script>
+  <link rel="stylesheet" href="/css/games/super-sprint.css?v1.0.5">
+  <script defer src="/js/games/super-sprint.js?v1.0.20"></script>
 </head>
 <body>
   <canvas id="sprint-canvas" aria-label="Super Sprint race track"></canvas>
@@ -27,7 +27,7 @@
   <div id="sprint-confetti" class="sprint-confetti" aria-hidden="true" hidden></div>
 
   <div id="sprint-menu" class="sprint-overlay">
-    <section class="sprint-panel" aria-label="Super Sprint start menu">
+    <section class="sprint-panel sprint-panel--menu" aria-label="Super Sprint start menu">
       <h1 class="sprint-title">Super Sprint</h1>
       <p class="sprint-subtitle">Top-down oval racing — four cars, three laps.</p>
       <p class="sprint-controls"><strong>Up</strong> accelerate &nbsp;·&nbsp; <strong>Down</strong> brake &nbsp;·&nbsp; <strong>Left / Right</strong> steer</p>
@@ -35,10 +35,8 @@
         <button type="button" id="sprint-mode-race" class="sprint-mode-button" aria-pressed="true">Race — you + 3 rivals</button>
         <button type="button" id="sprint-mode-demo" class="sprint-mode-button" aria-pressed="false">Demo — 4 AI cars</button>
       </div>
-      <div class="sprint-track-picker">
-        <label for="sprint-track-select">Track</label>
-        <select id="sprint-track-select"></select>
-      </div>
+      <p class="sprint-track-label">Track</p>
+      <div id="sprint-track-picker" class="sprint-track-picker" role="group" aria-label="Track"></div>
       <button type="button" id="sprint-start" class="sprint-start-button">Start race</button>
       <p class="sprint-note">Starting goes full screen. Press <strong>Esc</strong> or <strong>P</strong> to pause / exit. Best played on a desktop with a keyboard.</p>
       <p class="sprint-note"><a class="sprint-back-link" href="/games/">&larr; Back to Games</a></p>
@@ -60,7 +58,7 @@
       <h1 class="sprint-title">Race over</h1>
       <p id="sprint-results-summary" class="sprint-subtitle"></p>
       <ol id="sprint-results-list" class="sprint-results-list"></ol>
-      <button type="button" id="sprint-race-again" class="sprint-start-button">Race again</button>
+      <button type="button" id="sprint-race-again" class="sprint-start-button">Back to track selection</button>
       <p class="sprint-note"><a class="sprint-back-link" href="/games/">&larr; Back to Games</a></p>
     </section>
   </div>

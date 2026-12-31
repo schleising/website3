@@ -274,27 +274,64 @@ body:fullscreen {
     color: #ffffff;
 }
 
+.sprint-panel--menu {
+    max-width: 38rem;
+}
+
+.sprint-track-label {
+    margin: 0 0 0.6rem;
+    font-weight: 700;
+}
+
 .sprint-track-picker {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.6rem;
     margin-bottom: 1.25rem;
 }
 
-.sprint-track-picker label {
-    font-weight: 700;
-}
-
-.sprint-track-picker select {
-    padding: 0.5rem 0.75rem;
+.sprint-track-option {
+    padding: 0.45rem;
     font: inherit;
-    color: #f4f8fc;
-    background: #2a5b90;
-    border: 0.125rem solid #6ea3d8;
+    font-weight: 700;
+    color: #dbe9f7;
+    background: #0f2138;
+    border: 0.125rem solid #3d5a7d;
     border-radius: 0.5rem;
     cursor: pointer;
+}
+
+.sprint-track-option:hover {
+    border-color: #6ea3d8;
+}
+
+.sprint-track-option:focus-visible {
+    outline: 0.15rem solid #ffffff;
+    outline-offset: 0.1rem;
+}
+
+.sprint-track-option[aria-pressed="true"] {
+    background: #2a5b90;
+    border-color: #4cc47d;
+    color: #ffffff;
+}
+
+.sprint-track-thumb {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 0.3rem;
+}
+
+.sprint-track-name {
+    display: block;
+    margin-top: 0.4rem;
+}
+
+@media (max-width: 30rem) {
+    .sprint-track-picker {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 
 

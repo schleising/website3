@@ -28,6 +28,15 @@
     box-shadow: var(--shadow);
 }
 
+.games-card-image {
+    width: 100%;
+    height: auto;
+    object-fit: contain;
+    border-radius: 0.5rem;
+    border: 0.0625rem solid var(--line);
+    background: var(--surface-soft);
+}
+
 .games-card-title {
     margin: 0 0 0.6rem;
     color: var(--brand-strong);

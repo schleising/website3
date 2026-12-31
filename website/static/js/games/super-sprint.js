@@ -70,7 +70,6 @@
                      [1380, 180, 120], [1120, 180, 90], [480, 820, 90], [220, 820, 120]] }
     ];
     var currentTrack = TRACKS[0];
-    var pendingTrackId = null;
     var trackSegments = [];
     var trackLength = 0;
     var samples = [];
@@ -702,14 +701,21 @@
     }
     /* Stroke each contiguous run of samples with the given elevation
        flag as its own path, so the ground road and the bridge deck can
-       be drawn in separate passes with ground cars in between. */
+       be drawn in separate passes with ground cars in between. Each run
+       is extended by one sample at each end, so neighbouring runs share
+       the boundary sample and meet exactly: stopping at the last sample
+       with the run's flag leaves a one-sample gap with butt caps where
+       the bridge deck joins the curves. */
     function traceRuns(elevated) {
         ctx.beginPath();
         var inRun = false;
         for (var i = 0; i <= SAMPLE_COUNT; i++) {
             var s = sampleAt(i);
             if (s.elevated !== elevated) {
-                inRun = false;
+                if (inRun) {
+                    ctx.lineTo(s.x, s.y);
+                    inRun = false;
+                }
                 continue;
             }
             if (!inRun) {
@@ -726,12 +732,15 @@
         var inRun = false;
         for (var i = 0; i <= SAMPLE_COUNT; i++) {
             var s = sampleAt(i);
-            if (s.elevated !== elevated) {
-                inRun = false;
-                continue;
-            }
             var nx = Math.cos(s.angle + Math.PI / 2);
             var ny = Math.sin(s.angle + Math.PI / 2);
+            if (s.elevated !== elevated) {
+                if (inRun) {
+                    ctx.lineTo(s.x + nx * offset, s.y + ny * offset);
+                    inRun = false;
+                }
+                continue;
+            }
             if (!inRun) {
                 ctx.moveTo(s.x + nx * offset, s.y + ny * offset);
                 inRun = true;
@@ -782,7 +791,9 @@
         for (var i = 0; i < SAMPLE_COUNT; i++) {
             var a = samples[i];
             var b = sampleAt(i + 1);
-            if (a.elevated !== elevated || b.elevated !== elevated) { continue; }
+            /* Include the boundary segment joining this run to the next
+               one, so kerbs do not stop one sample short of the corner. */
+            if (a.elevated !== elevated && b.elevated !== elevated) { continue; }
             if (!a.corner && !b.corner) { continue; }
             var angle = (a.angle + b.angle) / 2;
             var rightX = -Math.sin(angle);
@@ -1094,12 +1105,120 @@
         return null;
     }
 
-    function startRace() {
-        if (pendingTrackId) {
-            var pending = trackById(pendingTrackId);
-            pendingTrackId = null;
-            if (pending && pending !== currentTrack) { buildTrack(pending); }
+    /* Back to the start menu (track / mode selection) without starting a
+       race. The last race stays over; the player picks again first. */
+    function showMenu() {
+        gameState = "menu";
+        keys.up = keys.down = keys.left = keys.right = false;
+        showBanner("");
+        lapBanner.hidden = true;
+        lapBannerHideAt = 0;
+        clearFinishBanner();
+        goHideAt = 0;
+        pausedFrom = null;
+        resultsOverlay.hidden = true;
+        pauseOverlay.hidden = true;
+        hud.hidden = true;
+        menuOverlay.hidden = false;
+        if (document.fullscreenElement && document.exitFullscreen) {
+            document.exitFullscreen().catch(function () { /* Best effort only. */ });
         }
+    }
+
+    /* Mini-map of one circuit, drawn from its own centreline geometry so
+       the thumbnail always matches the track it selects (including the
+       bridge circuit, whose elevated straight is just another run here). */
+    function drawTrackThumbnail(canvasEl, def) {
+        var segments = buildTrackSegments(def);
+        var length = 0;
+        for (var s = 0; s < segments.length; s++) {
+            segments[s].start = length;
+            length += segments[s].length;
+        }
+        function localPoint(distance) {
+            var d = ((distance % length) + length) % length;
+            for (var i = 0; i < segments.length; i++) {
+                var seg = segments[i];
+                if (d < seg.start + seg.length || i === segments.length - 1) {
+                    var local = d - seg.start;
+                    if (seg.kind === "straight") {
+                        return { x: seg.x + Math.cos(seg.angle) * local, y: seg.y + Math.sin(seg.angle) * local };
+                    }
+                    var phi = seg.phi + seg.sign * local / seg.r;
+                    return { x: seg.cx + seg.r * Math.cos(phi), y: seg.cy + seg.r * Math.sin(phi) };
+                }
+            }
+            return { x: segments[0].x, y: segments[0].y };
+        }
+        var g = canvasEl.getContext("2d");
+        var width = canvasEl.width;
+        var height = canvasEl.height;
+        var pad = 12;
+        var scale = Math.min((width - pad * 2) / WORLD_W, (height - pad * 2) / WORLD_H);
+        var ox = (width - WORLD_W * scale) / 2;
+        var oy = (height - WORLD_H * scale) / 2;
+        g.fillStyle = "#2e6b34";
+        g.fillRect(0, 0, width, height);
+        g.lineJoin = "round";
+        g.lineCap = "round";
+        var steps = 360;
+        for (var pass = 0; pass < 3; pass++) {
+            g.beginPath();
+            for (var i = 0; i <= steps; i++) {
+                var p = localPoint((i / steps) * length);
+                var px = ox + p.x * scale;
+                var py = oy + p.y * scale;
+                if (i === 0) { g.moveTo(px, py); } else { g.lineTo(px, py); }
+            }
+            g.closePath();
+            if (pass === 0) { g.strokeStyle = "#b3a68f"; g.lineWidth = (ROAD_HALF_WIDTH * 2 + 26) * scale; }
+            else if (pass === 1) { g.strokeStyle = "#2f333a"; g.lineWidth = ROAD_HALF_WIDTH * 2 * scale; }
+            else { g.strokeStyle = "#f4f8fc"; g.lineWidth = Math.max(1, 3 * scale); g.setLineDash([6, 6]); }
+            g.stroke();
+            g.setLineDash([]);
+        }
+    }
+
+    function buildTrackPicker() {
+        var picker = document.getElementById("sprint-track-picker");
+        for (var i = 0; i < TRACKS.length; i++) {
+            (function (def) {
+                var button = document.createElement("button");
+                button.type = "button";
+                button.className = "sprint-track-option";
+                button.dataset.trackId = def.id;
+                button.setAttribute("aria-pressed", String(def === currentTrack));
+                button.setAttribute("aria-label", def.name);
+                var thumb = document.createElement("canvas");
+                thumb.className = "sprint-track-thumb";
+                thumb.width = 320;
+                thumb.height = 200;
+                thumb.setAttribute("aria-hidden", "true");
+                drawTrackThumbnail(thumb, def);
+                button.appendChild(thumb);
+                var label = document.createElement("span");
+                label.className = "sprint-track-name";
+                label.textContent = def.name;
+                button.appendChild(label);
+                button.addEventListener("click", function () { selectTrack(def); });
+                picker.appendChild(button);
+            })(TRACKS[i]);
+        }
+    }
+
+    function selectTrack(def) {
+        if (!def) { return; }
+        if (def !== currentTrack) {
+            buildTrack(def);
+            resetCars();
+        }
+        var options = document.querySelectorAll(".sprint-track-option");
+        options.forEach(function (option) {
+            option.setAttribute("aria-pressed", String(option.dataset.trackId === def.id));
+        });
+    }
+
+    function startRace() {
         resetCars();
         raceTime = 0;
         standingsTimer = 0;
@@ -1272,28 +1391,12 @@
     document.getElementById("sprint-start").addEventListener("click", startRace);
     document.getElementById("sprint-resume").addEventListener("click", resumeRace);
     document.getElementById("sprint-restart").addEventListener("click", startRace);
-    document.getElementById("sprint-race-again").addEventListener("click", startRace);
+    document.getElementById("sprint-race-again").addEventListener("click", showMenu);
 
-    var trackSelect = document.getElementById("sprint-track-select");
-    for (var ti = 0; ti < TRACKS.length; ti++) {
-        var option = document.createElement("option");
-        option.value = TRACKS[ti].id;
-        option.textContent = TRACKS[ti].name;
-        trackSelect.appendChild(option);
-    }
     var initialTrack = trackById(new URLSearchParams(window.location.search).get("track")) || TRACKS[0];
-    trackSelect.value = initialTrack.id;
-    trackSelect.addEventListener("change", function () {
-        var picked = trackById(trackSelect.value);
-        if (!picked) { return; }
-        if (gameState === "racing" || gameState === "countdown") {
-            pendingTrackId = picked.id;
-        } else if (picked !== currentTrack) {
-            buildTrack(picked);
-            resetCars();
-        }
-    });
+    buildTrackPicker();
     buildTrack(initialTrack);
+    selectTrack(initialTrack);
     setMode(mode);
     resetCars();
     resize();
