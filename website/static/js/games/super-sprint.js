@@ -540,6 +540,51 @@
         { name: "Rival 3", color: "#2f9e5f", dark: "#1d6b40", isPlayer: false, skill: 0.89, maxSpeed: 388 }
     ];
 
+    /* Fake F1-flavoured driver names; three (or four in demo) are
+       picked at random for every race. All invented — no real drivers. */
+    var DRIVER_NAMES = [
+        "Lando Norgrip", "Charles LeClown", "Fernando Alonsopants",
+        "Mick Handover", "George Gearbox", "Lewis Hamblin",
+        "Max Velocità", "Carlos Sainzless", "Pierre Gaslyer",
+        "Esteban Oconcar", "Daniel Ricciardio", "Valtteri Bottasnap",
+        "Sergio Perezoso", "Alex Albonnana", "Charles LeClerk",
+        "Logan Sargeantin", "Liam Lawsoness", "Franco Colapintoast",
+        "Ollie Bearmanly", "Yuki Tsunodamite", "Zhou Guanyumart",
+        "Nicholas Latifish", "Kevin Magnussin", "Lance Strollin",
+        "Nico Hülkenburger", "Bobby Fullerbrush", "Chad Pitlane",
+        "Rusty Brakejob", "Terry Throttle", "Debbie Debris"
+    ];
+
+    /* The player's car takes the logged-in username; anonymous
+       sessions (or a missing/blank value) fall back to "You". */
+    var playerName = (document.documentElement.dataset.playerName || "").trim() || "You";
+
+    function pickDriverNames(count) {
+        var pool = DRIVER_NAMES.slice();
+        for (var i = pool.length - 1; i > 0; i--) {
+            var j = Math.floor(Math.random() * (i + 1));
+            var swap = pool[i];
+            pool[i] = pool[j];
+            pool[j] = swap;
+        }
+        return pool.slice(0, count);
+    }
+
+    function assignDriverNames() {
+        if (mode === "demo") {
+            var demoNames = pickDriverNames(CAR_DEFS.length);
+            for (var i = 0; i < CAR_DEFS.length; i++) {
+                CAR_DEFS[i].name = demoNames[i];
+            }
+        } else {
+            CAR_DEFS[0].name = playerName;
+            var rivalNames = pickDriverNames(CAR_DEFS.length - 1);
+            for (var r = 0; r < rivalNames.length; r++) {
+                CAR_DEFS[r + 1].name = rivalNames[r];
+            }
+        }
+    }
+
     function offsetFromCentre(spot, lateral) {
         return {
             x: spot.x + Math.cos(spot.angle + Math.PI / 2) * lateral,
@@ -1242,6 +1287,7 @@
     }
 
     function startRace() {
+        assignDriverNames();
         resetCars();
         raceTime = 0;
         standingsTimer = 0;
@@ -1308,8 +1354,10 @@
         if (mode === "demo") {
             resultsSummary.textContent = winner.def.name + " wins the demo in " + formatTime(winner.finishTime) + ".";
         } else {
-            resultsSummary.textContent = (winner.def.isPlayer ? "You win!" : winner.def.name + " wins.") +
-                " Final time " + formatTime(winner.finishTime) + ".";
+            var headline = winner.def.isPlayer && winner.def.name === "You"
+                ? "You win!"
+                : winner.def.name + " wins.";
+            resultsSummary.textContent = headline + " Final time " + formatTime(winner.finishTime) + ".";
         }
         resultsList.textContent = "";
         finalOrder.forEach(function (car, position) {

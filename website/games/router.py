@@ -63,9 +63,12 @@ async def super_sprint(request: Request) -> HTMLResponse | RedirectResponse:
     mode = request.query_params.get("mode", "race")
     if mode not in VALID_MODES:
         mode = "race"
+    username: str = getattr(getattr(request.state, "user", None), "username", "")
+    if not username.strip():
+        username = ""
     logging.info("Super Sprint requested (mode=%s)", mode)
     return TEMPLATES.TemplateResponse(
         request,
         "games/sprint.html",
-        {"request": request, "game_mode": mode},
+        {"request": request, "game_mode": mode, "username": username.strip()},
     )

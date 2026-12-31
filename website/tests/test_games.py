@@ -20,7 +20,7 @@ def _set_anonymous_user(request: Request) -> None:
 
 def _set_logged_in_user(request: Request) -> None:
     # Any authenticated account gets access; no extra privilege flag.
-    request.state.user = SimpleNamespace(ai_available=False, can_use_tools=False)
+    request.state.user = SimpleNamespace(ai_available=False, can_use_tools=False, username="Steve")
 
 
 def _build_client(user_dependency: Any) -> TestClient:
@@ -72,8 +72,9 @@ class LoggedInGamesTests(unittest.TestCase):
         response = self.client.get("/games/sprint/")
         self.assertEqual(response.status_code, 200)
         self.assertIn('data-game-mode="race"', response.text)
+        self.assertIn('data-player-name="Steve"', response.text)
         self.assertIn('id="sprint-canvas"', response.text)
-        self.assertIn("/js/games/super-sprint.js?v1.0.23", response.text)
+        self.assertIn("/js/games/super-sprint.js?v1.0.25", response.text)
         self.assertIn("/js/games/super-sprint-audio.js?v1.0.3", response.text)
         self.assertIn("/css/games/super-sprint.css?v1.0.8", response.text)
         self.assertIn('id="sprint-track-picker"', response.text)

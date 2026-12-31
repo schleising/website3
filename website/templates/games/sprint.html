@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-game-mode="{{ game_mode|default('race') }}">
+<html lang="en" data-game-mode="{{ game_mode|default('race') }}" data-player-name="{{ username|default('') }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,7 +9,7 @@
   <link rel="icon" type="image/svg+xml" sizes="any" href="/icons/favicon.svg?v1.5.1" />
   <link rel="stylesheet" href="/css/games/super-sprint.css?v1.0.8">
   <script defer src="/js/games/super-sprint-audio.js?v1.0.3"></script>
-  <script defer src="/js/games/super-sprint.js?v1.0.23"></script>
+  <script defer src="/js/games/super-sprint.js?v1.0.25"></script>
 </head>
 <body>
   <canvas id="sprint-canvas" aria-label="Super Sprint race track"></canvas>
