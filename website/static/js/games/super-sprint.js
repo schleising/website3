@@ -40,6 +40,10 @@
     var banner = document.getElementById("sprint-banner");
     var lapBanner = document.getElementById("sprint-lap-banner");
     var lapBannerHideAt = 0;
+    var finishBanner = document.getElementById("sprint-finish-banner");
+    var finishBannerHideAt = 0;
+    var confettiContainer = document.getElementById("sprint-confetti");
+    var confettiTimer = 0;
     var menuOverlay = document.getElementById("sprint-menu");
     var pauseOverlay = document.getElementById("sprint-pause");
     var resultsOverlay = document.getElementById("sprint-results");
@@ -258,6 +262,9 @@
     var mode = document.documentElement.dataset.gameMode === "demo" ? "demo" : "race";
     var countdownEndsAt = 0;
     var countdownShown = "";
+    var goHideAt = 0;
+    var pausedFrom = null;
+    var pausedAt = 0;
     var raceStartedAt = 0;
     var raceTime = 0;
     var lastFrameAt = 0;
@@ -634,6 +641,11 @@
                 if (car.lap > TOTAL_LAPS) {
                     car.finished = true;
                     car.finishTime = raceTime;
+                    /* The player's position is final the moment they cross:
+                       finished cars always rank ahead of unfinished ones. */
+                    if (car.def.isPlayer && mode === "race") {
+                        showFinishBanner(car, now);
+                    }
                 } else if (car.def.isPlayer && mode === "race") {
                     showLapBanner("Lap " + car.lap + " of " + TOTAL_LAPS, now);
                 }
@@ -1014,6 +1026,52 @@
         lapBannerHideAt = nowSeconds + 1.8;
     }
 
+    function ordinal(position) {
+        if (position === 1) { return "1st"; }
+        if (position === 2) { return "2nd"; }
+        if (position === 3) { return "3rd"; }
+        return position + "th";
+    }
+
+    function launchConfetti() {
+        var colors = ["#ffe066", "#d0342c", "#2f6fd0", "#2f9e5f", "#f4f8fc", "#e67f22"];
+        confettiContainer.textContent = "";
+        for (var i = 0; i < 90; i++) {
+            var piece = document.createElement("span");
+            piece.className = "sprint-confetti-piece";
+            piece.style.setProperty("--x", (Math.random() * 100).toFixed(1) + "%");
+            piece.style.setProperty("--delay", (Math.random() * 0.9).toFixed(2) + "s");
+            piece.style.setProperty("--duration", (2.6 + Math.random() * 1.6).toFixed(2) + "s");
+            piece.style.setProperty("--drift", ((Math.random() - 0.5) * 14).toFixed(1) + "vw");
+            piece.style.setProperty("--spin", Math.round((Math.random() - 0.5) * 720) + "deg");
+            piece.style.backgroundColor = colors[i % colors.length];
+            confettiContainer.appendChild(piece);
+        }
+        confettiContainer.hidden = false;
+        window.clearTimeout(confettiTimer);
+        confettiTimer = window.setTimeout(function () {
+            confettiContainer.hidden = true;
+            confettiContainer.textContent = "";
+        }, 4600);
+    }
+
+    function showFinishBanner(car, nowSeconds) {
+        var position = standings().indexOf(car) + 1;
+        finishBanner.textContent = position === 1 ? "🏆 You Win!" :
+            "Finished " + ordinal(position) + " of " + cars.length;
+        finishBanner.hidden = false;
+        finishBannerHideAt = nowSeconds + 3;
+        if (position === 1) { launchConfetti(); }
+    }
+
+    function clearFinishBanner() {
+        finishBanner.hidden = true;
+        finishBannerHideAt = 0;
+        window.clearTimeout(confettiTimer);
+        confettiContainer.hidden = true;
+        confettiContainer.textContent = "";
+    }
+
     function setMode(nextMode) {
         mode = nextMode === "demo" ? "demo" : "race";
         document.documentElement.dataset.gameMode = mode;
@@ -1052,13 +1110,18 @@
         hudStandings.textContent = "";
         lapBanner.hidden = true;
         lapBannerHideAt = 0;
-        countdownEndsAt = performance.now() + 3600;
+        clearFinishBanner();
+        goHideAt = 0;
+        pausedFrom = null;
+        countdownEndsAt = performance.now() + 3000;
         gameState = "countdown";
         requestFullscreen();
     }
 
     function pauseRace() {
         if (gameState !== "racing" && gameState !== "countdown") { return; }
+        pausedFrom = gameState;
+        pausedAt = performance.now();
         gameState = "paused";
         pauseOverlay.hidden = false;
     }
@@ -1066,7 +1129,15 @@
     function resumeRace() {
         if (gameState !== "paused") { return; }
         pauseOverlay.hidden = true;
-        gameState = "racing";
+        if (pausedFrom === "countdown") {
+            /* Hold the countdown still while paused, then carry on from
+               exactly where it stopped. */
+            countdownEndsAt += performance.now() - pausedAt;
+            gameState = "countdown";
+        } else {
+            gameState = "racing";
+        }
+        pausedFrom = null;
     }
 
     function finishRace() {
@@ -1104,13 +1175,18 @@
         lastFrameAt = now;
         if (gameState === "countdown") {
             var remaining = countdownEndsAt - now;
-            var label = remaining > 2600 ? "3" : remaining > 1600 ? "2" : remaining > 600 ? "1" : "GO!";
-            if (label !== countdownShown) { showBanner(label); }
-            if (remaining <= 0) {
-                showBanner("");
+            if (remaining > 0) {
+                var label = remaining > 2000 ? "3" : remaining > 1000 ? "2" : "1";
+                if (label !== countdownShown) { showBanner(label); }
+            } else {
+                /* The race starts the instant GO! appears: input is
+                   accepted from this frame, and the banner just lingers
+                   briefly as feedback. */
                 gameState = "racing";
                 raceStartedAt = now;
                 for (var i = 0; i < cars.length; i++) { cars[i].lapStartedAt = now; }
+                showBanner("GO!");
+                goHideAt = now + 700;
             }
         } else if (gameState === "racing") {
             raceTime = (now - raceStartedAt) / 1000;
@@ -1133,6 +1209,14 @@
             }
             /* The race runs until the last car has crossed the line. */
             if (cars.every(function (car) { return car.finished; })) { finishRace(); }
+        }
+        if (goHideAt && now >= goHideAt) {
+            goHideAt = 0;
+            showBanner("");
+        }
+        if (finishBannerHideAt && now / 1000 >= finishBannerHideAt) {
+            finishBanner.hidden = true;
+            finishBannerHideAt = 0;
         }
         draw();
         if (gameState === "racing" || gameState === "countdown" || gameState === "finished") {

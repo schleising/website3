@@ -135,6 +135,76 @@ body:fullscreen {
     }
 }
 
+.sprint-finish-banner {
+    position: fixed;
+    top: 34%;
+    left: 0;
+    right: 0;
+    margin: 0;
+    text-align: center;
+    font-size: clamp(3rem, 11vw, 8rem);
+    font-weight: 800;
+    font-style: italic;
+    letter-spacing: 0.04em;
+    color: #ffe066;
+    text-shadow:
+        0 0 1.5rem rgba(255, 224, 102, 0.55),
+        0 0.25rem 0.75rem rgba(0, 0, 0, 0.65);
+    pointer-events: none;
+    animation:
+        sprint-lap-pop 0.35s ease-out,
+        sprint-lap-pulse 0.7s ease-in-out 0.35s infinite;
+}
+
+.sprint-finish-banner[hidden] {
+    display: none;
+}
+
+.sprint-confetti {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.sprint-confetti[hidden] {
+    display: none;
+}
+
+.sprint-confetti-piece {
+    position: absolute;
+    top: 0;
+    left: var(--x, 50%);
+    width: 0.6rem;
+    height: 1rem;
+    border-radius: 0.15rem;
+    animation: sprint-confetti-fall var(--duration, 3s) linear var(--delay, 0s) forwards;
+}
+
+@keyframes sprint-confetti-fall {
+    from {
+        transform: translate3d(0, -12vh, 0) rotate(0deg);
+        opacity: 1;
+    }
+
+    to {
+        transform: translate3d(var(--drift, 0vw), 115vh, 0) rotate(var(--spin, 720deg));
+        opacity: 0.9;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sprint-lap-banner,
+    .sprint-finish-banner {
+        animation: none;
+    }
+
+    .sprint-confetti-piece {
+        animation: none;
+        opacity: 0;
+    }
+}
+
 .sprint-overlay {
     position: fixed;
     inset: 0;
